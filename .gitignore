@@ -13,3 +13,23 @@ pnpm-debug.log*
 # OS / editor artifacts
 .DS_Store
 Thumbs.db
+
+# Settings with keys. Only the example is committed.
+.env
+.env.*
+!.env.example
+
+# Downloaded prices, results and backups never go in the repository
+/data/
+/engine/data/
+/backups/
+
+# A backstop only. Real rules and account settings belong outside the repository.
+/private/
+
+# Python
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
