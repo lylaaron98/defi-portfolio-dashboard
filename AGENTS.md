@@ -63,9 +63,10 @@ Live prices stay off the public site until it has a login. See `docs/live-prices
 | `make setup` | Installs the engine and its tools |
 | `make check` | Runs the engine's style, type and unit checks. Needs `make up` first |
 | `make format` | Tidies the engine's code |
-| `make engine` | Checks the settings and shows the mode and price source |
+| `make engine` | Checks the settings and shows the mode, price source and database in use |
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in the hosted database if `.env` has one |
+| `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |

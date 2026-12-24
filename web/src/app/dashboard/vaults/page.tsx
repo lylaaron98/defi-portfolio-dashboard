@@ -1,14 +1,5 @@
-import { Box, Container, Title, Text } from "@mantine/core";
+import { ComingLater } from "@/components/shared/ComingLater";
 
 export default function VaultsPage() {
-  return (
-    <Box py="md">
-      <Container>
-        <Title order={1} mb="md">
-          Vaults
-        </Title>
-        <Text>Vaults page coming soon...</Text>
-      </Container>
-    </Box>
-  );
+  return <ComingLater title="Vaults" will="Deposits in DeFi vaults, and what they earn." />;
 }

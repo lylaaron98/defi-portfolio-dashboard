@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from massive_server import SyntheticMassive
+
 from trade_engine.adapters.sample import SampleSource
 from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, Share
 from trade_engine.price_source import PriceSource
@@ -29,6 +31,15 @@ class Case:
 
 
 CASES = {
+    "massive": Case(
+        open=lambda: SyntheticMassive().source(),
+        start=datetime(2026, 1, 5, 14, 30, tzinfo=UTC),
+        end=datetime(2026, 1, 7, 21, 0, tzinfo=UTC),
+        middle=datetime(2026, 1, 6, 18, 0, tzinfo=UTC),
+        empty=(datetime(2026, 1, 3, tzinfo=UTC), datetime(2026, 1, 5, tzinfo=UTC)),
+        has_prices=(Share("QQQ"),),
+        not_offered=CryptoPair("ETH", "USDT"),
+    ),
     "sample": Case(
         open=lambda: SampleSource.from_settings({}),
         start=datetime(2026, 1, 5, 14, 30, tzinfo=UTC),

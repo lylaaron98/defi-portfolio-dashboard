@@ -1,0 +1,337 @@
+/* The menu's place is on <html data-menu>: open (the default), rail or dock.
+   A narrow screen always shows the dock. */
+
+.shell {
+  --header: 88px;
+  --side: 278px;
+  min-height: 100dvh;
+}
+
+:global(html[data-menu="rail"]) .shell {
+  --side: 85px;
+}
+
+/* ── Top bar ── */
+.header {
+  align-items: center;
+  backdrop-filter: blur(24px) saturate(118%);
+  background: linear-gradient(180deg, rgba(11, 12, 16, 0.94), rgba(11, 12, 16, 0.86));
+  border-bottom: 1px solid var(--app-border);
+  display: flex;
+  height: var(--header);
+  inset: 0 0 auto;
+  justify-content: space-between;
+  padding-inline: 20px;
+  position: fixed;
+  z-index: 20;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  backdrop-filter: blur(18px);
+  background: rgba(15, 16, 20, 0.92);
+  border-inline-end: 1px solid var(--app-border);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  inset: var(--header) auto 0 0;
+  overflow: hidden;
+  padding: 16px;
+  position: fixed;
+  transition:
+    width var(--app-glide),
+    opacity 240ms ease,
+    transform var(--app-glide),
+    visibility 0s;
+  width: var(--side);
+  z-index: 10;
+}
+
+.top {
+  display: flex;
+  flex-shrink: 0;
+  height: 44px;
+  padding-inline-start: 5px;
+  position: relative;
+  transition: height var(--app-glide);
+}
+
+.name {
+  margin-inline-start: 12px;
+  transition: opacity 200ms ease;
+  white-space: nowrap;
+}
+
+.toggle {
+  border-radius: 999px;
+  color: var(--app-muted);
+  display: grid;
+  height: 40px;
+  inset: 2px 0 auto auto;
+  place-items: center;
+  position: absolute;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    transform var(--app-glide);
+  width: 40px;
+}
+
+.toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--app-text);
+}
+
+:global(html[data-menu="rail"]) .top {
+  height: 90px;
+}
+
+:global(html[data-menu="rail"]) .toggle {
+  transform: translate(-6px, 48px);
+}
+
+.scroll {
+  flex: 1;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  /* Lets the links narrow with the menu, instead of staying as wide as their names */
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+}
+
+/* ── One entry in either menu ── */
+.item {
+  align-items: center;
+  border-radius: 12px;
+  color: #d6dae0;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 12px;
+  height: 46px;
+  padding-inline: 16px;
+  position: relative;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    color 220ms ease,
+    transform 160ms ease;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.item svg {
+  flex-shrink: 0;
+}
+
+.item:hover:not([data-current]) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.item:active {
+  transform: scale(0.975);
+}
+
+.item[data-current] {
+  color: #ff8c00;
+}
+
+.label {
+  transition: opacity 200ms ease;
+}
+
+:global(html[data-menu="rail"]) .sidebar :is(.label, .name) {
+  opacity: 0;
+}
+
+/* ── The marker behind the current page. Its leading edge arrives first ── */
+.marker,
+.more .item[data-current] {
+  background: rgba(255, 153, 20, 0.2);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 173, 51, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.marker {
+  position: absolute;
+}
+
+.marker[data-axis="y"] {
+  inset-inline: 0;
+  transition:
+    top 460ms cubic-bezier(0.3, 0.8, 0.2, 1),
+    bottom 240ms cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+
+.marker[data-axis="x"] {
+  inset-block: 0;
+  transition:
+    left 460ms cubic-bezier(0.3, 0.8, 0.2, 1),
+    right 240ms cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+
+.marker:not([data-forward]) {
+  transition-duration: 240ms, 460ms;
+}
+
+/* ── Dock ── */
+.dock {
+  display: flex;
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom));
+  justify-content: center;
+  pointer-events: none;
+  position: fixed;
+  z-index: 20;
+}
+
+.dockList {
+  backdrop-filter: blur(20px) saturate(115%);
+  background: rgba(20, 21, 25, 0.88);
+  border: 6px solid transparent;
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  position: relative;
+  transform: translateY(28px);
+  transition:
+    opacity 240ms ease,
+    transform var(--app-glide),
+    visibility 0s 240ms;
+  visibility: hidden;
+}
+
+.dockList .item {
+  gap: 8px;
+  width: auto;
+}
+
+.more {
+  background: #17181c;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  min-width: 230px;
+  padding: 8px;
+}
+
+.more hr {
+  border: 0;
+  border-top: 1px solid var(--app-border);
+  margin: 8px 0;
+}
+
+/* ── Page ── */
+.main {
+  padding: calc(var(--header) + 20px) 20px 20px;
+  padding-inline-start: calc(var(--side) + 20px);
+  transition: padding-inline-start var(--app-glide);
+}
+
+.skip {
+  background: var(--app-accent);
+  color: #111214;
+  inset: 0 auto auto 0;
+  padding: 12px 16px;
+  position: fixed;
+  transform: translateY(-110%);
+  z-index: 300;
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* ── Menu at the bottom, by choice ── */
+:global(html[data-menu="dock"]) .shell {
+  --side: 0px;
+}
+
+:global(html[data-menu="dock"]) .sidebar {
+  opacity: 0;
+  transform: translateX(-32px);
+  transition:
+    opacity 200ms ease,
+    transform var(--app-glide),
+    visibility 0s 240ms;
+  visibility: hidden;
+  width: 278px;
+}
+
+:global(html[data-menu="dock"]) .dockList {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 240ms ease 80ms,
+    transform var(--app-glide),
+    visibility 0s;
+  visibility: visible;
+}
+
+:global(html[data-menu="dock"]) .main {
+  padding-bottom: 96px;
+}
+
+/* ── Menu at the bottom, because the screen is narrow ── */
+@media (max-width: 61.99rem) {
+  .shell,
+  :global(html[data-menu]) .shell {
+    --header: 72px;
+    --side: 0px;
+  }
+
+  .sidebar,
+  :global(html[data-menu]) .sidebar,
+  .wideOnly {
+    display: none;
+  }
+
+  .main {
+    padding-bottom: 104px;
+  }
+
+  .dockList {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    visibility: visible;
+  }
+}
+
+/* On a phone the dock spans the screen, with each name under its icon */
+@media (max-width: 40rem) {
+  .header {
+    padding-inline: 16px;
+  }
+
+  .main {
+    padding-inline: 12px;
+  }
+
+  .dockList {
+    flex: 1;
+  }
+
+  .dockList > .item {
+    flex: 1 1 0;
+    flex-direction: column;
+    font-size: 0.6875rem;
+    gap: 3px;
+    height: 50px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+}

@@ -36,6 +36,10 @@ class SampleSource(PriceSource):
     def list_instruments(self) -> Iterable[Instrument]:
         return [instrument for instrument in _instruments() if not isinstance(instrument, Option)]
 
+    def available(self, now: datetime) -> tuple[datetime, datetime]:
+        times = [_starts_at(line.split(",")[1]) for line in _lines()]
+        return min(times), max(times) + timedelta(minutes=1)
+
     def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
         return [
             instrument

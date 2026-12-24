@@ -140,7 +140,7 @@ def test_a_quote_builds_up_as_prices_arrive(opend: Opener) -> None:
 
 
 def test_shares_and_options_are_told_apart(opend: Opener) -> None:
-    server = opend(book("SPY280121C100000", (2.5, 10), (2.6, 10)), book("SPY", (100, 1), (101, 1)))
+    server = opend(book("SPY280121C100000", (2.5, 10), (2.6, 10)), book("SPY", (100, 1), (101, 1)), asks=2)
     seen, _ = watch_until_it_stops(server, SPY, CALL)
     assert [(quote.instrument, quote.bid) for quote in seen] == [
         (CALL, Decimal("2.5")),

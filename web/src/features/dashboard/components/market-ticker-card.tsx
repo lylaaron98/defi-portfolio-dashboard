@@ -1,12 +1,14 @@
 "use client";
 
+import { Dollars } from "@/features/dashboard/components/dollars";
 import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 
 interface MarketTickerCardProps {
+  change: number;
   color: string;
   holdings: string;
   label: string;
-  price: string;
+  price: number;
   sparkline: number[];
 }
 
@@ -27,12 +29,15 @@ function buildSparkline(points: number[]) {
 }
 
 export function MarketTickerCard({
+  change,
   color,
   holdings,
   label,
   price,
   sparkline,
 }: MarketTickerCardProps) {
+  const changeColor = change > 0 ? "teal.4" : change < 0 ? "red.4" : "dimmed";
+
   return (
     <Paper
       p="lg"
@@ -50,13 +55,27 @@ export function MarketTickerCard({
           <Text c="dimmed" fw={600} size="sm">
             {label}
           </Text>
-          <Text fw={700} size="1.9rem">
-            {price}
+          <div className="fit-price">
+            <Text className="figures" fw={700}>
+              <Dollars value={price} />
+            </Text>
+          </div>
+          <Text c={changeColor} fw={600} size="sm">
+            {change > 0 ? "+" : ""}
+            {change.toFixed(2)}%
           </Text>
         </Stack>
 
         <Box>
-          <svg aria-hidden="true" height="48" viewBox="0 0 120 48" width="100%">
+          <svg
+            aria-hidden="true"
+            className="uncover"
+            height="48"
+            overflow="visible"
+            preserveAspectRatio="none"
+            viewBox="0 0 120 48"
+            width="100%"
+          >
             <defs>
               <linearGradient id={`gradient-${label}`} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor={color} stopOpacity="0.28" />
@@ -74,6 +93,7 @@ export function MarketTickerCard({
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeWidth="2.25"
+              vectorEffect="non-scaling-stroke"
             />
           </svg>
         </Box>

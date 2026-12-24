@@ -1,14 +1,11 @@
-import { Box, Container, Title, Text } from "@mantine/core";
+import { ComingLater } from "@/components/shared/ComingLater";
 
 export default function SwapPage() {
   return (
-    <Box py="md">
-      <Container>
-        <Title order={1} mb="md">
-          Swap
-        </Title>
-        <Text>Swap page coming soon...</Text>
-      </Container>
-    </Box>
+    <ComingLater
+      title="Swap"
+      will="What a swap would have cost at past prices. Nothing here signs or sends anything."
+      first="Pool prices come first."
+    />
   );
 }
