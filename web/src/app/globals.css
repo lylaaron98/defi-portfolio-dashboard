@@ -29,12 +29,34 @@ body {
 }
 
 body.app-body {
-  background:
-    radial-gradient(circle at top left, rgba(255, 153, 20, 0.14), transparent 26%),
-    radial-gradient(circle at bottom right, rgba(255, 153, 20, 0.09), transparent 24%),
-    linear-gradient(135deg, #0a0b0f 0%, #15161b 42%, #090a0d 100%);
+  background: var(--app-bg);
   color: var(--app-text);
   font-family: "Space Grotesk", sans-serif;
+}
+
+/* Soft light from the top over faint dots. It stays still while the page scrolls */
+body.app-body::before,
+body.app-body::after {
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+}
+
+body.app-body::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 153, 20, 0.1),
+    rgba(255, 153, 20, 0.035) 32%,
+    transparent 68%
+  );
+}
+
+body.app-body::after {
+  background: radial-gradient(circle, rgba(255, 226, 190, 0.08) 1px, transparent 1.5px) 0 0 / 26px
+    26px;
+  mask-image: linear-gradient(180deg, #000, transparent 72%);
 }
 
 a {
@@ -131,16 +153,6 @@ a {
   white-space: nowrap;
 }
 
-.dashboard-stage {
-  min-height: calc(100vh - 120px);
-  position: relative;
-}
-
-.dashboard-frame {
-  position: relative;
-  z-index: 1;
-}
-
 .glass-panel {
   backdrop-filter: blur(20px) saturate(115%);
   box-shadow:
@@ -180,26 +192,6 @@ a {
     0 20px 40px rgba(0, 0, 0, 0.3);
 }
 
-.dashboard-orb {
-  border: 2px solid rgba(255, 153, 20, 0.68);
-  border-radius: 999px;
-  position: absolute;
-}
-
-.dashboard-orb-left {
-  height: 136px;
-  left: -72px;
-  top: 230px;
-  width: 136px;
-}
-
-.dashboard-orb-right {
-  bottom: 120px;
-  height: 54px;
-  right: -18px;
-  width: 54px;
-}
-
 .glass-shell-header {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -232,13 +224,6 @@ a {
 .mantine-Input-input {
   background: rgba(255, 255, 255, 0.04);
   border-color: var(--app-border);
-}
-
-@media (max-width: 62rem) {
-  .dashboard-orb-left,
-  .dashboard-orb-right {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
