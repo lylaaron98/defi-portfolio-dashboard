@@ -1,64 +1,234 @@
 "use client";
 
+import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
+import { DOCK_ITEMS, MORE_ITEMS, NAV } from "@/features/dashboard/lib/navigation";
 import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
 import { useWallet } from "@/features/wallet/hooks/useWallet";
 import { ROUTES } from "@/lib/constants/routes";
+import { useGlide } from "@/lib/motion/use-glide";
 import {
-  AppShell,
   Avatar,
   Box,
-  Burger,
   Group,
-  NavLink,
-  ScrollArea,
+  Popover,
+  Select,
   Stack,
   Text,
   ThemeIcon,
+  Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
 import {
   IconBrandDatabricks,
-  IconBuildingBank,
-  IconChartArcs,
-  IconChartBar,
-  IconDroplets,
-  IconLayoutGrid,
-  IconReceipt2,
-  IconShoppingCart,
-  IconWallet,
+  IconChevronLeft,
+  IconChevronRight,
+  IconDots,
+  IconLayoutBottombar,
+  IconLayoutSidebar,
+  IconSearch,
 } from "@tabler/icons-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useRef, useState } from "react";
+import classes from "./dashboard-shell.module.css";
 
-const primaryNav = [
-  { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs },
-  { label: "Trading", href: ROUTES.TRADING, icon: IconShoppingCart },
-  { label: "Wallet", href: ROUTES.WALLET, icon: IconWallet },
-  { label: "Loans", href: ROUTES.LOANS, icon: IconBuildingBank },
-  { label: "Vaults", href: ROUTES.VAULTS, icon: IconLayoutGrid },
-  { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
-  { label: "Liquidity Pools", href: ROUTES.LIQUIDITY_POOLS, icon: IconDroplets },
-  { label: "Swap", href: ROUTES.SWAP, icon: IconReceipt2 },
-];
+type Item = (typeof NAV)[number];
+
+/** The dashboard's front page shows the wallet too, so it counts as the Wallet page. */
+function useCurrentPage() {
+  const pathname = usePathname();
+  return pathname === ROUTES.DASHBOARD ? ROUTES.WALLET : pathname;
+}
+
+function ItemLink({ item, onClick }: { item: Item; onClick?: () => void }) {
+  const current = useCurrentPage() === item.href;
+  const Icon = item.icon;
+  return (
+    <Link
+      aria-current={current ? "page" : undefined}
+      className={classes.item}
+      data-current={current || undefined}
+      href={item.href}
+      onClick={onClick}
+      prefetch={false}
+    >
+      <Icon aria-hidden size={20} stroke={1.5} />
+      <span className={classes.label}>{item.label}</span>
+    </Link>
+  );
+}
+
+function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
+  const list = useRef<HTMLDivElement>(null);
+  const glide = useGlide(list, "y", useCurrentPage());
+  const rail = place === "rail";
+
+  return (
+    <aside className={classes.sidebar} inert={place === "dock"}>
+      <div className={classes.top}>
+        <ThemeIcon color="orange" radius="md" size={42} variant="gradient">
+          <IconBrandDatabricks aria-hidden size={24} />
+        </ThemeIcon>
+        <div className={classes.name}>
+          <Text fw={800} lh={1.3} size="xl" translate="no">
+            PulseFi
+          </Text>
+          <Text c="dimmed" size="xs">
+            Trading cockpit
+          </Text>
+        </div>
+        <UnstyledButton
+          aria-expanded={!rail}
+          aria-label={rail ? "Open the menu" : "Narrow the menu"}
+          className={classes.toggle}
+          onClick={() => setMenuPlace(rail ? "open" : "rail")}
+        >
+          {rail ? (
+            <IconChevronRight aria-hidden size={16} />
+          ) : (
+            <IconChevronLeft aria-hidden size={16} />
+          )}
+        </UnstyledButton>
+      </div>
+
+      <nav aria-label="Main" className={classes.scroll}>
+        <div className={classes.list} ref={list}>
+          {glide ? (
+            <span
+              className={classes.marker}
+              data-axis="y"
+              data-forward={glide.forward || undefined}
+              style={{ top: glide.start, bottom: glide.end }}
+            />
+          ) : null}
+          {NAV.map((item) => (
+            <Tooltip
+              color="dark.6"
+              disabled={!rail}
+              key={item.href}
+              label={item.label}
+              position="right"
+            >
+              <div>
+                <ItemLink item={item} />
+              </div>
+            </Tooltip>
+          ))}
+        </div>
+      </nav>
+
+      <UnstyledButton className={classes.item} onClick={() => setMenuPlace("dock")}>
+        <IconLayoutBottombar aria-hidden size={20} stroke={1.5} />
+        <span className={classes.label}>Use bottom menu</span>
+      </UnstyledButton>
+    </aside>
+  );
+}
+
+function Dock() {
+  const list = useRef<HTMLDivElement>(null);
+  const current = useCurrentPage();
+  const glide = useGlide(list, "x", current);
+  const [more, setMore] = useState(false);
+  const behindMore = MORE_ITEMS.some((item) => item.href === current);
+
+  return (
+    <nav aria-label="Main" className={classes.dock}>
+      <div className={classes.dockList} ref={list}>
+        {glide ? (
+          <span
+            className={classes.marker}
+            data-axis="x"
+            data-forward={glide.forward || undefined}
+            style={{ left: glide.start, right: glide.end }}
+          />
+        ) : null}
+        {DOCK_ITEMS.map((item) => (
+          <ItemLink item={item} key={item.href} />
+        ))}
+        <Popover
+          classNames={{ dropdown: classes.more }}
+          hideDetached={false}
+          offset={18}
+          onChange={setMore}
+          opened={more}
+          position="top-end"
+          returnFocus
+          transitionProps={{ transition: "pop-bottom-right", duration: 220 }}
+          trapFocus
+        >
+          <Popover.Target>
+            <UnstyledButton
+              className={classes.item}
+              data-current={behindMore || undefined}
+              onClick={() => setMore((open) => !open)}
+            >
+              <IconDots aria-hidden size={20} stroke={1.5} />
+              <span className={classes.label}>More</span>
+            </UnstyledButton>
+          </Popover.Target>
+          <Popover.Dropdown aria-label="More pages">
+            {MORE_ITEMS.map((item) => (
+              <ItemLink item={item} key={item.href} onClick={() => setMore(false)} />
+            ))}
+            <div className={classes.wideOnly}>
+              <hr />
+              <UnstyledButton
+                className={classes.item}
+                onClick={() => {
+                  setMore(false);
+                  setMenuPlace("open");
+                }}
+              >
+                <IconLayoutSidebar aria-hidden size={20} stroke={1.5} />
+                <span>Use side menu</span>
+              </UnstyledButton>
+            </div>
+          </Popover.Dropdown>
+        </Popover>
+      </div>
+    </nav>
+  );
+}
+
+function PageSearch() {
+  const router = useRouter();
+  return (
+    <Select
+      aria-label="Search pages"
+      className="gloss-input"
+      comboboxProps={{
+        hideDetached: false,
+        transitionProps: { transition: "pop-top-left", duration: 180 },
+      }}
+      data={NAV.map(({ label, href }) => ({ label, value: href }))}
+      leftSection={<IconSearch aria-hidden size={16} />}
+      nothingFoundMessage="No page with that name"
+      onChange={(href) => href && router.push(href)}
+      placeholder="Search pages"
+      radius="xl"
+      rightSection={<span />}
+      searchable
+      size="md"
+      value={null}
+      w={{ base: 200, sm: 240 }}
+    />
+  );
+}
 
 function WalletIdentity() {
-  const wallet = useWallet();
-  const identity = wallet.address
-    ? `${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`
-    : "No wallet connected";
-
+  const { address } = useWallet();
   return (
     <Group gap="sm" wrap="nowrap">
       <Avatar color="orange" radius="xl" variant="filled">
-        {wallet.address ? wallet.address.slice(2, 4).toUpperCase() : "PF"}
+        {address ? address.slice(2, 4).toUpperCase() : "PF"}
       </Avatar>
       <Stack gap={0} visibleFrom="sm">
         <Text fw={700} size="sm">
-          {wallet.address ? "Connected wallet" : "Guest"}
+          {address ? "Connected wallet" : "Guest"}
         </Text>
         <Text c="dimmed" size="xs">
-          {identity}
+          {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "No wallet connected"}
         </Text>
       </Stack>
     </Group>
@@ -66,131 +236,30 @@ function WalletIdentity() {
 }
 
 export function DashboardShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const [opened, { toggle, close }] = useDisclosure(false);
-
+  const place = useMenuPlace();
   return (
-    <AppShell
-      header={{ height: 88 }}
-      navbar={{
-        width: 278,
-        breakpoint: "md",
-        collapsed: { mobile: !opened },
-      }}
-      padding="lg"
-      styles={{
-        main: {
-          background: "transparent",
-        },
-      }}
-    >
-      <AppShell.Navbar
-        p="md"
-        style={{
-          background: "rgba(15,16,20,0.92)",
-          borderInlineEnd: "1px solid rgba(255,255,255,0.06)",
-          backdropFilter: "blur(18px)",
-        }}
-      >
-        <Stack gap="lg" h="100%">
-          <Group justify="space-between" wrap="nowrap">
-            <Group gap="sm" wrap="nowrap">
-              <ThemeIcon color="orange" radius="md" size={42} variant="gradient">
-                <IconBrandDatabricks size={24} />
-              </ThemeIcon>
-              <Stack gap={0}>
-                <Text fw={800} size="xl">
-                  PulseFi
-                </Text>
-                <Text c="dimmed" size="xs">
-                  Trading cockpit
-                </Text>
-              </Stack>
-            </Group>
-          </Group>
-
-          <ScrollArea offsetScrollbars scrollbarSize={4} type="never">
-            <Stack gap="sm">
-              {primaryNav.map((item) => {
-                const Icon = item.icon;
-                // The dashboard's front page shows the wallet too
-                const active =
-                  pathname === item.href ||
-                  (item.href === ROUTES.WALLET && pathname === ROUTES.DASHBOARD);
-
-                return (
-                  <NavLink
-                    active={active}
-                    aria-current={active ? "page" : undefined}
-                    className="side-nav-link"
-                    component={Link}
-                    fw={600}
-                    href={item.href}
-                    onClick={close}
-                    prefetch={false}
-                    key={`${item.label}-${item.href}`}
-                    label={item.label}
-                    leftSection={<Icon size={20} stroke={1.5} />}
-                    style={{
-                      borderRadius: 12,
-                      padding: "12px 16px",
-                      transition:
-                        "transform 180ms ease, box-shadow 220ms ease, background-color 180ms ease, color 180ms ease",
-                      backgroundColor: active
-                        ? "rgba(255, 153, 20, 0.2)"
-                        : "rgba(255, 255, 255, 0.01)",
-                      color: active ? "#ff8c00" : "#d6dae0",
-                      border: active
-                        ? "1px solid rgba(255, 173, 51, 0.35)"
-                        : "1px solid transparent",
-                      boxShadow: active
-                        ? "inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 24px rgba(0,0,0,0.28)"
-                        : "none",
-                    }}
-                    variant={active ? "filled" : "subtle"}
-                  />
-                );
-              })}
-            </Stack>
-          </ScrollArea>
-        </Stack>
-      </AppShell.Navbar>
-
-      <AppShell.Header
-        px="lg"
-        className="glass-shell-header"
-        style={{
-          background: "linear-gradient(180deg, rgba(11,12,16,0.82), rgba(11,12,16,0.58))",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
-          backdropFilter: "blur(24px) saturate(118%)",
-        }}
-      >
-        <Group h="100%" justify="space-between" wrap="nowrap">
-          <Group gap="md" wrap="nowrap">
-            <Burger
-              aria-expanded={opened}
-              aria-label={opened ? "Close menu" : "Open menu"}
-              hiddenFrom="md"
-              onClick={toggle}
-              opened={opened}
-              size="sm"
-            />
-          </Group>
-
-          <Group gap="sm" wrap="nowrap">
+    <div className={classes.shell}>
+      <a className={classes.skip} href="#content">
+        Skip to content
+      </a>
+      <header className={`${classes.header} glass-shell-header`}>
+        <PageSearch />
+        <Group gap="sm" wrap="nowrap">
+          <Box visibleFrom="sm">
             <ConnectWalletButton />
-            <WalletIdentity />
-          </Group>
+          </Box>
+          <WalletIdentity />
         </Group>
-      </AppShell.Header>
-
-      <AppShell.Main>
-        <Box className="dashboard-stage">
-          <Box className="dashboard-orb dashboard-orb-left" />
-          <Box className="dashboard-orb dashboard-orb-right" />
-          <Box className="dashboard-frame">{children}</Box>
-        </Box>
-      </AppShell.Main>
-    </AppShell>
+      </header>
+      <Sidebar place={place} />
+      <main className={classes.main} id="content">
+        <div className="dashboard-stage">
+          <div className="dashboard-orb dashboard-orb-left" />
+          <div className="dashboard-orb dashboard-orb-right" />
+          <div className="dashboard-frame">{children}</div>
+        </div>
+      </main>
+      <Dock />
+    </div>
   );
 }

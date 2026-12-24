@@ -1,14 +1,11 @@
-import { Box, Container, Title, Text } from "@mantine/core";
+import { ComingLater } from "@/components/shared/ComingLater";
 
 export default function TradingPage() {
   return (
-    <Box py="md">
-      <Container>
-        <Title order={1} mb="md">
-          Trading
-        </Title>
-        <Text>Trading page coming soon...</Text>
-      </Container>
-    </Box>
+    <ComingLater
+      title="Trading"
+      will="Practice runs of your trading rules on past prices. Nothing here places a real order."
+      first="The simulator comes first."
+    />
   );
 }
