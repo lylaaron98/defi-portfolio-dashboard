@@ -1,0 +1,32 @@
+import { chartSchema, problemSchema, RANGES, SYMBOLS } from "@/features/prices/lib/chart-data";
+import { samplePrices } from "@/features/prices/lib/sample-prices";
+import { askEngine, realPricesAllowed } from "@/server/real-prices";
+import { z } from "zod";
+
+const askedSchema = z.object({ symbol: z.enum(SYMBOLS), range: z.enum(RANGES) });
+const NOT_KEPT = { "Cache-Control": "no-store" };
+
+const problem = (text: string, status: number) =>
+  Response.json({ problem: text }, { status, headers: NOT_KEPT });
+
+export async function GET(request: Request) {
+  const asked = askedSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!asked.success) return problem("That chart doesn’t exist.", 400);
+  const { symbol, range } = asked.data;
+
+  if (!realPricesAllowed(request)) {
+    return Response.json(samplePrices(symbol, range), { headers: NOT_KEPT });
+  }
+  // From here a failure is shown as one. Sample prices never stand in for real ones.
+  try {
+    const answer = await askEngine(`/chart?symbol=${symbol}&range=${range}`, request.signal);
+    const content: unknown = await answer.json();
+    if (!answer.ok) return problem(problemSchema.parse(content).problem, 503);
+    return Response.json(chartSchema.parse(content), { headers: NOT_KEPT });
+  } catch {
+    return problem(
+      "The engine isn’t answering. Stop the app, then start it again with `npm run local`.",
+      503,
+    );
+  }
+}

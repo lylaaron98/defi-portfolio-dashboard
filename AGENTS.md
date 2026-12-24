@@ -56,6 +56,12 @@ so no rule or test result uses them. moomoo's OpenD program can also trade, so t
 send it the messages listed in `adapters/moomoo/connection.py`. Never add an account or order message.
 Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
 
+## Real prices in the app
+
+Real prices only show when the app runs on the owner's computer, with `npm run local`. Everywhere else
+the Markets page shows samples. `web/src/server/real-prices.ts` decides, and a missing setting always
+means samples. Every route that gives out real prices must ask it first. See `docs/app-prices.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -70,4 +76,5 @@ Live prices stay off the public site until it has a login. See `docs/live-prices
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
+| `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |

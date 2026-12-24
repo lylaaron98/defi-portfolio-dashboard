@@ -34,7 +34,7 @@ jobs:
       - run: make setup
       - run: make check
 
-  # Live prices may run on a Windows computer. These tests need no database.
+  # The owner's computer may run Windows. These tests need no database.
   live-prices-on-windows:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -45,5 +45,41 @@ jobs:
           python-version: "3.13"
       - name: Install uv
         run: python -m pip install "uv==0.14.0"
-      - run: uv run --locked pytest tests/adapters/test_moomoo_live.py tests/test_live_screen.py
+      - run: uv run --locked pytest tests/adapters/test_moomoo_live.py tests/test_live_screen.py tests/test_server.py
         working-directory: engine
+
+  # Starts the app the way the owner does. With no database, it has to say so and not show samples.
+  local-app-on-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install uv
+        run: python -m pip install "uv==0.14.0"
+      - run: npm ci
+        shell: pwsh
+      - name: Start the app and ask it for a chart
+        env:
+          PRICE_SOURCE: sample
+          POSTGRES_USER: trade
+          POSTGRES_PASSWORD: checks-only
+          POSTGRES_DB: trade
+        run: |
+          npm run local &
+          for _ in $(seq 60); do
+            answer=$(curl -s "http://localhost:3000/api/prices?symbol=QQQ&range=1d" || true)
+            case "$answer" in *"Can't read from the local database"*) echo "$answer"; exit 0;; esac
+            sleep 4
+          done
+          echo "It never answered as expected: $answer"
+          exit 1
