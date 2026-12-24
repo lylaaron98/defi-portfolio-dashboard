@@ -37,9 +37,13 @@ def open_source(env: Mapping[str, str]) -> PriceSource:
     return chosen_source(env).from_settings(env)
 
 
-def open_live_source(env: Mapping[str, str]) -> LiveSource:
+def chosen_live_source(env: Mapping[str, str]) -> type[LiveSource]:
     source = LIVE_SOURCES.get(env.get(LIVE_SOURCE, ""))
     if source is None:
         names = ", ".join(sorted(LIVE_SOURCES))
         raise SettingsError(f"Set {LIVE_SOURCE} in .env to one of: {names}.")
-    return source.from_settings(env)
+    return source
+
+
+def open_live_source(env: Mapping[str, str]) -> LiveSource:
+    return chosen_live_source(env).from_settings(env)

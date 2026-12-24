@@ -1,11 +1,10 @@
-"""moomoo, for live US share and option prices.
+"""moomoo, for live US share and option prices from its online service.
 
-moomoo's own program, OpenD, runs on this computer and is signed in to the owner's account. This
-adapter asks OpenD for prices. OpenD can also trade, so `connection.py` holds the short list of
-messages the engine is able to send, and none of them touch an account or an order.
+The owner approves this in a browser with permission to read prices and nothing else. `sign_in.py`
+refuses any permission that could reach an account or an order. See https://open.moomoo.com/api
 """
 
-from collections.abc import Generator, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -13,86 +12,64 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, ClassVar, Self
 
 from trade_engine.adapters.moomoo.codes import to_code
-from trade_engine.adapters.moomoo.connection import Connection, Push
-from trade_engine.instruments import Instrument, Option
+from trade_engine.adapters.moomoo.connection import Address, Connection
+from trade_engine.adapters.moomoo.sign_in import SignIn, sign_in, sign_in_file
+from trade_engine.instruments import Instrument
 from trade_engine.live import LiveError, LiveSource, Quote
-from trade_engine.settings import SettingsError
 
-PORT = "MOOMOO_PORT"
-_USUAL_PORT = 11111
-
-_US_MARKET = 11
-_ORDER_BOOK, _TRADES = 2, 4
-_ALL_HOURS = 3
-_NO_LIVE_RIGHTS = {1, 5}
-_CONNECTION_CHANGED, _RIGHTS_CHANGED = 3, 4
 # Trades reported late, or at an average or earlier price, say nothing about the price now.
-_NOT_CURRENT = {14, 18, 24, 27, 30}
-# Prices arrive as binary fractions, and US prices never need more than four decimals.
+_NOT_CURRENT = {"REJECT", "TYPE_14", "TYPE_18", "TYPE_24", "TYPE_27", "TYPE_30"}
+# US prices never need more than four decimals.
 _PRICE_STEP = Decimal("0.0001")
 
 
 class MoomooLive(LiveSource):
     name: ClassVar[str] = "moomoo"
 
-    def __init__(self, port: int = _USUAL_PORT) -> None:
-        self._port = port
+    def __init__(self, saved: SignIn, address: Address | None = None) -> None:
+        self._sign_in = saved
+        self._address = address or Address()
 
     @classmethod
     def from_settings(cls, env: Mapping[str, str]) -> Self:
-        text = env.get(PORT) or str(_USUAL_PORT)
-        if not (text.isascii() and text.isdigit() and 0 < int(text) < 65536):
-            raise SettingsError(f"{PORT} in .env needs a port number, such as {_USUAL_PORT}.")
-        return cls(int(text))
+        return cls(SignIn.load(sign_in_file(env)))
+
+    @classmethod
+    def sign_in(cls, env: Mapping[str, str], say: Callable[[str], None]) -> None:
+        sign_in(sign_in_file(env), say)
 
     def watch(self, instruments: Sequence[Instrument]) -> Generator[Quote]:
         quotes = {to_code(instrument): Quote(instrument=instrument) for instrument in instruments}
-        with closing(Connection(self._port)) as connection:
-            for request in _subscriptions(quotes):
-                connection.subscribe(request)
-            for push, content in connection.pushes():
-                if push is Push.NOTICE:
-                    _check_notice(content, quotes)
-                    continue
+        with closing(Connection(self._sign_in, self._address)) as connection:
+            for push in connection.pushes(list(quotes)):
                 try:
-                    code = content["security"]["code"]
-                    if code not in quotes:
-                        continue
-                    before = quotes[code]
-                    after = (
-                        _with_book(before, content)
-                        if push is Push.ORDER_BOOK
-                        else (_with_trades(before, content))
-                    )
-                except (KeyError, TypeError, ValueError, InvalidOperation) as error:
-                    raise LiveError("OpenD sent a price that can't be read.") from error
-                if after != before:
-                    quotes[code] = after
+                    before = quotes.get(push["symbol"])
+                    after = before and _updated(before, push["type"], push["data"])
+                except (KeyError, TypeError, ValueError, InvalidOperation, OSError) as error:
+                    raise LiveError("moomoo sent a price that can't be read.") from error
+                if after and after != before:
+                    quotes[push["symbol"]] = after
                     yield after
 
 
-def _subscriptions(quotes: Mapping[str, Quote]) -> Iterator[dict[str, Any]]:
-    shares = [code for code, quote in quotes.items() if not isinstance(quote.instrument, Option)]
-    options = [code for code, quote in quotes.items() if isinstance(quote.instrument, Option)]
-    for codes, hours in ((shares, {"session": _ALL_HOURS}), (options, {})):
-        if codes:
-            yield {
-                "securityList": [{"market": _US_MARKET, "code": code} for code in codes],
-                "subTypeList": [_ORDER_BOOK, _TRADES],
-                "isSubOrUnSub": True,
-                "isRegOrUnRegPush": True,
-                "isFirstPush": True,
-                **hours,
-            }
+def _updated(quote: Quote, kind: str, data: Mapping[str, Any]) -> Quote:
+    match kind:
+        case "ORDER_BOOK":
+            bid, bid_size = _best(data["bid_list"])
+            ask, ask_size = _best(data["ask_list"])
+            return replace(quote, bid=bid, bid_size=bid_size, ask=ask, ask_size=ask_size)
+        case "TICKER":
+            return _with_trades(quote, data["ticker_list"])
+        case "QUOTE" if quote.last is None and data.get("last_price"):
+            # Only a starting point. Outside normal hours this stays at the day's last price,
+            # while the trades carry on.
+            at = _time(data["data_time_ms"])
+            return replace(quote, last=_price(data["last_price"]), last_at=at)
+        case _:
+            return quote
 
 
-def _with_book(quote: Quote, content: Mapping[str, Any]) -> Quote:
-    bid, bid_size = _best(content.get("orderBookBidList"))
-    ask, ask_size = _best(content.get("orderBookAskList"))
-    return replace(quote, bid=bid, bid_size=bid_size, ask=ask, ask_size=ask_size)
-
-
-def _best(levels: Sequence[Mapping[str, Any]] | None) -> tuple[Decimal | None, Decimal | None]:
+def _best(levels: Sequence[Mapping[str, Any]]) -> tuple[Decimal | None, Decimal | None]:
     """The first level is the best one. A side with nobody on it is empty, or has a price of 0."""
     if not levels:
         return None, None
@@ -100,13 +77,11 @@ def _best(levels: Sequence[Mapping[str, Any]] | None) -> tuple[Decimal | None, D
     return (price, Decimal(levels[0]["volume"])) if price else (None, None)
 
 
-def _with_trades(quote: Quote, content: Mapping[str, Any]) -> Quote:
-    for trade in content.get("tickerList", []):
-        if trade.get("type") in _NOT_CURRENT:
-            continue
-        at = datetime.fromtimestamp(float(trade["timestamp"]), UTC)
-        # Trades can be sent again after OpenD reconnects, so an older one never replaces a newer.
-        if quote.last_at is None or at >= quote.last_at:
+def _with_trades(quote: Quote, trades: Sequence[Mapping[str, Any]]) -> Quote:
+    for trade in trades:
+        at = _time(trade["time_ms"])
+        # An older trade that arrives late never replaces a newer one.
+        if trade.get("type") not in _NOT_CURRENT and (quote.last_at is None or at >= quote.last_at):
             quote = replace(quote, last=_price(trade["price"]), last_at=at)
     return quote
 
@@ -118,16 +93,5 @@ def _price(value: Any) -> Decimal:
     return price.quantize(_PRICE_STEP)
 
 
-def _check_notice(content: Mapping[str, Any], quotes: Mapping[str, Quote]) -> None:
-    if content.get("type") == _CONNECTION_CHANGED:
-        if not content.get("connectStatus", {}).get("qotLogined", True):
-            raise LiveError("OpenD lost its connection to moomoo. Check it's signed in.")
-    elif content.get("type") == _RIGHTS_CHANGED:
-        rights = content.get("qotRight", {})
-        kinds = {isinstance(quote.instrument, Option) for quote in quotes.values()}
-        fields = {"usOptionQotRight" if option else "usQotRight" for option in kinds}
-        if any(rights.get(field) in _NO_LIVE_RIGHTS for field in fields):
-            raise LiveError(
-                "OpenD no longer has live prices. The moomoo app on another device may have taken"
-                " them, since only one device gets them at a time."
-            )
+def _time(milliseconds: Any) -> datetime:
+    return datetime.fromtimestamp(int(milliseconds) / 1000, UTC)
