@@ -1,3 +1,7 @@
-export default function SettingsPage() {
-  return <div>Settings page placeholder</div>;
+import { SettingsPage } from "@/features/settings/components/settings-page";
+
+export const metadata = { title: "Settings" };
+
+export default function SettingsRoute() {
+  return <SettingsPage />;
 }

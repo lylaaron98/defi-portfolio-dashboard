@@ -1,5 +1,9 @@
-import { ComingLater } from "@/components/shared/ComingLater";
+import { LoansPage } from "@/features/loans/components/loans-page";
+import { pageData } from "@/server/page-data";
 
-export default function LoansPage() {
-  return <ComingLater title="Loans" will="Money lent and borrowed through DeFi." />;
+export const metadata = { title: "Loans" };
+
+export default async function LoansRoute() {
+  const { source, data } = await pageData().loans();
+  return <LoansPage loans={data} source={source} />;
 }

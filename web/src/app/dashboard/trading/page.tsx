@@ -1,11 +1,9 @@
-import { ComingLater } from "@/components/shared/ComingLater";
+import { TestingPage } from "@/features/testing/components/testing-page";
+import { pageData } from "@/server/page-data";
 
-export default function TradingPage() {
-  return (
-    <ComingLater
-      title="Trading"
-      will="Practice runs of your trading rules on past prices. Nothing here places a real order."
-      first="The simulator comes first."
-    />
-  );
+export const metadata = { title: "Trading" };
+
+export default async function TradingRoute() {
+  const { source, data } = await pageData().testRuns();
+  return <TestingPage runs={data} source={source} />;
 }

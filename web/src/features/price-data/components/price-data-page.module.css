@@ -1,0 +1,88 @@
+.rows {
+  display: grid;
+  gap: 18px;
+}
+
+.row {
+  align-items: center;
+  display: grid;
+  gap: 8px 24px;
+  grid-template-columns: 150px minmax(0, 1fr) 120px;
+}
+
+.row small,
+.count {
+  color: var(--app-muted);
+  display: block;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  text-align: end;
+}
+
+.days {
+  display: flex;
+  gap: 2px;
+}
+
+.cell {
+  background: var(--app-accent);
+  border-radius: 3px;
+  display: grid;
+  flex: 1;
+  height: 28px;
+  min-width: 0;
+  opacity: 0.45;
+  place-items: center;
+}
+
+/* Each state differs in shape as well as colour */
+.cell[data-state="explained"] {
+  background: repeating-linear-gradient(45deg, var(--app-accent) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--app-accent);
+  opacity: 1;
+}
+
+.cell[data-state="unexplained"] {
+  background: var(--app-loss);
+  color: var(--app-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.key {
+  color: var(--app-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 8px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.key li {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.key .cell {
+  flex: none;
+  height: 16px;
+  width: 16px;
+}
+
+@media (max-width: 40rem) {
+  .row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .days {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

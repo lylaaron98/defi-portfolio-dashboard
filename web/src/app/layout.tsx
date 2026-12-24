@@ -23,7 +23,7 @@ const spaceGrotesk = Space_Grotesk({
 
 // Root metadata placeholder for SEO, i18n, and theming
 export const metadata: Metadata = {
-  title: "DeFi Portfolio Dashboard",
+  title: { default: "DeFi Portfolio Dashboard", template: "%s · PulseFi" },
   description: "Web3 trading and portfolio dashboard foundation.",
   // TODO: Add more metadata (OpenGraph, themeColor, etc.)
 };

@@ -1,0 +1,37 @@
+# Where each page gets its figures
+
+The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
+real source is built.
+
+| Page | `PageData` method | Real source comes with |
+| --- | --- | --- |
+| Trading | `testRuns` | Issues 13 to 15 |
+| Replay | `session` | Issues 10 and 15, and stored share prices |
+| Price data | `priceData` | Issue 8 |
+| Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
+| News | `news` | Step 6 of the build steps |
+| Portfolio | `holdings` | Issue 18 |
+| Loans, Vaults | `loans`, `vaults` | Not planned yet |
+| Liquidity pools, Swap | `pools` | Issue 19 for pool prices, and 20 to check the sums |
+
+Wallet keeps its own sample figures, and Markets already has real prices. See `app-prices.md`.
+
+## Connecting a real source
+
+1. Write the method so that it returns the same type as the sample, with its name in `source`. The page
+   then drops its Sample data mark by itself.
+2. Ask `realPricesAllowed` before fetching anything, because real figures are for the owner's computer
+   alone. The pages are drawn once when the app is built, so one with real figures has to be drawn for
+   each visit instead.
+3. Check what the source sends with a schema, as `/api/prices` does.
+4. Show a failure as one. Never fall back to samples.
+
+## What the samples promise
+
+- Samples agree with each other. The portfolio adds up the loans, vaults and pools shown on their own
+  pages, and each share trade uses the prices that Replay shows for that day.
+- The sums are real, even though the figures aren't: costs, impermanent loss, option values and loan
+  limits are worked out in each feature's `lib` folder and tested.
+- Replay works everything out from the minutes that have ended. A practice order fills at the start of
+  the next minute.
+- Practice orders stay in the page. Nothing is sent or saved.

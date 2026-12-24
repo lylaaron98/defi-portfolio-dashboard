@@ -126,3 +126,51 @@ test.describe("on a phone", () => {
     expect(last!.y + last!.height).toBeLessThanOrEqual(dock!.y);
   });
 });
+
+const PAGES = [
+  ["trading", "Trading"],
+  ["replay", "Replay"],
+  ["price-data", "Price data"],
+  ["options", "Options"],
+  ["news", "News"],
+  ["portfolio", "Portfolio"],
+  ["loans", "Loans"],
+  ["vaults", "Vaults"],
+  ["liquidity-pools", "Liquidity pools"],
+  ["swap", "Swap"],
+  ["settings", "Settings"],
+];
+
+for (const [path, name] of PAGES) {
+  test(`${name} fits every screen and draws the same twice`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`/dashboard/${path}`);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    for (const width of [320, 390, 768, 1000, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+      // A table wider than its panel would hide its last columns
+      const hidden = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("main table")]
+            .filter(({ parentElement: frame }) => frame!.scrollWidth > frame!.clientWidth + 1)
+            .map((table) => `${table.getAttribute("aria-label")} at ${innerWidth}`),
+        );
+      await expect.poll(hidden).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a trade opens the day it was made on", async ({ page }) => {
+  await page.goto("/dashboard/trading");
+  await page
+    .getByRole("link", { name: /^Replay \d/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/replay\?symbol=SPY&day=2025/);
+  await expect(page.getByRole("heading", { level: 2, name: /^SPY on .* 2025$/ })).toBeVisible();
+});

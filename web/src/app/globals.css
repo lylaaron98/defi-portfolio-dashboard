@@ -239,6 +239,16 @@ a {
   }
 }
 
+/* Words for a screen reader, where the page already shows the same thing */
+.only-heard {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 /* Digits keep their width while a number counts up */
 .figures {
   font-variant-numeric: tabular-nums;

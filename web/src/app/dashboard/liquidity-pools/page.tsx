@@ -1,11 +1,9 @@
-import { ComingLater } from "@/components/shared/ComingLater";
+import { PoolsPage } from "@/features/pools/components/pools-page";
+import { pageData } from "@/server/page-data";
 
-export default function LiquidityPoolsPage() {
-  return (
-    <ComingLater
-      title="Liquidity pools"
-      will="Pool prices and volume, and what a position would have earned."
-      first="Minute-by-minute crypto prices come first."
-    />
-  );
+export const metadata = { title: "Liquidity pools" };
+
+export default async function PoolsRoute() {
+  const { source, data } = await pageData().pools();
+  return <PoolsPage pools={data} source={source} />;
 }

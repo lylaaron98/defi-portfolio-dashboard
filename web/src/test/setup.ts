@@ -8,7 +8,7 @@ afterEach(() => {
   cleanup();
 });
 
-// jsdom has no matchMedia or ResizeObserver, and Mantine needs both
+// jsdom has no matchMedia, ResizeObserver or scrollIntoView, and Mantine needs them
 window.matchMedia ??= (query: string) =>
   ({
     matches: false,
@@ -23,3 +23,4 @@ window.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+Element.prototype.scrollIntoView ??= () => {};
