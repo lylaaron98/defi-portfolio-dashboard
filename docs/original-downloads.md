@@ -1,0 +1,28 @@
+# Original downloads
+
+The engine stores each provider response exactly as it arrived, before reading it. The price table
+only holds the latest figures, so these files are the only record of what a provider first sent.
+
+They're kept as files on your computer, never in the database, so they don't use up a hosted
+database's space. They go in `data/originals`, with one folder for each source and one zip file for
+each response. To keep them somewhere else, such as an external drive, put the folder's full path
+after `DATA_DIR=` in `.env`. Move any files you already have there yourself.
+
+Until backups are built in issue 9, this is the only copy.
+
+## Rebuild the prices
+
+`make rebuild` makes the price table again from the originals, in whichever database is in use. It
+either finishes or changes nothing. If the originals would give fewer prices than you have now, it
+asks first. A source with no originals on this computer is left as it is.
+
+While it runs, the database holds both the old and new prices, so a hosted database needs that much
+free space.
+
+## Delete a source
+
+`make delete-source SOURCE=name` deletes one source's originals, prices and download records. It
+shows what will go and which database it's in, and waits for you to type the source's name.
+
+It only deletes prices from the database in use. If you've used both the local and the hosted one,
+switch and run it again. Simulation results stay.

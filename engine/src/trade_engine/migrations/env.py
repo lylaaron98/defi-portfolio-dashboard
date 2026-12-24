@@ -7,7 +7,7 @@ from alembic import context
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
-from trade_engine.database import SCHEMA, connect, connection_string, uses_hosted
+from trade_engine.database import SCHEMA, connect, connection_string, place
 from trade_engine.settings import SettingsError
 
 if context.is_offline_mode():
@@ -18,8 +18,7 @@ try:
 except SettingsError as error:
     raise SystemExit(str(error)) from None
 
-place = "hosted" if uses_hosted(os.environ) else "local"
-sys.stdout.write(f"Updating the tables in the {place} database.\n")
+sys.stdout.write(f"Updating the tables in the {place(os.environ)} database.\n")
 
 engine = create_engine(
     "postgresql+psycopg://", creator=lambda: connect(os.environ), poolclass=NullPool

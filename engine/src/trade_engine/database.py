@@ -25,6 +25,11 @@ def uses_hosted(env: Mapping[str, str]) -> bool:
     return bool(env.get(HOSTED_URL))
 
 
+def place(env: Mapping[str, str]) -> str:
+    """Which database is in use, in a word to show the owner."""
+    return "hosted" if uses_hosted(env) else "local"
+
+
 def connection_string(env: Mapping[str, str]) -> str:
     return _hosted(env[HOSTED_URL]) if uses_hosted(env) else _local(env)
 

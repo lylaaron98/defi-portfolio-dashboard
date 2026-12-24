@@ -10,21 +10,28 @@ from psycopg import sql
 from trade_engine.instruments import Instrument
 from trade_engine.prices import Price, PriceError, PriceKind
 
-_KEY = ("instrument_id", "seconds", "starts_at", "source", "kind")
-_VALUES = (
-    "known_at",
-    "open",
-    "high",
-    "low",
-    "close",
-    "volume",
-    "average",
-    "trades",
-    "bid",
-    "ask",
-    "bid_size",
-    "ask_size",
-)
+_KEY = {
+    "instrument_id": "bigint",
+    "seconds": "integer",
+    "starts_at": "timestamptz",
+    "source": "text",
+    "kind": "text",
+}
+_VALUES = {
+    "known_at": "timestamptz",
+    "open": "numeric",
+    "high": "numeric",
+    "low": "numeric",
+    "close": "numeric",
+    "volume": "numeric",
+    "average": "numeric",
+    "trades": "bigint",
+    "bid": "numeric",
+    "ask": "numeric",
+    "bid_size": "numeric",
+    "ask_size": "numeric",
+}
+_ALL = _KEY | _VALUES
 
 
 def _columns(names: Iterable[str], prefix: str | None = None) -> sql.Composed:
@@ -33,21 +40,22 @@ def _columns(names: Iterable[str], prefix: str | None = None) -> sql.Composed:
 
 
 # A price that is saved again is left alone if nothing changed. If the source has corrected it,
-# the new figures win, and the caller is told how many changed.
+# the new figures win, and the caller is told how many changed. The prices arrive as one list for
+# each column. A temporary table would slow down a rebuild, which saves thousands of times over.
 _MERGE = sql.SQL("""
     INSERT INTO engine.price AS stored ({all})
-    SELECT {all} FROM incoming_price
+    SELECT * FROM unnest({lists})
     ON CONFLICT ({key}) DO UPDATE SET ({values}) = ROW({new})
     WHERE ({old}) IS DISTINCT FROM ({new})
     RETURNING stored.xmax = 0
 """).format(
-    all=_columns(_KEY + _VALUES),
+    all=_columns(_ALL),
+    lists=sql.SQL(", ").join(sql.SQL("%s::" + kind + "[]") for kind in _ALL.values()),
     key=_columns(_KEY),
     values=_columns(_VALUES),
     old=_columns(_VALUES, "stored"),
     new=_columns(_VALUES, "excluded"),
 )
-_COPY = sql.SQL("COPY incoming_price ({}) FROM STDIN").format(_columns(_KEY + _VALUES))
 _LOAD = sql.SQL("""
     SELECT starts_at, {values}
     FROM engine.price JOIN engine.instrument ON instrument.id = instrument_id
@@ -70,15 +78,19 @@ def save_prices(connection: psycopg.Connection, prices: Iterable[Price]) -> Save
         return Saved(added=0, changed=0)
     with connection.transaction(), connection.cursor() as cursor:
         ids = _instrument_ids(cursor, {price.instrument for price in unique})
-        cursor.execute("CREATE TEMP TABLE incoming_price (LIKE engine.price)")
-        with cursor.copy(_COPY) as copy:
-            for price in unique:
-                key = (price.seconds, price.starts_at, price.source, price.kind.value)
-                values = (getattr(price, name) for name in _VALUES)
-                copy.write_row((ids[price.instrument], *key, *values))
-        cursor.execute(_MERGE)
+        rows = [
+            (
+                ids[price.instrument],
+                price.seconds,
+                price.starts_at,
+                price.source,
+                price.kind.value,
+                *(getattr(price, name) for name in _VALUES),
+            )
+            for price in unique
+        ]
+        cursor.execute(_MERGE, [list(column) for column in zip(*rows, strict=True)])
         is_new = [bool(row[0]) for row in cursor.fetchall()]
-        cursor.execute("DROP TABLE incoming_price")
     added = sum(is_new)
     return Saved(added=added, changed=len(is_new) - added)
 
