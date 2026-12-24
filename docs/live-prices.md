@@ -8,7 +8,7 @@ make live
 make live NAMES="AAPL SPY option:US:SPY:2028-01-21:C:750"
 ```
 
-Windows doesn't come with `make`. In PowerShell, in the repository's folder, use this instead:
+Windows doesn't come with `make`. Install [uv](https://docs.astral.sh/uv/) once, then in PowerShell, in the repository's folder, use this instead:
 
 ```
 cd engine
