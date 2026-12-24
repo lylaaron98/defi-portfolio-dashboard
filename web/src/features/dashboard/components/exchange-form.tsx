@@ -15,7 +15,7 @@ function Row({ label, value, accent }: { label: string; value: string; accent?: 
       <Text c="dimmed" size="sm">
         {label}
       </Text>
-      <Text c={accent ? "orange.4" : undefined} fw={accent ? 700 : 600} size="sm">
+      <Text c={accent ? "var(--app-accent)" : undefined} fw={accent ? 700 : 600} size="sm">
         {value}
       </Text>
     </Group>
@@ -48,8 +48,8 @@ export function ExchangeForm() {
       p="lg"
       radius="xl"
       style={{
-        background: "linear-gradient(180deg, rgba(255,153,20,0.08), rgba(255,255,255,0.02))",
-        border: "1px solid rgba(255,255,255,0.05)",
+        background: "linear-gradient(180deg, var(--app-accent-soft), rgb(var(--app-ink) / 0.03))",
+        border: "1px solid var(--app-border)",
       }}
     >
       <Stack gap="lg" h="100%">
@@ -109,8 +109,8 @@ export function ExchangeForm() {
           p="md"
           radius="xl"
           style={{
-            background: "rgba(255,255,255,0.03)",
-            border: "1px solid rgba(255,255,255,0.05)",
+            background: "rgb(var(--app-ink) / 0.04)",
+            border: "1px solid var(--app-border)",
           }}
         >
           <Stack gap={6}>
@@ -125,7 +125,6 @@ export function ExchangeForm() {
 
         <Stack gap="xs">
           <Button
-            color="orange"
             leftSection={<IconArrowsExchange size={16} />}
             onClick={() => setPressed(true)}
             radius="xl"
@@ -134,7 +133,7 @@ export function ExchangeForm() {
           >
             {side}
           </Button>
-          <Text c={pressed ? "orange.4" : "dimmed"} role="status" size="xs" ta="center">
+          <Text c={pressed ? "var(--app-accent)" : "dimmed"} role="status" size="xs" ta="center">
             {pressed
               ? `Nothing was ${buying ? "bought" : "sold"}. This app doesn’t trade.`
               : "Sample form. It can’t buy or sell."}

@@ -59,8 +59,48 @@ test("nothing moves for people who ask for less motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dashboard");
   await expect(page.getByText("$30,742.70")).toBeVisible();
-  const moving = await page.evaluate(() => document.getAnimations().length);
-  expect(moving).toBe(0);
+  const moving = () => page.evaluate(() => document.getAnimations().length);
+  expect(await moving()).toBe(0);
+  await page.getByRole("switch", { name: "Dark theme" }).click();
+  expect(await moving()).toBe(0);
+  await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", "light");
+});
+
+test("the switch turns the page light, and it opens light next time", async ({ page }) => {
+  const background = () =>
+    page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number));
+  await page.goto("/dashboard");
+  const control = page.getByRole("switch", { name: "Dark theme" });
+  await expect(control).toBeChecked();
+  expect(Math.max(...(await background()))).toBeLessThan(40);
+  await control.click();
+  await expect(control).not.toBeChecked();
+  await expect.poll(async () => Math.min(...(await background()))).toBeGreaterThan(200);
+  // The moving light tidies up after itself
+  await expect(page.locator("html")).not.toHaveAttribute("data-turning");
+  await page.reload({ waitUntil: "commit" });
+  await page.locator("header").waitFor();
+  expect(Math.min(...(await background()))).toBeGreaterThan(200);
+  await expect(control).not.toBeChecked();
+});
+
+test("two quick presses of the switch end where they began", async ({ page }) => {
+  await page.goto("/dashboard");
+  const control = page.getByRole("switch", { name: "Dark theme" });
+  await control.press("Space");
+  await control.press("Space");
+  await expect(control).toBeChecked();
+  await expect(page.locator("html")).not.toHaveAttribute("data-turning");
+  await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", "dark");
+});
+
+test("the top bar has room for the switch on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/dashboard");
+  const search = (await page.getByRole("combobox", { name: "Search pages" }).boundingBox())!;
+  const control = (await page.getByRole("switch").boundingBox())!;
+  expect(search.width).toBeGreaterThan(120);
+  expect(search.x + search.width).toBeLessThan(control.x);
 });
 
 test.describe("on a phone", () => {

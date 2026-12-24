@@ -98,13 +98,13 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
         >
           <defs>
             <linearGradient id="price-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#ff9914" stopOpacity="0.26" />
-              <stop offset="100%" stopColor="#ff9914" stopOpacity="0" />
+              <stop offset="0%" stopOpacity="0.26" style={{ stopColor: "var(--app-accent)" }} />
+              <stop offset="100%" stopOpacity="0" style={{ stopColor: "var(--app-accent)" }} />
             </linearGradient>
           </defs>
           {session ? (
             <rect
-              fill="rgba(255,255,255,0.028)"
+              className={classes.session}
               height="100"
               width={across(session[1], count) - across(session[0], count)}
               x={across(session[0], count)}

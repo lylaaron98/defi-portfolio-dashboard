@@ -36,15 +36,16 @@ export function MarketTickerCard({
   price,
   sparkline,
 }: MarketTickerCardProps) {
-  const changeColor = change > 0 ? "teal.4" : change < 0 ? "red.4" : "dimmed";
+  const changeColor = change > 0 ? "var(--app-gain)" : change < 0 ? "var(--app-loss)" : "dimmed";
 
   return (
     <Paper
       p="lg"
       radius="xl"
       style={{
-        background: "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))",
-        border: "1px solid rgba(255,255,255,0.05)",
+        background:
+          "linear-gradient(180deg, rgb(var(--app-ink) / 0.04), rgb(var(--app-ink) / 0.02))",
+        border: "1px solid var(--app-border)",
         minHeight: 230,
         position: "relative",
         overflow: "hidden",
@@ -78,8 +79,8 @@ export function MarketTickerCard({
           >
             <defs>
               <linearGradient id={`gradient-${label}`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-                <stop offset="100%" stopColor={color} stopOpacity="0" />
+                <stop offset="0%" stopOpacity="0.28" style={{ stopColor: color }} />
+                <stop offset="100%" stopOpacity="0" style={{ stopColor: color }} />
               </linearGradient>
             </defs>
             <path
@@ -89,10 +90,10 @@ export function MarketTickerCard({
             <path
               d={buildSparkline(sparkline)}
               fill="none"
-              stroke={color}
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeWidth="2.25"
+              style={{ stroke: color }}
               vectorEffect="non-scaling-stroke"
             />
           </svg>

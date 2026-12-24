@@ -2,6 +2,7 @@
 
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { DOCK_ITEMS, MORE_ITEMS, NAV } from "@/features/dashboard/lib/navigation";
+import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
 import { useWallet } from "@/features/wallet/hooks/useWallet";
 import { ROUTES } from "@/lib/constants/routes";
@@ -66,7 +67,7 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
   return (
     <aside className={classes.sidebar} inert={place === "dock"}>
       <div className={classes.top}>
-        <ThemeIcon color="orange" radius="md" size={42} variant="gradient">
+        <ThemeIcon className={classes.logo} radius="md" size={42}>
           <IconBrandDatabricks aria-hidden size={24} />
         </ThemeIcon>
         <div className={classes.name}>
@@ -103,7 +104,8 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
           ) : null}
           {NAV.map((item) => (
             <Tooltip
-              color="dark.6"
+              color="var(--app-raised)"
+              c="var(--app-text)"
               disabled={!rail}
               key={item.href}
               label={item.label}
@@ -196,7 +198,7 @@ function PageSearch() {
   return (
     <Select
       aria-label="Search pages"
-      className="gloss-input"
+      className={`${classes.search} gloss-input`}
       comboboxProps={{
         hideDetached: false,
         transitionProps: { transition: "pop-top-left", duration: 180 },
@@ -208,10 +210,10 @@ function PageSearch() {
       placeholder="Search pages"
       radius="xl"
       rightSection={<span />}
+      rightSectionWidth={12}
       searchable
       size="md"
       value={null}
-      w={{ base: 200, sm: 240 }}
     />
   );
 }
@@ -220,7 +222,7 @@ function WalletIdentity() {
   const { address } = useWallet();
   return (
     <Group gap="sm" wrap="nowrap">
-      <Avatar color="orange" radius="xl" variant="filled">
+      <Avatar color="champagne" radius="xl" variant="filled">
         {address ? address.slice(2, 4).toUpperCase() : "PF"}
       </Avatar>
       <Stack gap={0} visibleFrom="sm">
@@ -244,7 +246,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </a>
       <header className={`${classes.header} glass-shell-header`}>
         <PageSearch />
-        <Group gap="sm" wrap="nowrap">
+        <Group className={classes.tools} gap="sm" wrap="nowrap">
+          <ThemeSwitch />
           <Box visibleFrom="sm">
             <ConnectWalletButton />
           </Box>

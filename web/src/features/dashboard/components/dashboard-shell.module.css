@@ -15,9 +15,10 @@
 .header {
   align-items: center;
   backdrop-filter: blur(24px) saturate(118%);
-  background: linear-gradient(180deg, rgba(11, 12, 16, 0.94), rgba(11, 12, 16, 0.86));
+  background: var(--app-bar);
   border-bottom: 1px solid var(--app-border);
   display: flex;
+  gap: 12px;
   height: var(--header);
   inset: 0 0 auto;
   justify-content: space-between;
@@ -26,10 +27,19 @@
   z-index: 20;
 }
 
+.search {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.tools {
+  flex-shrink: 0;
+}
+
 /* ── Sidebar ── */
 .sidebar {
   backdrop-filter: blur(18px);
-  background: rgba(15, 16, 20, 0.92);
+  background: var(--app-menu);
   border-inline-end: 1px solid var(--app-border);
   display: flex;
   flex-direction: column;
@@ -56,6 +66,15 @@
   transition: height var(--app-glide);
 }
 
+.logo {
+  background: linear-gradient(
+    145deg,
+    var(--mantine-color-champagne-1),
+    var(--mantine-color-champagne-5)
+  );
+  color: var(--mantine-color-black);
+}
+
 .name {
   margin-inline-start: 12px;
   transition: opacity 200ms ease;
@@ -78,7 +97,7 @@
 }
 
 .toggle:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--app-ink) / 0.07);
   color: var(--app-text);
 }
 
@@ -108,7 +127,7 @@
 .item {
   align-items: center;
   border-radius: 12px;
-  color: #d6dae0;
+  color: var(--app-text);
   display: flex;
   flex-shrink: 0;
   font-size: 0.875rem;
@@ -131,7 +150,7 @@
 }
 
 .item:hover:not([data-current]) {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--app-ink) / 0.05);
 }
 
 .item:active {
@@ -139,7 +158,7 @@
 }
 
 .item[data-current] {
-  color: #ff8c00;
+  color: var(--app-accent);
 }
 
 .label {
@@ -153,12 +172,12 @@
 /* ── The marker behind the current page. Its leading edge arrives first ── */
 .marker,
 .more .item[data-current] {
-  background: rgba(255, 153, 20, 0.2);
+  background: var(--app-accent-soft);
   border-radius: 12px;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 173, 51, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 10px 24px rgba(0, 0, 0, 0.28);
+    inset 0 0 0 1px var(--app-accent-line),
+    inset 0 1px 0 var(--app-rim),
+    0 4px 10px var(--app-shadow);
 }
 
 .marker {
@@ -195,12 +214,12 @@
 
 .dockList {
   backdrop-filter: blur(20px) saturate(115%);
-  background: rgba(20, 21, 25, 0.88);
+  background: var(--app-dock);
   border: 6px solid transparent;
   border-radius: 20px;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.09),
-    0 18px 40px rgba(0, 0, 0, 0.45);
+    0 0 0 1px var(--app-border),
+    0 18px 40px var(--app-shadow);
   display: flex;
   gap: 4px;
   opacity: 0;
@@ -219,10 +238,10 @@
 }
 
 .more {
-  background: #17181c;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--app-raised);
+  border: 1px solid var(--app-border);
   border-radius: 18px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 18px 40px var(--app-shadow);
   min-width: 230px;
   padding: 8px;
 }
@@ -242,7 +261,7 @@
 
 .skip {
   background: var(--app-accent);
-  color: #111214;
+  color: var(--app-bg);
   inset: 0 auto auto 0;
   padding: 12px 16px;
   position: fixed;
