@@ -147,16 +147,6 @@ a {
   width: 54px;
 }
 
-.mantine-NavLink-root[data-active="true"] {
-  background: linear-gradient(90deg, rgba(255, 153, 20, 0.92), rgba(255, 177, 67, 0.96));
-  color: #111214;
-}
-
-.mantine-NavLink-root[data-active="true"] .mantine-NavLink-section,
-.mantine-NavLink-root[data-active="true"] .mantine-NavLink-label {
-  color: #111214;
-}
-
 .side-nav-link:hover {
   background: rgba(255, 255, 255, 0.04) !important;
   transform: translateX(2px);

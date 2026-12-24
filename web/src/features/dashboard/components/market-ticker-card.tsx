@@ -3,7 +3,6 @@
 import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 
 interface MarketTickerCardProps {
-  change: string;
   color: string;
   holdings: string;
   label: string;
@@ -28,15 +27,12 @@ function buildSparkline(points: number[]) {
 }
 
 export function MarketTickerCard({
-  change,
   color,
   holdings,
   label,
   price,
   sparkline,
 }: MarketTickerCardProps) {
-  const isPositive = change.startsWith("+");
-
   return (
     <Paper
       p="lg"
@@ -57,13 +53,10 @@ export function MarketTickerCard({
           <Text fw={700} size="1.9rem">
             {price}
           </Text>
-          <Text c={isPositive ? "teal.4" : "red.4"} fw={600} size="sm">
-            {change}
-          </Text>
         </Stack>
 
         <Box>
-          <svg height="48" viewBox="0 0 120 48" width="100%">
+          <svg aria-hidden="true" height="48" viewBox="0 0 120 48" width="100%">
             <defs>
               <linearGradient id={`gradient-${label}`} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor={color} stopOpacity="0.28" />

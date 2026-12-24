@@ -4,36 +4,26 @@ import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletB
 import { useWallet } from "@/features/wallet/hooks/useWallet";
 import { ROUTES } from "@/lib/constants/routes";
 import {
-  ActionIcon,
   AppShell,
   Avatar,
-  Badge,
   Box,
   Burger,
-  Divider,
   Group,
   NavLink,
-  Paper,
   ScrollArea,
   Stack,
   Text,
-  TextInput,
   ThemeIcon,
-  UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
-  IconBell,
   IconBrandDatabricks,
   IconBuildingBank,
   IconChartArcs,
   IconChartBar,
-  IconChevronRight,
   IconDroplets,
   IconLayoutGrid,
-  IconMail,
   IconReceipt2,
-  IconSearch,
   IconShoppingCart,
   IconWallet,
 } from "@tabler/icons-react";
@@ -42,55 +32,42 @@ import { usePathname } from "next/navigation";
 import { type ReactNode } from "react";
 
 const primaryNav = [
-  { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs, count: 5 },
-  { label: "Trading", href: ROUTES.TRADING, icon: IconShoppingCart, count: 3 },
-  { label: "Wallet", href: ROUTES.WALLET, icon: IconWallet, count: 1 },
-  { label: "Loans", href: ROUTES.LOANS, icon: IconBuildingBank, count: 2 },
-  { label: "Vaults", href: ROUTES.VAULTS, icon: IconLayoutGrid, count: 4 },
-  { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar, count: 7 },
-  { label: "Liquidity Pools", href: ROUTES.LIQUIDITY_POOLS, icon: IconDroplets, count: 2 },
-  { label: "Swap", href: ROUTES.SWAP, icon: IconReceipt2, count: 1 },
+  { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs },
+  { label: "Trading", href: ROUTES.TRADING, icon: IconShoppingCart },
+  { label: "Wallet", href: ROUTES.WALLET, icon: IconWallet },
+  { label: "Loans", href: ROUTES.LOANS, icon: IconBuildingBank },
+  { label: "Vaults", href: ROUTES.VAULTS, icon: IconLayoutGrid },
+  { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
+  { label: "Liquidity Pools", href: ROUTES.LIQUIDITY_POOLS, icon: IconDroplets },
+  { label: "Swap", href: ROUTES.SWAP, icon: IconReceipt2 },
 ];
 
 function WalletIdentity() {
   const wallet = useWallet();
   const identity = wallet.address
     ? `${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`
-    : "Guest session";
+    : "No wallet connected";
 
   return (
     <Group gap="sm" wrap="nowrap">
       <Avatar color="orange" radius="xl" variant="filled">
         {wallet.address ? wallet.address.slice(2, 4).toUpperCase() : "PF"}
       </Avatar>
-      <Stack gap={0}>
+      <Stack gap={0} visibleFrom="sm">
         <Text fw={700} size="sm">
-          {wallet.address ? "Connected Wallet" : "Portfolio Operator"}
+          {wallet.address ? "Connected wallet" : "Guest"}
         </Text>
         <Text c="dimmed" size="xs">
           {identity}
         </Text>
       </Stack>
-      <Box
-        px={10}
-        py={5}
-        style={{
-          border: "1px solid rgba(255,255,255,0.08)",
-          borderRadius: 999,
-          background: "rgba(255,255,255,0.02)",
-        }}
-      >
-        <Text fw={700} size="xs">
-          EN
-        </Text>
-      </Box>
     </Group>
   );
 }
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [opened, { toggle }] = useDisclosure(false);
+  const [opened, { toggle, close }] = useDisclosure(false);
 
   return (
     <AppShell
@@ -130,49 +107,30 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 </Text>
               </Stack>
             </Group>
-            <ActionIcon color="gray" radius="xl" variant="subtle">
-              <IconChevronRight size={16} />
-            </ActionIcon>
           </Group>
 
           <ScrollArea offsetScrollbars scrollbarSize={4} type="never">
             <Stack gap="sm">
               {primaryNav.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                // The dashboard's front page shows the wallet too
+                const active =
+                  pathname === item.href ||
+                  (item.href === ROUTES.WALLET && pathname === ROUTES.DASHBOARD);
 
                 return (
                   <NavLink
                     active={active}
+                    aria-current={active ? "page" : undefined}
                     className="side-nav-link"
                     component={Link}
                     fw={600}
                     href={item.href}
+                    onClick={close}
                     prefetch={false}
                     key={`${item.label}-${item.href}`}
                     label={item.label}
                     leftSection={<Icon size={20} stroke={1.5} />}
-                    rightSection={
-                      <Group gap={6} wrap="nowrap">
-                        <Badge
-                          circle
-                          color={active ? "orange" : "gray"}
-                          size="sm"
-                          style={{
-                            background: active ? "rgba(255,140,0,0.25)" : "rgba(255,255,255,0.08)",
-                            color: active ? "#ffb340" : "#8a9099",
-                            border: "none",
-                            fontWeight: 700,
-                            minWidth: 22,
-                            height: 22,
-                          }}
-                          variant="filled"
-                        >
-                          {item.count}
-                        </Badge>
-                        <IconChevronRight size={16} stroke={1.5} />
-                      </Group>
-                    }
                     style={{
                       borderRadius: 12,
                       padding: "12px 16px",
@@ -195,37 +153,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               })}
             </Stack>
           </ScrollArea>
-
-          <Paper
-            mt="auto"
-            p="md"
-            radius="xl"
-            style={{
-              background: "linear-gradient(135deg, rgba(255,153,20,0.18), rgba(255,255,255,0.02))",
-              border: "1px solid rgba(255,255,255,0.05)",
-              display: "none",
-            }}
-          >
-            <Stack gap={6}>
-              <Text fw={700}>Documentation & Support</Text>
-              <Text c="dimmed" size="sm">
-                Review operations, wallet flows, and trading controls in one place.
-              </Text>
-              <Divider color="rgba(255,255,255,0.08)" my={4} />
-              <UnstyledButton>
-                <Group justify="space-between">
-                  <Text size="sm">Documentation</Text>
-                  <IconChevronRight size={14} />
-                </Group>
-              </UnstyledButton>
-              <UnstyledButton>
-                <Group justify="space-between">
-                  <Text size="sm">Support</Text>
-                  <IconChevronRight size={14} />
-                </Group>
-              </UnstyledButton>
-            </Stack>
-          </Paper>
         </Stack>
       </AppShell.Navbar>
 
@@ -240,31 +167,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       >
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="md" wrap="nowrap">
-            <Burger hiddenFrom="md" onClick={toggle} opened={opened} size="sm" />
-            <TextInput
-              className="gloss-input"
-              leftSection={<IconSearch size={16} />}
-              placeholder="Search"
-              radius="xl"
-              size="md"
-              styles={{
-                input: {
-                  background: "rgba(255,255,255,0.03)",
-                  borderColor: "rgba(255,255,255,0.06)",
-                  color: "#f3f4f6",
-                  minWidth: 240,
-                },
-              }}
+            <Burger
+              aria-expanded={opened}
+              aria-label={opened ? "Close menu" : "Open menu"}
+              hiddenFrom="md"
+              onClick={toggle}
+              opened={opened}
+              size="sm"
             />
           </Group>
 
           <Group gap="sm" wrap="nowrap">
-            <ActionIcon color="gray" radius="xl" size="lg" variant="subtle">
-              <IconBell size={18} />
-            </ActionIcon>
-            <ActionIcon color="gray" radius="xl" size="lg" variant="subtle">
-              <IconMail size={18} />
-            </ActionIcon>
             <ConnectWalletButton />
             <WalletIdentity />
           </Group>

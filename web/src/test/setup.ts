@@ -8,4 +8,18 @@ afterEach(() => {
   cleanup();
 });
 
-// Add custom matchers or global mocks here if needed
+// jsdom has no matchMedia or ResizeObserver, and Mantine needs both
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }) as unknown as MediaQueryList;
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
