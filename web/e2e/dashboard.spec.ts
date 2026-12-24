@@ -1,44 +1,88 @@
 // Browser checks that unit tests can't make: real layout, contrast and navigation.
 import { expect, test } from "@playwright/test";
 
-test("the dashboard says its figures are sample data", async ({ page }) => {
-  await page.goto("/dashboard");
-  await expect(page.getByRole("alert", { name: "Sample data" })).toBeVisible();
-});
-
-for (const width of [1280, 1440, 1920]) {
-  test(`every price fits its card at ${width} pixels wide`, async ({ page }) => {
+for (const width of [320, 390, 768, 1280, 1440, 1920]) {
+  test(`the wallet says it's sample data and fits ${width} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/dashboard");
+    await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
     const price = page.getByText("$30,742.70");
     await expect(price).toBeVisible();
     expect(await price.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
 
-test("the current page's name is readable in the menu", async ({ page }) => {
-  await page.goto("/dashboard/markets");
-  const label = page.getByRole("link", { name: "Markets" }).locator(".mantine-NavLink-label");
-  await expect(label).toHaveCSS("color", "rgb(255, 140, 0)");
+test("the balance bars show each part's share", async ({ page }) => {
+  await page.goto("/dashboard");
+  const bar = page.getByRole("progressbar", { name: "Crypto share of total" });
+  const share = () =>
+    bar.evaluate((el) => el.getBoundingClientRect().width / el.parentElement!.clientWidth);
+  await expect.poll(share).toBeCloseTo(22056.33 / 122057.05, 2);
+});
+
+test("the marker glides to the page you pick", async ({ page }) => {
+  await page.goto("/dashboard");
+  const menu = page.locator("aside");
+  await menu.getByRole("link", { name: "Vaults" }).click();
+  await expect(page).toHaveURL(/dashboard\/vaults/);
+  const distance = () =>
+    menu.evaluate((el) => {
+      const marker = el.querySelector("[class*=marker]")!.getBoundingClientRect();
+      const link = el.querySelector("[aria-current]")!.getBoundingClientRect();
+      return Math.abs(marker.top - link.top) + Math.abs(marker.bottom - link.bottom);
+    });
+  await expect.poll(distance).toBeLessThan(1);
+});
+
+test("the menu narrows, moves to the bottom, and stays there after a reload", async ({ page }) => {
+  await page.goto("/dashboard");
+  const sidebar = page.locator("aside");
+  const dock = page.getByRole("navigation", { name: "Main" }).last();
+  await page.getByRole("button", { name: "Narrow the menu" }).click();
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(85);
+  const icon = sidebar.getByRole("link", { name: "Portfolio" });
+  expect((await icon.boundingBox())!.width).toBeLessThan(60);
+  await icon.click();
+  await expect(page).toHaveURL(/dashboard\/portfolio/);
+  await page.getByRole("button", { name: "Use bottom menu" }).click();
+  await expect(sidebar).toBeHidden();
+  await expect(dock.getByRole("link", { name: "Markets" })).toBeVisible();
+  await page.reload();
+  await expect(sidebar).toBeHidden();
+  await dock.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Use side menu" }).click();
+  await expect(sidebar).toBeVisible();
+});
+
+test("nothing moves for people who ask for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dashboard");
+  await expect(page.getByText("$30,742.70")).toBeVisible();
+  const moving = await page.evaluate(() => document.getAnimations().length);
+  expect(moving).toBe(0);
 });
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("the top bar fits the screen", async ({ page }) => {
+  test("every page can be reached from the dock", async ({ page }) => {
     await page.goto("/dashboard");
-    const edges = await page
-      .locator("header *")
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right));
-    expect(Math.max(...edges)).toBeLessThanOrEqual(390);
-  });
-
-  test("the menu closes after picking a page", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.locator("aside")).toBeHidden();
     await page.getByRole("link", { name: "Markets" }).click();
     await expect(page).toHaveURL(/dashboard\/markets/);
-    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Trading" })).not.toBeInViewport();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("link", { name: "Vaults" }).click();
+    await expect(page).toHaveURL(/dashboard\/vaults/);
+    await expect(page.getByRole("link", { name: "Vaults" })).toBeHidden();
+  });
+
+  test("the dock doesn't cover the end of the page", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByText("$30,742.70")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const dock = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+    const last = await page.locator("main section").last().boundingBox();
+    expect(last!.y + last!.height).toBeLessThanOrEqual(dock!.y);
   });
 });

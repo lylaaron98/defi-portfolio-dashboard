@@ -1,14 +1,11 @@
-import { Box, Container, Title, Text } from "@mantine/core";
+import { ComingLater } from "@/components/shared/ComingLater";
 
 export default function LiquidityPoolsPage() {
   return (
-    <Box py="md">
-      <Container>
-        <Title order={1} mb="md">
-          Liquidity Pools
-        </Title>
-        <Text>Liquidity pools page coming soon...</Text>
-      </Container>
-    </Box>
+    <ComingLater
+      title="Liquidity pools"
+      will="Pool prices and volume, and what a position would have earned."
+      first="Minute-by-minute crypto prices come first."
+    />
   );
 }
