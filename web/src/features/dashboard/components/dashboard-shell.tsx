@@ -253,11 +253,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </header>
       <Sidebar place={place} />
       <main className={classes.main} id="content">
-        <div className="dashboard-stage">
-          <div className="dashboard-orb dashboard-orb-left" />
-          <div className="dashboard-orb dashboard-orb-right" />
-          <div className="dashboard-frame">{children}</div>
-        </div>
+        {children}
       </main>
       <Dock />
     </div>
