@@ -1,69 +1,39 @@
 "use client";
 
+import { AccountsAndCards } from "@/features/dashboard/components/accounts-and-cards";
 import { DashboardStatCard } from "@/features/dashboard/components/dashboard-stat-card";
+import { Dollars } from "@/features/dashboard/components/dollars";
+import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
 import { MarketTickerCard } from "@/features/dashboard/components/market-ticker-card";
+import { CASH, TOKENS } from "@/features/dashboard/lib/sample-wallet";
 import { usePortfolio } from "@/features/portfolio/hooks/use-portfolio";
-import { useWallet } from "@/features/wallet/hooks/useWallet";
 import type { PortfolioSummary } from "@/features/portfolio/types";
-import { Alert, Box, Paper, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
-import { IconInfoCircle } from "@tabler/icons-react";
+import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
+import { useWallet } from "@/features/wallet/hooks/useWallet";
+import {
+  Badge,
+  Box,
+  Grid,
+  Group,
+  Paper,
+  SimpleGrid,
+  Skeleton,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import type { CSSProperties } from "react";
 
 const DEMO_SUMMARY: PortfolioSummary = {
   address: "0x1234...abcd",
-  totalValueUsd: "76676.72",
+  totalValueUsd: "22056.33",
   balances: [
-    { token: "BTC", amount: "1.63", address: "0x1234...abcd" },
-    { token: "ETH", amount: "20.6", address: "0x1234...abcd" },
-    { token: "BNB", amount: "43.9", address: "0x1234...abcd" },
-    { token: "XRP", amount: "30000", address: "0x1234...abcd" },
+    { token: "ETH", amount: "1.5", address: "0x1234...abcd" },
+    { token: "BTC", amount: "0.3", address: "0x1234...abcd" },
+    { token: "USDC", amount: "10000", address: "0x1234...abcd" },
   ],
   updatedAt: Date.now(),
 };
-
-const tokenMeta: Record<string, { color: string; price: number; sparkline: number[] }> = {
-  BTC: { color: "#f59f00", price: 30742.7, sparkline: [32, 28, 30, 26, 29, 34, 31, 35] },
-  ETH: { color: "#5c7cfa", price: 1889.01, sparkline: [24, 18, 17, 16, 14, 15, 23, 20] },
-  BNB: { color: "#ffd43b", price: 595.41, sparkline: [15, 12, 14, 19, 24, 20, 21, 22] },
-  XRP: { color: "#00b4ff", price: 0.47, sparkline: [19, 15, 14, 13, 10, 18, 15, 14] },
-  USDC: { color: "#51cf66", price: 1, sparkline: [10, 10, 10, 10, 10, 10, 10, 10] },
-};
-
-const SAMPLE_CASH = 100000;
-
-const paymentCards = [
-  {
-    label: "Visa",
-    holder: "Primary treasury",
-    digits: "4541",
-    gradient: "linear-gradient(135deg, #5c677d, #edf2f4)",
-  },
-  {
-    label: "Visa",
-    holder: "Operations reserve",
-    digits: "1572",
-    gradient: "linear-gradient(135deg, #ffa94d, #e9fac8)",
-  },
-  {
-    label: "American Express",
-    holder: "Marketing spend",
-    digits: "1147",
-    gradient: "linear-gradient(135deg, #ff8787, #f3d9fa)",
-  },
-  {
-    label: "Discover",
-    holder: "Discovery fund",
-    digits: "5651",
-    gradient: "linear-gradient(135deg, #20c997, #c3fae8)",
-  },
-];
-
-function currency(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
 
 function LoadingState() {
   return (
@@ -90,28 +60,20 @@ export function DashboardOverview() {
   const { data, isLoading } = usePortfolio(queryAddress);
 
   const summary = data ?? DEMO_SUMMARY;
-  const holdings = summary.balances.map((balance) => {
-    const meta = tokenMeta[balance.token] ?? tokenMeta.USDC;
+  const coins = summary.balances.slice(0, 4).map(({ token, amount }) => {
+    const sample = TOKENS[token] ?? TOKENS.USDC;
     // Rounded to the cent first, so the totals add up as shown
-    const total = Math.round(Number(balance.amount) * meta.price * 100) / 100;
-    return { balance, meta, total };
-  });
-  // Added up from the coins below, so the totals always agree with them
-  const cryptoBalance = holdings.reduce((sum, holding) => sum + holding.total, 0);
-  const totalBalance = cryptoBalance + SAMPLE_CASH;
-  const assets = holdings.map(({ balance, meta, total }) => {
+    const total = Math.round(Number(amount) * sample.price * 100) / 100;
     return {
-      color: meta.color,
-      holdings: `${balance.amount} ${balance.token}`,
-      label: balance.token,
-      price: currency(meta.price),
-      share: totalBalance > 0 ? (total / totalBalance) * 100 : 0,
-      sparkline: meta.sparkline,
-      total: currency(total),
+      ...sample,
+      label: token,
+      holdings: `${Number(amount).toLocaleString("en-US")} ${token}`,
+      total,
     };
   });
-
-  const heroAssets = assets.slice(0, 4);
+  // Added up from the coins below, so the totals always agree with them
+  const crypto = coins.reduce((sum, coin) => sum + coin.total, 0);
+  const total = crypto + CASH;
 
   if (isLoading) {
     return <LoadingState />;
@@ -119,61 +81,58 @@ export function DashboardOverview() {
 
   return (
     <Stack gap="xl">
-      <Stack gap={4}>
-        <Title order={1}>Wallet</Title>
-        <Text c="dimmed" maw={620} size="sm">
-          Balances, holdings and prices in one place.
-        </Text>
-      </Stack>
+      <Group className="arrive" justify="space-between" wrap="wrap">
+        <Stack gap={4}>
+          <Group gap="sm">
+            <Title order={1}>Wallet</Title>
+            <Badge color="orange" radius="xl" size="lg" variant="light">
+              Sample data
+            </Badge>
+          </Group>
+          <Text c="dimmed" maw={620} size="sm">
+            A trading-focused home view with balances, quick conversion controls, market snapshots,
+            and payment rails. Every figure is made up, and connecting a wallet doesn’t change them.
+          </Text>
+        </Stack>
 
-      <Alert
-        color="orange"
-        icon={<IconInfoCircle size={18} />}
-        radius="xl"
-        title="Sample data"
-        variant="light"
-      >
-        Every balance, price, chart and card on this page is made up. Connecting a wallet doesn’t
-        change them.
-      </Alert>
+        {!wallet.address ? <ConnectWalletButton /> : null}
+      </Group>
 
       <Paper
-        className="glass-panel"
-        p="xl"
+        className="glass-panel arrive"
+        p={{ base: "lg", sm: "xl" }}
         radius="28px"
-        style={{
-          background: "linear-gradient(180deg, rgba(17,18,20,0.96), rgba(17,18,20,0.84))",
-          border: "1px solid rgba(255,255,255,0.06)",
-          boxShadow: "0 24px 70px rgba(0,0,0,0.28)",
-        }}
+        style={
+          {
+            "--order": 1,
+            background: "linear-gradient(180deg, rgba(17,18,20,0.96), rgba(17,18,20,0.84))",
+            border: "1px solid rgba(255,255,255,0.06)",
+            boxShadow: "0 24px 70px rgba(0,0,0,0.28)",
+          } as CSSProperties
+        }
       >
         <Stack gap="xl">
-          <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
-            <DashboardStatCard
-              color="#ff9914"
-              label="Total Balance"
-              progress={100}
-              value={currency(totalBalance)}
-            />
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+            <DashboardStatCard color="#ff9914" label="Total Balance" progress={100} value={total} />
             <DashboardStatCard
               color="#5c7cfa"
               label="Crypto"
-              progress={(cryptoBalance / totalBalance) * 100}
-              value={currency(cryptoBalance)}
+              progress={(crypto / total) * 100}
+              value={crypto}
             />
             <DashboardStatCard
               color="#ffd43b"
-              label="Cash"
-              progress={(SAMPLE_CASH / totalBalance) * 100}
-              value={currency(SAMPLE_CASH)}
+              label="Fiat"
+              progress={(CASH / total) * 100}
+              value={CASH}
             />
           </SimpleGrid>
 
-          <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-            {heroAssets.map((asset) => (
+          <SimpleGrid cols={{ base: 1, sm: coins.length }} spacing="lg">
+            {coins.map((coin) => (
               <Paper
                 className="gloss-card card-hover-lift"
-                key={asset.label}
+                key={coin.label}
                 p="md"
                 radius="xl"
                 style={{
@@ -183,80 +142,50 @@ export function DashboardOverview() {
               >
                 <Stack gap={6}>
                   <Box
+                    className="bar-grow"
                     h={4}
                     style={{
-                      background: asset.color,
+                      background: coin.color,
                       borderRadius: 999,
-                      width: `${Math.max(asset.share, 18)}%`,
+                      width: `${(coin.total / crypto) * 100}%`,
                     }}
                   />
                   <Text c="dimmed" size="sm">
-                    {asset.label}
+                    {coin.label}
                   </Text>
-                  <Text fw={700} size="xl">
-                    {asset.total}
+                  <Text className="figures" fw={700} size="xl">
+                    <Dollars value={coin.total} />
                   </Text>
                 </Stack>
               </Paper>
             ))}
           </SimpleGrid>
 
-          <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-            {heroAssets.map((asset) => (
-              <MarketTickerCard
-                color={asset.color}
-                holdings={asset.holdings}
-                key={asset.label}
-                label={asset.label}
-                price={asset.price}
-                sparkline={asset.sparkline}
-              />
-            ))}
-          </SimpleGrid>
+          <Grid gap="lg">
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <ExchangeForm />
+            </Grid.Col>
+
+            <Grid.Col span={{ base: 12, lg: 8 }}>
+              <SimpleGrid cols={{ base: 1, sm: coins.length }} spacing="lg">
+                {coins.map((coin) => (
+                  <MarketTickerCard
+                    change={coin.change}
+                    color={coin.color}
+                    holdings={coin.holdings}
+                    key={coin.label}
+                    label={coin.label}
+                    price={coin.price}
+                    sparkline={coin.sparkline}
+                  />
+                ))}
+              </SimpleGrid>
+            </Grid.Col>
+          </Grid>
         </Stack>
       </Paper>
 
-      <Paper
-        className="glass-panel"
-        p="xl"
-        radius="28px"
-        style={{
-          background: "linear-gradient(180deg, rgba(17,18,20,0.98), rgba(17,18,20,0.84))",
-          border: "1px solid rgba(255,255,255,0.06)",
-        }}
-      >
-        <Stack gap="lg">
-          <Text fw={700} size="lg">
-            Accounts and cards
-          </Text>
-
-          <SimpleGrid cols={{ base: 1, sm: 2, xl: 4 }} spacing="lg">
-            {paymentCards.map((card) => (
-              <Paper
-                className="gloss-card card-hover-lift"
-                key={card.digits}
-                p="lg"
-                radius="xl"
-                style={{
-                  background: card.gradient,
-                  color: "#101114",
-                  minHeight: 152,
-                }}
-              >
-                <Stack h="100%" justify="space-between">
-                  <Text fw={800}>{card.label}</Text>
-                  <Stack gap={4}>
-                    <Text fw={600} size="sm">
-                      {card.holder}
-                    </Text>
-                    <Text fw={800}>Debit •••• {card.digits}</Text>
-                  </Stack>
-                </Stack>
-              </Paper>
-            ))}
-          </SimpleGrid>
-        </Stack>
-      </Paper>
+      <AccountsAndCards />
     </Stack>
   );
 }

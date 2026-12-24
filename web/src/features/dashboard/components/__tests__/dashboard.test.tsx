@@ -1,13 +1,19 @@
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
 import { DashboardShell } from "@/features/dashboard/components/dashboard-shell";
+import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
+import { setMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // SYNTHETIC: every figure on the page comes from the app's own made-up sample
 let pathname = "/dashboard";
-vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ push }),
+}));
 vi.mock("@/features/wallet/hooks/useWallet", () => ({ useWallet: () => ({}) }));
 vi.mock("@/features/wallet/components/ConnectWalletButton", () => ({
   ConnectWalletButton: () => <button>Connect Wallet</button>,
@@ -16,41 +22,64 @@ vi.mock("@/features/wallet/components/ConnectWalletButton", () => ({
 const dollars = (text: string | null) => Number(text?.replace(/[$,]/g, ""));
 
 describe("DashboardOverview", () => {
+  const renderOverview = async () => {
+    renderWithProviders(
+      <MantineProvider>
+        <DashboardOverview />
+      </MantineProvider>,
+    );
+    await screen.findByText("Sample data");
+  };
+
   it("labels its figures as sample data and claims nothing is live", async () => {
-    renderWithProviders(
-      <MantineProvider>
-        <DashboardOverview />
-      </MantineProvider>,
-    );
-    expect(await screen.findByText("Sample data", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.queryByText(/live/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    await renderOverview();
+    expect(screen.getByText(/Every figure is made up/)).toBeInTheDocument();
+    expect(screen.queryByText(/\blive\b/i)).not.toBeInTheDocument();
   });
 
-  it("offers no buttons, because nothing on it can act yet", async () => {
-    renderWithProviders(
-      <MantineProvider>
-        <DashboardOverview />
-      </MantineProvider>,
-    );
-    await screen.findByText("Sample data", {}, { timeout: 3000 });
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-  });
-
-  it("shows a crypto total that matches the coins under it", async () => {
-    renderWithProviders(
-      <MantineProvider>
-        <DashboardOverview />
-      </MantineProvider>,
-    );
-    const total = (await screen.findByText("Crypto", {}, { timeout: 3000 })).nextElementSibling;
+  it("shows totals that match the figures under them", async () => {
+    await renderOverview();
+    // The figures count up before they settle
+    const shown = (label: string) =>
+      dollars(screen.getByText(label).nextElementSibling!.textContent);
+    await waitFor(() => expect(shown("Crypto")).toBe(22056.33), { timeout: 3000 });
     const coins = ["$2,833.52", "$9,222.81", "$10,000.00"].map((value) =>
       dollars(screen.getByText(value).textContent),
     );
-    expect(dollars(total!.textContent)).toBeCloseTo(
-      coins.reduce((sum, value) => sum + value, 0),
-      2,
+    expect(coins.reduce((sum, value) => sum + value, 0)).toBeCloseTo(shown("Crypto"), 2);
+    expect(shown("Crypto") + shown("Fiat")).toBeCloseTo(shown("Total Balance"), 2);
+  });
+
+  it("says nothing was added when a payment method is asked for", async () => {
+    await renderOverview();
+    await userEvent.click(screen.getByRole("button", { name: "Add Payment Method" }));
+    expect(screen.getByText(/Nothing was added/)).toBeInTheDocument();
+  });
+});
+
+describe("ExchangeForm", () => {
+  const renderForm = () =>
+    renderWithProviders(
+      <MantineProvider>
+        <ExchangeForm />
+      </MantineProvider>,
     );
+
+  it("works out what you'd get after the fee", async () => {
+    renderForm();
+    // (100 - 2.99) / 1889.01
+    expect(screen.getByText("0.05135 ETH")).toBeInTheDocument();
+    const amount = screen.getByRole("textbox", { name: "Amount" });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "2");
+    expect(screen.getByText("0 ETH")).toBeInTheDocument();
+  });
+
+  it("says nothing was bought", async () => {
+    renderForm();
+    expect(screen.getByRole("status")).toHaveTextContent("It can’t buy or sell.");
+    await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Nothing was bought.");
   });
 });
 
@@ -62,21 +91,43 @@ describe("DashboardShell", () => {
       </MantineProvider>,
     );
 
-  it("closes the phone menu after a page is picked", async () => {
-    renderShell();
-    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    expect(screen.getByRole("button", { name: "Close menu" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("link", { name: "Markets" }));
-    expect(screen.getByRole("button", { name: "Open menu" })).toBeInTheDocument();
-  });
+  afterEach(() => act(() => setMenuPlace("open")));
 
   it.each([
     ["/dashboard/markets", "Markets"],
     ["/dashboard", "Wallet"],
-  ])("marks the current page at %s", (path, name) => {
+  ])("marks the current page at %s in both menus", (path, name) => {
     pathname = path;
     renderShell();
-    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(name);
+    const current = screen.getAllByRole("link", { current: "page" });
+    expect(current.map((link) => link.textContent)).toEqual([name, name]);
+  });
+
+  it("narrows, opens and moves the menu, and remembers its place", async () => {
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Narrow the menu" }));
+    expect(localStorage.getItem("menu-place")).toBe("rail");
+    await userEvent.click(screen.getByRole("button", { name: "Open the menu" }));
+    expect(localStorage.getItem("menu-place")).toBe("open");
+    await userEvent.click(screen.getByRole("button", { name: "Use bottom menu" }));
+    expect(localStorage.getItem("menu-place")).toBe("dock");
+    expect(document.documentElement.dataset.menu).toBe("dock");
+  });
+
+  it("reaches every page from the dock", async () => {
+    renderShell();
+    const dock = screen.getAllByRole("navigation", { name: "Main" }).at(-1)!;
+    expect(within(dock).getAllByRole("link")).toHaveLength(4);
+    await userEvent.click(within(dock).getByRole("button", { name: "More" }));
+    const more = await screen.findByRole("dialog");
+    expect(await within(more).findAllByRole("link")).toHaveLength(4);
+  });
+
+  it("opens a page from the search box", async () => {
+    renderShell();
+    await userEvent.type(screen.getByRole("combobox", { name: "Search pages" }), "vau");
+    await userEvent.click(await screen.findByRole("option", { name: "Vaults" }));
+    expect(push).toHaveBeenCalledWith("/dashboard/vaults");
   });
 
   it("gives every control a name", () => {
