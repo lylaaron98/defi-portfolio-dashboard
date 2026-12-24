@@ -18,6 +18,10 @@ type Reader = Callable[[Original], Iterable[Price]]
 """Turns one stored response into prices. See `PriceSource.read`."""
 
 
+class SourceError(Exception):
+    """A source refused a request or couldn't be reached. The message never holds a key."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Offers:
     """What a source can give."""
@@ -43,7 +47,12 @@ class PriceSource(ABC):
 
     @abstractmethod
     def list_instruments(self) -> Iterable[Instrument]:
-        """Everything it has prices for, except options, which are too many to list at once."""
+        """What the engine downloads from it. Options are too many to list at once, so they're
+        left to `list_options`."""
+
+    @abstractmethod
+    def available(self, now: datetime) -> tuple[datetime, datetime]:
+        """The earliest start and latest end that `fetch` can be asked for at `now`."""
 
     @abstractmethod
     def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
@@ -54,6 +63,7 @@ class PriceSource(ABC):
 
         Gives each response as it arrived, for `keep_and_save` to store and then read. A minute
         with no trades is left out, and so is one that hadn't ended when the response came.
+        Raises SourceError if the source won't answer.
         """
         if type(instrument) not in self.offers.instruments:
             raise InstrumentError(f"{self.name} has no prices for {instrument.id}.")

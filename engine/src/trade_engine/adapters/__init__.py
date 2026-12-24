@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 
+from trade_engine.adapters.massive import MassiveSource
 from trade_engine.adapters.sample import SampleSource
 from trade_engine.price_source import PriceSource, Reader
 from trade_engine.settings import SettingsError
@@ -9,7 +10,9 @@ from trade_engine.settings import SettingsError
 PRICE_SOURCE = "PRICE_SOURCE"
 
 # A new source is added here, and nowhere else outside its own folder.
-SOURCES: Mapping[str, type[PriceSource]] = {source.name: source for source in (SampleSource,)}
+SOURCES: Mapping[str, type[PriceSource]] = {
+    source.name: source for source in (MassiveSource, SampleSource)
+}
 
 # One for each source whose originals the engine can read, whichever source is chosen.
 READERS: Mapping[str, Reader] = {name: source.read for name, source in SOURCES.items()}
