@@ -1,0 +1,77 @@
+"""The one interface every price source follows, so that one can be swapped for another.
+
+Each source has a folder in `adapters`, and nothing outside it knows which source is in use. The
+shared tests in `tests/adapters/test_every_source.py` check what is promised here.
+"""
+
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import ClassVar, Self
+
+from trade_engine.instruments import Instrument, InstrumentError, Option, Share
+from trade_engine.originals import Original
+from trade_engine.prices import Price, PriceError, PriceKind
+
+type Reader = Callable[[Original], Iterable[Price]]
+"""Turns one stored response into prices. See `PriceSource.read`."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Offers:
+    """What a source can give."""
+
+    instruments: frozenset[type[Instrument]]
+    kinds: frozenset[PriceKind]
+
+    @property
+    def bid_and_ask(self) -> bool:
+        return not self.kinds.isdisjoint({PriceKind.QUOTE, PriceKind.INDICATIVE})
+
+
+class PriceSource(ABC):
+    name: ClassVar[str]
+    """Stored with every price and original, so it can't change once either exists."""
+    offers: ClassVar[Offers]
+
+    @classmethod
+    @abstractmethod
+    def from_settings(cls, env: Mapping[str, str]) -> Self:
+        """Get ready to fetch. Raises SettingsError if a setting it needs, such as a key, isn't
+        there."""
+
+    @abstractmethod
+    def list_instruments(self) -> Iterable[Instrument]:
+        """Everything it has prices for, except options, which are too many to list at once."""
+
+    @abstractmethod
+    def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
+        """The options on one share that expire on one day, including days already past."""
+
+    def fetch(self, instrument: Instrument, start: datetime, end: datetime) -> Iterator[Original]:
+        """Ask for the minutes that start from `start` up to, but not including, `end`.
+
+        Gives each response as it arrived, for `keep_and_save` to store and then read. A minute
+        with no trades is left out, and so is one that hadn't ended when the response came.
+        """
+        if type(instrument) not in self.offers.instruments:
+            raise InstrumentError(f"{self.name} has no prices for {instrument.id}.")
+        if start.utcoffset() is None or end.utcoffset() is None:
+            raise PriceError("The start and end both need a time zone.")
+        if start >= end:
+            raise PriceError("The start has to be before the end.")
+        return self._fetch(instrument, start, end)
+
+    @abstractmethod
+    def _fetch(self, instrument: Instrument, start: datetime, end: datetime) -> Iterator[Original]:
+        """Do the work of `fetch`, once what was asked for has been checked."""
+
+    @staticmethod
+    @abstractmethod
+    def read(original: Original) -> Iterable[Price]:
+        """Turn one stored response into prices.
+
+        It uses nothing but the response, so reading it again always gives the same prices. It
+        raises PriceError for a response it can't use.
+        """

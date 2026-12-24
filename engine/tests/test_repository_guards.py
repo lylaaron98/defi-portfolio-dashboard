@@ -17,7 +17,7 @@ SECRET_ENDINGS = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_URL")
         ".env.local",
         "engine/.env",
         "web/.env.local",
-        "data/massive/bars.json",
+        "data/originals/sample/00000001.zip",
         "engine/data/prices.parquet",
         "backups/2026-12-24.dump",
         "private/rules/my_rule.py",

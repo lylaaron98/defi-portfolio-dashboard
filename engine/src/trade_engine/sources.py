@@ -7,8 +7,8 @@ from pathlib import Path
 
 import psycopg
 
-from trade_engine.adapters import Reader
 from trade_engine.originals import Original, OriginalStore, Size
+from trade_engine.price_source import Reader
 from trade_engine.price_store import Saved, save_prices
 from trade_engine.prices import Price, PriceError, check_source
 
