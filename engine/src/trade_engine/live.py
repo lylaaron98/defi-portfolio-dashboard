@@ -5,7 +5,7 @@ only works on finished minutes. See `Price` for those.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -38,7 +38,15 @@ class LiveSource(ABC):
     @classmethod
     @abstractmethod
     def from_settings(cls, env: Mapping[str, str]) -> Self:
-        """Get ready to connect. Raises SettingsError if a setting is missing or wrong."""
+        """Get ready to connect. Raises SettingsError if a setting or the sign-in is missing."""
+
+    @classmethod
+    @abstractmethod
+    def sign_in(cls, env: Mapping[str, str], say: Callable[[str], None]) -> None:
+        """Let the owner approve reading prices, and keep that approval outside the repository.
+
+        It must refuse an approval that also allows trading or reading an account.
+        """
 
     @abstractmethod
     def watch(self, instruments: Sequence[Instrument]) -> Generator[Quote]:

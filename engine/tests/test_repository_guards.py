@@ -18,6 +18,7 @@ SECRET_ENDINGS = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_URL")
         "engine/.env",
         "web/.env.local",
         "data/originals/sample/00000001.zip",
+        "data/sign-ins/any.json",
         "engine/data/prices.parquet",
         "backups/2026-12-24.dump",
         "private/rules/my_rule.py",
@@ -55,6 +56,7 @@ def test_the_example_settings_hold_no_values_that_look_like_keys() -> None:
         "Bash(git push --force:*)",
         "Bash(gh pr merge:*)",
         "Read(./.env)",
+        "Read(./data/sign-ins/**)",
     ],
 )
 def test_agents_are_denied_risky_commands(rule: str) -> None:

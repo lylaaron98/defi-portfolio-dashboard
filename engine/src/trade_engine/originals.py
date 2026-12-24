@@ -98,10 +98,14 @@ class OriginalStore:
 
 
 def open_store(env: Mapping[str, str]) -> OriginalStore:
-    """The store in `DATA_DIR`, or in the repository's own `data` folder, which git ignores."""
+    return OriginalStore(data_folder(env) / "originals")
+
+
+def data_folder(env: Mapping[str, str]) -> Path:
+    """`DATA_DIR`, or the repository's own `data` folder, which git ignores."""
     ignored = _REPOSITORY / "data"
     if not env.get(DATA_DIR):
-        return OriginalStore(ignored / "originals")
+        return ignored
     folder = Path(env[DATA_DIR]).expanduser()
     if not folder.is_absolute():
         raise SettingsError(f"{DATA_DIR} in .env needs the full path of a folder.")
@@ -111,7 +115,7 @@ def open_store(env: Mapping[str, str]) -> OriginalStore:
             f"{DATA_DIR} in .env is inside the repository, which is public."
             " Choose a folder outside it, or leave it empty."
         )
-    return OriginalStore(folder / "originals")
+    return folder
 
 
 def _claim_number(folder: Path) -> tuple[Path, Path]:
