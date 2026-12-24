@@ -13,6 +13,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # An empty database for the tests, removed with the job. The password protects nothing.
+    services:
+      db:
+        image: postgres:16
+        env: &database
+          POSTGRES_USER: trade
+          POSTGRES_PASSWORD: checks-only
+          POSTGRES_DB: trade
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env: *database
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
