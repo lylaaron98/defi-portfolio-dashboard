@@ -31,6 +31,7 @@ from trade_engine.live_screen import instrument_named, show
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
+from trade_engine.server import PriceServer
 from trade_engine.settings import SettingsError, load_settings
 from trade_engine.sources import (
     RebuildError,
@@ -51,6 +52,7 @@ def main(arguments: Sequence[str] = ()) -> int:
     delete.add_argument("source")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
+    commands.add_parser("serve", help="give prices to the app, on this computer only")
     commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
     chosen = parser.parse_args(arguments)
     try:
@@ -66,6 +68,8 @@ def main(arguments: Sequence[str] = ()) -> int:
             return 0
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
+        if chosen.command == "serve":
+            return _serve()
         if chosen.command == "live-sign-in":
             chosen_live_source(os.environ).sign_in(os.environ, _say)
             return 0
@@ -130,6 +134,16 @@ def _live(wanted: Sequence[Instrument]) -> int:
             show(quotes, wanted, sys.stdout)
     except KeyboardInterrupt:
         _say("")
+    return 0
+
+
+def _serve() -> int:
+    with PriceServer(os.environ) as server:
+        _say(f"Giving prices to the app from the {place(os.environ)} database.")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            _say("")
     return 0
 
 

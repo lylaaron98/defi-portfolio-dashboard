@@ -1,0 +1,62 @@
+.card {
+  background: rgba(17, 18, 20, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 20px;
+}
+
+.card[aria-pressed="true"] {
+  border-color: rgba(255, 173, 51, 0.5);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 3px;
+}
+
+.price {
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.spark {
+  height: 44px;
+  margin-block: 8px;
+  width: 100%;
+}
+
+.spark path {
+  fill: none;
+  stroke: var(--app-accent);
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.ranges {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 40rem) {
+  .name span {
+    display: block;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .price {
+    font-size: 1.4rem;
+  }
+
+  .ranges {
+    width: 100%;
+  }
+}

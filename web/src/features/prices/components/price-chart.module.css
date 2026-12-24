@@ -1,0 +1,150 @@
+.chart {
+  transition: opacity 180ms ease;
+}
+
+.chart[data-loading] {
+  opacity: 0.45;
+}
+
+.plot {
+  cursor: crosshair;
+  height: clamp(240px, 42vh, 420px);
+  margin-inline-end: 56px;
+  margin-top: 52px;
+  position: relative;
+  /* A sideways drag reads the chart, and an up or down one still scrolls the page */
+  touch-action: pan-y;
+}
+
+.plot:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--app-accent);
+  outline-offset: 4px;
+}
+
+.plot svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  position: relative;
+  width: 100%;
+}
+
+.line,
+.gap,
+.base {
+  fill: none;
+  stroke: var(--app-accent);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.gap {
+  stroke-dasharray: 3 4;
+}
+
+.base {
+  stroke: rgba(255, 255, 255, 0.38);
+  stroke-dasharray: 5 5;
+  stroke-width: 1;
+}
+
+.tick {
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  inset-inline: 0;
+  position: absolute;
+}
+
+.tick span,
+.dates span {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.tick span {
+  inset-inline-start: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+
+.dates {
+  height: 20px;
+  margin: 10px 56px 0 0;
+  position: relative;
+}
+
+.dates span {
+  transform: translateX(-50%);
+}
+
+.note {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.75rem;
+  margin: 14px 0 0;
+}
+
+.cross {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.3);
+  inset-block: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.dot {
+  background: var(--app-accent);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #131417;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  pointer-events: none;
+  position: absolute;
+  width: 10px;
+}
+
+.dot[data-live]::after {
+  animation: pulse 1.8s ease-out infinite;
+  background: var(--app-accent);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+.readout {
+  background: #202229;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  padding: 5px 10px;
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.readout span {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .dates span:nth-child(even) {
+    display: none;
+  }
+}

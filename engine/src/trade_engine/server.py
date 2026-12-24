@@ -1,0 +1,174 @@
+"""Gives the app stored and live prices, on this computer only.
+
+It answers two addresses, and both only read:
+
+- `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
+- `/live` stays open and sends each live price as it changes.
+
+Providers don't allow their prices to be shown to others, so nothing outside this computer can
+reach it.
+"""
+
+import json
+import os
+from collections.abc import Mapping
+from contextlib import closing
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import psycopg
+
+from trade_engine.adapters import chosen_source, open_live_source
+from trade_engine.charts import RANGES, Chart, load_chart
+from trade_engine.database import connect, place
+from trade_engine.instruments import Share
+from trade_engine.live import LiveError, Quote
+from trade_engine.live_feed import LiveFeed
+from trade_engine.settings import SettingsError
+
+PORT = "ENGINE_PORT"
+_USUAL_PORT = 8765
+_HOST = "127.0.0.1"
+# A web page elsewhere can point its own name at this computer. The name it used gives it away.
+_OWN_NAMES = {_HOST, "localhost"}
+
+SHOWN = {share.symbol: share for share in (Share("QQQ"), Share("SPY"))}
+
+# The app counts live prices as stopped if it hears nothing for a few of these.
+QUIET_SECONDS = 5.0
+
+
+class PriceServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows this setting would let two copies share a port.
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, env: Mapping[str, str], port: int | None = None) -> None:
+        self.env = env
+        self.feed = LiveFeed(lambda: open_live_source(env), list(SHOWN.values()))
+        super().__init__((_HOST, _port(env) if port is None else port), _Handler)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: PriceServer
+
+    def do_GET(self) -> None:
+        if urlsplit(f"//{self.headers.get('Host', '')}").hostname not in _OWN_NAMES:
+            self._problem(HTTPStatus.FORBIDDEN, "Prices are only for this computer.")
+            return
+        address = urlsplit(self.path)
+        if address.path == "/chart":
+            asked = parse_qs(address.query)
+            self._chart(asked.get("symbol", [""])[0], asked.get("range", [""])[0])
+        elif address.path == "/live":
+            self._live()
+        else:
+            self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
+
+    def _chart(self, symbol: str, range_: str) -> None:
+        if symbol not in SHOWN or range_ not in RANGES:
+            self._problem(HTTPStatus.BAD_REQUEST, "That chart doesn't exist.")
+            return
+        env = self.server.env
+        try:
+            source = chosen_source(env).name
+            with connect(env) as connection:
+                chart = load_chart(connection, SHOWN[symbol], source, RANGES[range_])
+        except psycopg.errors.UndefinedTable:
+            problem = f"The {place(env)} database has no tables yet. Run `make migrate` first."
+        except psycopg.Error:
+            # The error itself can hold the database's address, so it isn't passed on.
+            problem = f"Can't read from the {place(env)} database. Check that it's running."
+        except SettingsError as error:
+            problem = str(error)
+        else:
+            if chart:
+                self._json(HTTPStatus.OK, {"source": source, **_chart_content(chart)})
+                return
+            problem = (
+                f"No {symbol} prices from {source} are stored in the {place(env)} database yet."
+                " Run `make download` first."
+            )
+        self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
+    def _live(self) -> None:
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self._event("quiet", {})
+            with closing(self.server.feed.follow(QUIET_SECONDS)) as quotes:
+                for quote in quotes:
+                    if quote is None:
+                        self._event("quiet", {})
+                    else:
+                        self._event("quote", _quote_content(quote))
+        except SettingsError as error:
+            self._last_event("off", str(error))
+        except LiveError as error:
+            self._last_event("stopped", str(error))
+        except OSError:
+            pass  # The page was closed.
+
+    def _event(self, name: str, content: Mapping[str, Any]) -> None:
+        self.wfile.write(f"event: {name}\ndata: {json.dumps(content)}\n\n".encode())
+        self.wfile.flush()
+
+    def _last_event(self, name: str, problem: str) -> None:
+        try:
+            self._event(name, {"problem": problem})
+        except OSError:
+            pass
+
+    def _problem(self, status: HTTPStatus, problem: str) -> None:
+        self._json(status, {"problem": problem})
+
+    def _json(self, status: HTTPStatus, content: Mapping[str, Any]) -> None:
+        body = json.dumps(content).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        """Nothing is logged, or every chart would add a line to the terminal."""
+
+
+def _chart_content(chart: Chart) -> dict[str, Any]:
+    # Rounding to a binary number is fine here, because these are only drawn.
+    return {
+        "minutes": chart.minutes,
+        "bars": [
+            [
+                int(bar.starts_at.timestamp()),
+                *(float(price) for price in (bar.open, bar.high, bar.low, bar.close)),
+            ]
+            for bar in chart.bars
+        ],
+        "closes": [
+            {"day": close.day.isoformat(), "price": float(close.price)} for close in chart.closes
+        ],
+    }
+
+
+def _quote_content(quote: Quote) -> dict[str, Any]:
+    assert isinstance(quote.instrument, Share)  # noqa: S101
+    return {
+        "symbol": quote.instrument.symbol,
+        "last": None if quote.last is None else float(quote.last),
+        "lastAt": None if quote.last_at is None else quote.last_at.timestamp(),
+        "bid": None if quote.bid is None else float(quote.bid),
+        "ask": None if quote.ask is None else float(quote.ask),
+    }
+
+
+def _port(env: Mapping[str, str]) -> int:
+    text = env.get(PORT) or str(_USUAL_PORT)
+    if not (text.isascii() and text.isdigit() and 0 < int(text) < 65536):
+        raise SettingsError(f"{PORT} needs a port number, such as {_USUAL_PORT}.")
+    return int(text)

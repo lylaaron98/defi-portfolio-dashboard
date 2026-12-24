@@ -56,6 +56,12 @@ so no rule or test result uses them. The owner signs in with permission to read 
 `adapters/moomoo/sign_in.py` refuses anything wider. Never ask for more. The sign-in is saved in
 `sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
 
+## Real prices in the app
+
+Real prices only show when the app runs on the owner's computer, with `npm run local`. Everywhere else
+the Markets page shows samples. `web/src/server/real-prices.ts` decides, and a missing setting always
+means samples. Every route that gives out real prices must ask it first. See `docs/app-prices.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -71,4 +77,5 @@ so no rule or test result uses them. The owner signs in with permission to read 
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
+| `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |
