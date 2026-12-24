@@ -1,28 +1,12 @@
 "use client";
 
-import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
 import { DashboardStatCard } from "@/features/dashboard/components/dashboard-stat-card";
 import { MarketTickerCard } from "@/features/dashboard/components/market-ticker-card";
 import { usePortfolio } from "@/features/portfolio/hooks/use-portfolio";
 import { useWallet } from "@/features/wallet/hooks/useWallet";
 import type { PortfolioSummary } from "@/features/portfolio/types";
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Grid,
-  Group,
-  NumberInput,
-  Paper,
-  Select,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
-import { IconAlertCircle, IconArrowsExchange, IconPlus, IconTrendingUp } from "@tabler/icons-react";
+import { Alert, Box, Paper, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
+import { IconInfoCircle } from "@tabler/icons-react";
 
 const DEMO_SUMMARY: PortfolioSummary = {
   address: "0x1234...abcd",
@@ -43,6 +27,8 @@ const tokenMeta: Record<string, { color: string; price: number; sparkline: numbe
   XRP: { color: "#00b4ff", price: 0.47, sparkline: [19, 15, 14, 13, 10, 18, 15, 14] },
   USDC: { color: "#51cf66", price: 1, sparkline: [10, 10, 10, 10, 10, 10, 10, 10] },
 };
+
+const SAMPLE_CASH = 100000;
 
 const paymentCards = [
   {
@@ -88,19 +74,12 @@ function LoadingState() {
         <Skeleton height={120} radius="xl" />
         <Skeleton height={120} radius="xl" />
       </SimpleGrid>
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, xl: 4 }}>
-          <Skeleton height={320} radius="xl" />
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, xl: 8 }}>
-          <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-            <Skeleton height={220} radius="xl" />
-            <Skeleton height={220} radius="xl" />
-            <Skeleton height={220} radius="xl" />
-            <Skeleton height={220} radius="xl" />
-          </SimpleGrid>
-        </Grid.Col>
-      </Grid>
+      <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
+        <Skeleton height={220} radius="xl" />
+        <Skeleton height={220} radius="xl" />
+        <Skeleton height={220} radius="xl" />
+        <Skeleton height={220} radius="xl" />
+      </SimpleGrid>
     </Stack>
   );
 }
@@ -108,17 +87,19 @@ function LoadingState() {
 export function DashboardOverview() {
   const wallet = useWallet();
   const queryAddress = wallet.address || DEMO_SUMMARY.address;
-  const { data, isError, isLoading } = usePortfolio(queryAddress);
+  const { data, isLoading } = usePortfolio(queryAddress);
 
   const summary = data ?? DEMO_SUMMARY;
-  const cryptoBalance = Number(summary.totalValueUsd);
-  const fiatBalance = 100000.72;
-  const totalBalance = cryptoBalance + fiatBalance;
-  const assets = summary.balances.map((balance) => {
+  const holdings = summary.balances.map((balance) => {
     const meta = tokenMeta[balance.token] ?? tokenMeta.USDC;
-    const amount = Number(balance.amount);
-    const total = amount * meta.price;
-
+    // Rounded to the cent first, so the totals add up as shown
+    const total = Math.round(Number(balance.amount) * meta.price * 100) / 100;
+    return { balance, meta, total };
+  });
+  // Added up from the coins below, so the totals always agree with them
+  const cryptoBalance = holdings.reduce((sum, holding) => sum + holding.total, 0);
+  const totalBalance = cryptoBalance + SAMPLE_CASH;
+  const assets = holdings.map(({ balance, meta, total }) => {
     return {
       color: meta.color,
       holdings: `${balance.amount} ${balance.token}`,
@@ -138,29 +119,23 @@ export function DashboardOverview() {
 
   return (
     <Stack gap="xl">
-      <Group justify="space-between" wrap="wrap">
-        <Stack gap={4}>
-          <Group gap="sm">
-            <Title order={1}>Wallet</Title>
-            <Badge color="orange" radius="xl" size="lg" variant="light">
-              Live desk
-            </Badge>
-          </Group>
-          <Text c="dimmed" maw={620} size="sm">
-            A trading-focused home view with balances, quick conversion controls, market snapshots,
-            and payment rails.
-          </Text>
-        </Stack>
+      <Stack gap={4}>
+        <Title order={1}>Wallet</Title>
+        <Text c="dimmed" maw={620} size="sm">
+          Balances, holdings and prices in one place.
+        </Text>
+      </Stack>
 
-        {!wallet.address ? <ConnectWalletButton /> : null}
-      </Group>
-
-      {isError ? (
-        <Alert color="orange" icon={<IconAlertCircle size={18} />} radius="xl" variant="light">
-          Live portfolio data is unavailable for this wallet. The dashboard is showing demo balances
-          so the workspace remains usable.
-        </Alert>
-      ) : null}
+      <Alert
+        color="orange"
+        icon={<IconInfoCircle size={18} />}
+        radius="xl"
+        title="Sample data"
+        variant="light"
+      >
+        Every balance, price, chart and card on this page is made up. Connecting a wallet doesn’t
+        change them.
+      </Alert>
 
       <Paper
         className="glass-panel"
@@ -188,9 +163,9 @@ export function DashboardOverview() {
             />
             <DashboardStatCard
               color="#ffd43b"
-              label="Fiat"
-              progress={(fiatBalance / totalBalance) * 100}
-              value={currency(fiatBalance)}
+              label="Cash"
+              progress={(SAMPLE_CASH / totalBalance) * 100}
+              value={currency(SAMPLE_CASH)}
             />
           </SimpleGrid>
 
@@ -226,118 +201,18 @@ export function DashboardOverview() {
             ))}
           </SimpleGrid>
 
-          <Grid gap="lg">
-            <Grid.Col span={{ base: 12, xl: 4 }}>
-              <Paper
-                className="glass-panel card-hover-lift"
-                h="100%"
-                p="lg"
-                radius="xl"
-                style={{
-                  background:
-                    "linear-gradient(180deg, rgba(255,153,20,0.08), rgba(255,255,255,0.02))",
-                  border: "1px solid rgba(255,255,255,0.05)",
-                }}
-              >
-                <Stack gap="lg" h="100%">
-                  <Group justify="space-between">
-                    <Text fw={700} size="lg">
-                      Exchange
-                    </Text>
-                    <Select
-                      allowDeselect={false}
-                      data={["Buy", "Sell"]}
-                      defaultValue="Buy"
-                      radius="xl"
-                      size="xs"
-                      styles={{ input: { width: 92 } }}
-                    />
-                  </Group>
-
-                  <Stack gap="md">
-                    <NumberInput
-                      defaultValue={100}
-                      hideControls
-                      label="Amount"
-                      radius="xl"
-                      size="lg"
-                      thousandSeparator=","
-                    />
-                    <Group grow>
-                      <Select
-                        allowDeselect={false}
-                        data={["USD", "EUR", "USDC"]}
-                        defaultValue="USD"
-                        label="From"
-                        radius="xl"
-                      />
-                      <Select
-                        allowDeselect={false}
-                        data={["ETH", "BTC", "SOL"]}
-                        defaultValue="ETH"
-                        label="To"
-                        radius="xl"
-                      />
-                    </Group>
-                  </Stack>
-
-                  <Paper
-                    p="md"
-                    radius="xl"
-                    style={{
-                      background: "rgba(255,255,255,0.03)",
-                      border: "1px solid rgba(255,255,255,0.05)",
-                    }}
-                  >
-                    <Group justify="space-between" mb={6}>
-                      <Text c="dimmed" size="sm">
-                        1 ETH
-                      </Text>
-                      <Text fw={600} size="sm">
-                        1,889.01 USD
-                      </Text>
-                    </Group>
-                    <Group justify="space-between">
-                      <Text c="dimmed" size="sm">
-                        Total fees
-                      </Text>
-                      <Text c="orange.4" fw={700} size="sm">
-                        $2.99
-                      </Text>
-                    </Group>
-                  </Paper>
-
-                  <Button
-                    color="orange"
-                    leftSection={<IconArrowsExchange size={16} />}
-                    radius="xl"
-                    size="md"
-                    variant="filled"
-                  >
-                    Buy
-                  </Button>
-                </Stack>
-              </Paper>
-            </Grid.Col>
-
-            <Grid.Col span={{ base: 12, xl: 8 }}>
-              <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-                {assets.slice(0, 4).map((asset, index) => (
-                  <MarketTickerCard
-                    change={
-                      index === 3 ? "-14.24%" : (["+9.01%", "+5.80%", "+3.99%"][index] ?? "+2.15%")
-                    }
-                    color={asset.color}
-                    holdings={asset.holdings}
-                    key={asset.label}
-                    label={asset.label}
-                    price={asset.price}
-                    sparkline={asset.sparkline}
-                  />
-                ))}
-              </SimpleGrid>
-            </Grid.Col>
-          </Grid>
+          <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
+            {heroAssets.map((asset) => (
+              <MarketTickerCard
+                color={asset.color}
+                holdings={asset.holdings}
+                key={asset.label}
+                label={asset.label}
+                price={asset.price}
+                sparkline={asset.sparkline}
+              />
+            ))}
+          </SimpleGrid>
         </Stack>
       </Paper>
 
@@ -351,26 +226,9 @@ export function DashboardOverview() {
         }}
       >
         <Stack gap="lg">
-          <Group justify="space-between">
-            <div>
-              <Text fw={700} size="lg">
-                Accounts and Cards
-              </Text>
-              <Text c="dimmed" size="sm">
-                Operational spending split across treasury, marketing, and reserve lines.
-              </Text>
-            </div>
-
-            <Badge
-              color="teal"
-              leftSection={<IconTrendingUp size={14} />}
-              radius="xl"
-              size="lg"
-              variant="light"
-            >
-              Healthy cashflow
-            </Badge>
-          </Group>
+          <Text fw={700} size="lg">
+            Accounts and cards
+          </Text>
 
           <SimpleGrid cols={{ base: 1, sm: 2, xl: 4 }} spacing="lg">
             {paymentCards.map((card) => (
@@ -386,12 +244,7 @@ export function DashboardOverview() {
                 }}
               >
                 <Stack h="100%" justify="space-between">
-                  <Group justify="space-between">
-                    <Text fw={800}>{card.label}</Text>
-                    <Text fw={700} size="sm">
-                      ●●●
-                    </Text>
-                  </Group>
+                  <Text fw={800}>{card.label}</Text>
                   <Stack gap={4}>
                     <Text fw={600} size="sm">
                       {card.holder}
@@ -402,10 +255,6 @@ export function DashboardOverview() {
               </Paper>
             ))}
           </SimpleGrid>
-
-          <Button leftSection={<IconPlus size={16} />} radius="xl" size="md" variant="outline">
-            Add Payment Method
-          </Button>
         </Stack>
       </Paper>
     </Stack>

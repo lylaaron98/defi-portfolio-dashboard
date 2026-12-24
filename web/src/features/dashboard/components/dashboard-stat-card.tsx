@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Group, Progress, Stack, Text } from "@mantine/core";
+import { Box, Progress, Stack, Text } from "@mantine/core";
 
 interface DashboardStatCardProps {
   label: string;
@@ -20,15 +20,15 @@ export function DashboardStatCard({ label, value, color, progress }: DashboardSt
       </Text>
       {typeof progress === "number" ? (
         <Box>
-          <Progress value={progress} color={color} radius="xl" size="xs" />
+          <Progress
+            aria-label={`${label} share of total`}
+            value={progress}
+            color={color}
+            radius="xl"
+            size="xs"
+          />
         </Box>
       ) : null}
-      <Group gap={6} wrap="nowrap">
-        <Box h={8} style={{ background: color, borderRadius: 999 }} w={8} />
-        <Text c="dimmed" size="xs">
-          Live allocation
-        </Text>
-      </Group>
     </Stack>
   );
 }
