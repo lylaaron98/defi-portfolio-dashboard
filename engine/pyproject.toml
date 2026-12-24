@@ -3,7 +3,11 @@ name = "trade-engine"
 version = "0.1.0"
 description = "Tests trading rules on past prices. Paper only: it never places an order."
 requires-python = ">=3.13"
-dependencies = ["alembic>=1.17", "psycopg[binary]>=3.2"]
+dependencies = [
+    "alembic>=1.17",
+    "certifi>=2026.11.20",
+    "psycopg[binary]>=3.2",
+]
 
 [dependency-groups]
 dev = ["hypothesis>=6.140", "mypy>=1.18", "pytest>=8.4", "ruff>=0.14"]

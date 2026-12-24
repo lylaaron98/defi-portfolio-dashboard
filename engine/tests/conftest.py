@@ -1,7 +1,8 @@
 """A real, empty database for the tests that need one.
 
 Each test run makes its own database and removes it afterwards, so stored prices are never
-touched. If the database server isn't running, these tests fail and don't get skipped.
+touched. Only the local database is ever used. If its server isn't running, these tests fail and
+don't get skipped.
 """
 
 import os
@@ -15,7 +16,10 @@ from alembic import command
 from alembic.config import Config
 from psycopg import sql
 
-from trade_engine.database import connect
+from trade_engine.database import HOSTED_URL, connect
+
+# Tests create and delete databases, so they can't be allowed to find the hosted one.
+os.environ.pop(HOSTED_URL, None)
 
 ENGINE_FOLDER = Path(__file__).resolve().parents[1]
 

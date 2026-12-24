@@ -21,7 +21,7 @@ up: ## Start the local database
 down: ## Stop the local database, keeping its data
 	docker compose down
 
-migrate: ## Bring the local database's tables up to date
+migrate: ## Bring the tables up to date, in the hosted database if .env has one
 	cd engine && $(RUN) alembic upgrade head
 
 web-check: ## The app's own checks
