@@ -2,14 +2,20 @@
 
 from collections.abc import Mapping
 
+from trade_engine.adapters.moomoo import MoomooLive
 from trade_engine.adapters.sample import SampleSource
+from trade_engine.live import LiveSource
 from trade_engine.price_source import PriceSource, Reader
 from trade_engine.settings import SettingsError
 
 PRICE_SOURCE = "PRICE_SOURCE"
+LIVE_SOURCE = "LIVE_SOURCE"
 
 # A new source is added here, and nowhere else outside its own folder.
 SOURCES: Mapping[str, type[PriceSource]] = {source.name: source for source in (SampleSource,)}
+
+# The same for live prices, which are only shown and never stored.
+LIVE_SOURCES: Mapping[str, type[LiveSource]] = {source.name: source for source in (MoomooLive,)}
 
 # One for each source whose originals the engine can read, whichever source is chosen.
 READERS: Mapping[str, Reader] = {name: source.read for name, source in SOURCES.items()}
@@ -26,3 +32,11 @@ def chosen_source(env: Mapping[str, str]) -> type[PriceSource]:
 
 def open_source(env: Mapping[str, str]) -> PriceSource:
     return chosen_source(env).from_settings(env)
+
+
+def open_live_source(env: Mapping[str, str]) -> LiveSource:
+    source = LIVE_SOURCES.get(env.get(LIVE_SOURCE, ""))
+    if source is None:
+        names = ", ".join(sorted(LIVE_SOURCES))
+        raise SettingsError(f"Set {LIVE_SOURCE} in .env to one of: {names}.")
+    return source.from_settings(env)

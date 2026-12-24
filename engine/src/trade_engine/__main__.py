@@ -4,11 +4,15 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from contextlib import closing
 
 import psycopg
 
-from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source
+from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source, open_live_source
 from trade_engine.database import connect, place
+from trade_engine.instruments import InstrumentError
+from trade_engine.live import LiveError
+from trade_engine.live_screen import instrument_named, show
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.prices import PriceError
 from trade_engine.settings import SettingsError, load_settings
@@ -28,6 +32,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
+    live = commands.add_parser("live", help="show prices as they change, without storing them")
+    live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -39,6 +45,11 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(f"Engine ready in {settings.trading_mode} mode.")
             _say(prices)
             return 0
+        if chosen.command == "live":
+            wanted = [instrument_named(name) for name in dict.fromkeys(chosen.names)]
+            with closing(open_live_source(os.environ).watch(wanted)) as quotes:
+                show(quotes, wanted, sys.stdout)
+            return 0
         store = open_store(os.environ)
         with connect(os.environ) as connection:
             connection.autocommit = True
@@ -47,7 +58,17 @@ def main(arguments: Sequence[str] = ()) -> int:
             return _delete(connection, store, chosen.source)
     except psycopg.errors.UndefinedTable:
         problem = f"The {place(os.environ)} database has no tables yet. Run `make migrate` first."
-    except (SettingsError, PriceError, OriginalError, RebuildError) as error:
+    except KeyboardInterrupt:
+        _say("")
+        return 0
+    except (
+        SettingsError,
+        InstrumentError,
+        LiveError,
+        PriceError,
+        OriginalError,
+        RebuildError,
+    ) as error:
         problem = str(error)
     except (psycopg.Error, OSError) as error:
         problem = f"Stopped by a problem, so run it again once it's fixed. {error}"

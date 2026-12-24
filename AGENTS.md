@@ -49,6 +49,13 @@ Every price source follows `PriceSource` in `engine/src/trade_engine/price_sourc
 own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
 this. To add one, see `docs/price-sources.md`.
 
+## Live prices
+
+Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
+so no rule or test result uses them. moomoo's OpenD program can also trade, so the engine may only
+send it the messages listed in `adapters/moomoo/connection.py`. Never add an account or order message.
+Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -60,5 +67,6 @@ this. To add one, see `docs/price-sources.md`.
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in the hosted database if `.env` has one |
 | `make rebuild` | Makes the price table again from the original downloads |
+| `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |
