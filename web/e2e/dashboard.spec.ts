@@ -206,14 +206,17 @@ test("a wallet connects, comes back after a reload, and disconnects", async ({ p
 });
 
 test("the wallet code waits until it's needed", async ({ page }) => {
-  let bytes = 0;
-  page.on("response", async (response) => {
-    if (response.url().endsWith(".js")) bytes += (await response.body()).length;
-  });
+  // How much code the page has fetched, unpacked
+  const code = () =>
+    page.evaluate(() =>
+      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+        .filter(({ name }) => name.endsWith(".js"))
+        .reduce((sum, { decodedBodySize }) => sum + decodedBodySize, 0),
+    );
   await page.goto("/dashboard/trading", { waitUntil: "networkidle" });
-  const before = bytes;
+  const before = await code();
   await page.locator("header").getByRole("button", { name: "Connect Wallet" }).click();
-  await expect.poll(() => bytes).toBeGreaterThan(before + 300_000);
+  await expect.poll(code).toBeGreaterThan(before + 300_000);
 });
 
 test("the server draws the wallet's real totals", async ({ request }) => {
