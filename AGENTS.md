@@ -62,6 +62,13 @@ Real prices only show when the app runs on the owner's computer, with `npm run l
 the Markets page shows samples. `web/src/server/real-prices.ts` decides, and a missing setting always
 means samples. Every route that gives out real prices must ask it first. See `docs/app-prices.md`.
 
+## Figures on the other pages
+
+Every page except Wallet and Markets gets its figures through `PageData` in
+`web/src/server/page-data`, and only samples exist so far. A page never names a source. Samples are
+always marked on the page, and never stand in when a real source fails. To connect a real source, see
+`docs/page-data.md`.
+
 ## Commands
 
 | Command | What it does |

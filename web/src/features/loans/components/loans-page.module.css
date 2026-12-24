@@ -1,0 +1,67 @@
+.loans {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+
+.loan {
+  background: rgb(var(--app-ink) / 0.03);
+  border: 1px solid var(--app-border);
+  border-radius: 24px;
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+.head {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.head h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.state {
+  align-items: center;
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.state[data-state="danger"] {
+  color: var(--app-loss);
+}
+
+/* The debt, as a part of the most it could reach */
+.meter {
+  background: rgb(var(--app-ink) / 0.09);
+  border-radius: 6px;
+  height: 12px;
+  overflow: hidden;
+}
+
+.meter div {
+  background: var(--app-accent);
+  border-radius: 0 4px 4px 0;
+  height: 100%;
+  transition: width 260ms ease;
+}
+
+.meter div[data-state="danger"] {
+  background: var(--app-loss);
+}
+
+.quiet {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+}
+
+.slider {
+  padding-inline: 10px;
+}

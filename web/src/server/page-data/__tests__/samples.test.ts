@@ -1,0 +1,89 @@
+// SYNTHETIC: checks that the made-up figures agree with each other across pages
+import { CASH } from "@/features/dashboard/lib/sample-wallet";
+import { SYMBOLS } from "@/features/prices/lib/chart-data";
+import { samplePrices } from "@/features/prices/lib/sample-prices";
+import { dayChange, totalOf, worth } from "@/features/portfolio/lib/holdings";
+import { pageData } from "@/server/page-data";
+
+const pages = pageData();
+
+it("marks every page's figures as made up", async () => {
+  const answers = await Promise.all([
+    pages.testRuns(),
+    pages.session("QQQ"),
+    pages.priceData(),
+    pages.options(),
+    pages.news(),
+    pages.holdings(),
+    pages.loans(),
+    pages.vaults(),
+    pages.pools(),
+  ]);
+  expect(answers.map(({ source }) => source)).toEqual(Array(9).fill(null));
+});
+
+it("gives the same figures every time", async () => {
+  expect(await pages.testRuns()).toEqual(await pages.testRuns());
+  expect(await pages.pools()).toEqual(await pages.pools());
+});
+
+it("ends the portfolio's history at its total, and counts the wallet's own figures", async () => {
+  const { holdings, history } = (await pages.holdings()).data;
+  expect(history[history.length - 1].total).toBe(totalOf(holdings));
+  const today = holdings.reduce((sum, holding) => sum + (dayChange(holding) ?? 0), 0);
+  expect(history[history.length - 2].total).toBeCloseTo(totalOf(holdings) - today, 1);
+  const coins = holdings.filter(({ place }) => place === "Cash" || place === "Coins");
+  // The Wallet page's total balance
+  expect(totalOf(coins)).toBe(Number((CASH + 22056.33).toFixed(2)));
+});
+
+it("starts each vault deposit at what was paid, and ends it at what it's worth", async () => {
+  for (const { deposit } of (await pages.vaults()).data) {
+    if (!deposit) continue;
+    expect(deposit.history[0]).toBe(deposit.paid);
+    expect(deposit.history[deposit.history.length - 1]).toBe(deposit.worth);
+  }
+});
+
+it("leaves a token with no known price out of the total, and doesn't call it zero", async () => {
+  const { holdings } = (await pages.holdings()).data;
+  const unknown = holdings.find(({ price }) => price === null)!;
+  expect(worth(unknown)).toBeNull();
+  expect(totalOf(holdings)).toBe(totalOf(holdings.filter((each) => each !== unknown)));
+});
+
+it.each(SYMBOLS)("replays the same last day of %s that the chart shows", async (symbol) => {
+  const { minutes, before } = (await pages.session(symbol)).data;
+  const chart = samplePrices(symbol, "1d");
+  expect(minutes.map(({ close }) => close)).toEqual(chart.bars.map((bar) => bar[4]));
+  expect(before.close).toBe(chart.closes[1].price);
+});
+
+it("opens the latest day when asked for one it doesn't have", async () => {
+  expect((await pages.session("SPY", "1999-01-01")).data.day).toBe("2026-01-07");
+});
+
+it("traces each share trade to the prices of its day", async () => {
+  const runs = (await pages.testRuns()).data.filter(({ kind }) => kind === "shares");
+  for (const { symbol, trades } of runs) {
+    for (const trade of [trades[0], trades[trades.length - 1]]) {
+      const { minutes } = (await pages.session(symbol, trade.day)).data;
+      expect(minutes[trade.boughtAt - 1].close).toBe(trade.bought);
+      expect(minutes[trade.soldAt - 1].close).toBe(trade.sold);
+    }
+  }
+});
+
+it("keeps the final-check dates free of trades", async () => {
+  for (const { trades, to, finalCheck } of (await pages.testRuns()).data) {
+    expect(to < finalCheck.from).toBe(true);
+    expect(trades.every(({ day }) => day <= to)).toBe(true);
+  }
+});
+
+it("asks more to buy an option than it pays to sell one", async () => {
+  const chains = (await pages.options()).data;
+  const contracts = chains.flatMap(({ expiries }) => expiries.flatMap((each) => each.contracts));
+  expect(contracts.length).toBeGreaterThan(100);
+  expect(contracts.every(({ bid, ask }) => ask > bid && bid >= 0)).toBe(true);
+});

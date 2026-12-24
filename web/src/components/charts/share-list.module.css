@@ -1,0 +1,38 @@
+.list {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.words {
+  display: flex;
+  font-size: 0.875rem;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.words > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.words small {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  margin-inline-start: 8px;
+}
+
+.track {
+  background: rgb(var(--app-ink) / 0.07);
+  border-radius: 4px;
+  height: 8px;
+  margin-top: 6px;
+}
+
+.track > div {
+  background: var(--app-accent);
+  border-radius: 0 4px 4px 0;
+  height: 100%;
+  min-width: 2px;
+}

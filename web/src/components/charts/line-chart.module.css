@@ -1,0 +1,203 @@
+.plot {
+  cursor: crosshair;
+  height: var(--height, clamp(220px, 34vh, 340px));
+  margin-inline-end: 60px;
+  margin-top: 48px;
+  position: relative;
+  /* A sideways drag reads the chart, and an up or down one still scrolls the page */
+  touch-action: pan-y;
+}
+
+.plot:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--app-accent);
+  outline-offset: 4px;
+}
+
+.plot svg {
+  display: block;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.line {
+  fill: none;
+  stroke: var(--app-accent);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.line[data-plain] {
+  stroke: rgb(var(--app-ink) / 0.6);
+  stroke-dasharray: 6 4;
+  stroke-width: 1.5;
+}
+
+.level {
+  stroke: rgb(var(--app-ink) / 0.4);
+  stroke-dasharray: 2 4;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.levelName {
+  color: var(--app-text);
+  font-size: 0.75rem;
+  inset-inline-end: 4px;
+  pointer-events: none;
+  position: absolute;
+  text-shadow:
+    0 0 4px var(--app-raised),
+    0 0 4px var(--app-raised),
+    0 0 4px var(--app-raised);
+  transform: translateY(-100%);
+}
+
+.tick {
+  border-top: 1px solid rgb(var(--app-ink) / 0.09);
+  inset-inline: 0;
+  position: absolute;
+}
+
+.tick span,
+.dates span {
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.tick span {
+  inset-inline-start: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+
+.dates {
+  height: 20px;
+  margin: 10px 60px 0 0;
+  position: relative;
+}
+
+.dates span {
+  transform: translateX(-50%);
+}
+
+.cross {
+  border-inline-start: 1px solid rgb(var(--app-ink) / 0.4);
+  inset-block: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.dot {
+  background: var(--app-accent);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--app-raised);
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  pointer-events: none;
+  position: absolute;
+  width: 10px;
+}
+
+.dot[data-plain] {
+  background: var(--app-muted);
+}
+
+/* A buy points up from under its price, and a sale points down from above it */
+.mark {
+  align-items: center;
+  background: var(--app-raised);
+  border: 1.5px solid var(--app-text);
+  border-radius: 999px;
+  color: var(--app-text);
+  display: grid;
+  height: 20px;
+  margin-inline-start: -10px;
+  place-items: center;
+  pointer-events: none;
+  position: absolute;
+  width: 20px;
+}
+
+.mark[data-own] {
+  background: var(--app-accent);
+  border-color: var(--app-accent);
+  color: var(--app-bg);
+}
+
+.mark[data-side="buy"] {
+  margin-top: 8px;
+}
+
+.mark[data-side="sell"] {
+  margin-top: -28px;
+}
+
+.readout {
+  background: var(--app-raised);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  bottom: calc(100% + 6px);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  padding: 5px 10px;
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.readout > span {
+  color: var(--app-muted);
+  display: block;
+  font-size: 0.75rem;
+}
+
+.readout b + b {
+  margin-inline-start: 12px;
+}
+
+.legend {
+  color: var(--app-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 6px 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend li {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.legend li::before {
+  border-top: 2px solid var(--app-accent);
+  content: "";
+  width: 18px;
+}
+
+.legend li[data-plain]::before {
+  border-top: 2px dashed rgb(var(--app-ink) / 0.6);
+}
+
+@media (max-width: 40rem) {
+  .plot,
+  .dates {
+    margin-inline-end: 50px;
+  }
+
+  .dates span:nth-child(even) {
+    display: none;
+  }
+}

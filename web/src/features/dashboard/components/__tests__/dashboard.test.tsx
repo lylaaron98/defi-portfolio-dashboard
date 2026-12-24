@@ -127,7 +127,7 @@ describe("DashboardShell", () => {
     expect(within(dock).getAllByRole("link")).toHaveLength(4);
     await userEvent.click(within(dock).getByRole("button", { name: "More" }));
     const more = await screen.findByRole("dialog");
-    expect(await within(more).findAllByRole("link")).toHaveLength(4);
+    expect(await within(more).findAllByRole("link")).toHaveLength(9);
   });
 
   it("opens a page from the search box", async () => {

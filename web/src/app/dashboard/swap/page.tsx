@@ -1,11 +1,9 @@
-import { ComingLater } from "@/components/shared/ComingLater";
+import { SwapPage } from "@/features/pools/components/swap-page";
+import { pageData } from "@/server/page-data";
 
-export default function SwapPage() {
-  return (
-    <ComingLater
-      title="Swap"
-      will="What a swap would have cost at past prices. Nothing here signs or sends anything."
-      first="Pool prices come first."
-    />
-  );
+export const metadata = { title: "Swap" };
+
+export default async function SwapRoute() {
+  const { source, data } = await pageData().pools();
+  return <SwapPage pools={data} source={source} />;
 }

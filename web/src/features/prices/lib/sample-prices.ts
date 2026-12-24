@@ -6,7 +6,7 @@ import type { Bar, ChartData, PriceSymbol, Range } from "./chart-data";
  */
 const LAST_DAY = Date.UTC(2026, 0, 7);
 const DAY = 86_400_000;
-const SESSION = 390;
+export const SESSION = 390;
 /** 09:30 in New York in winter. */
 const OPENS = 14.5 * 3600;
 
@@ -25,7 +25,7 @@ const LENGTHS: Record<Range, { days: number; minutes: number }> = {
 };
 
 /** `minute` counts trading minutes back from the end of the last day, so it's below zero. */
-function price(symbol: PriceSymbol, minute: number) {
+export function samplePrice(symbol: PriceSymbol, minute: number) {
   const { base, rise, shift } = SHAPE[symbol];
   const days = minute / SESSION;
   const waves =
@@ -39,7 +39,7 @@ function price(symbol: PriceSymbol, minute: number) {
 }
 
 /** The last weekdays, oldest first, as the time each session opens. */
-function sessions(count: number) {
+export function sampleSessions(count: number) {
   const found: number[] = [];
   for (let day = LAST_DAY; found.length < count; day -= DAY) {
     if (new Date(day).getUTCDay() % 6 !== 0) found.unshift(day / 1000 + OPENS);
@@ -49,12 +49,13 @@ function sessions(count: number) {
 
 export function samplePrices(symbol: PriceSymbol, range: Range): ChartData {
   const { days, minutes } = LENGTHS[range];
-  const bars = sessions(days).flatMap((opens, index) =>
+  const bars = sampleSessions(days).flatMap((opens, index) =>
     Array.from({ length: SESSION / minutes }, (_, bar): Bar => {
       const first = (index - days) * SESSION + bar * minutes;
       const step = Math.max(minutes / 30, 1);
-      const inside = [price(symbol, first), price(symbol, first + minutes)];
-      for (let at = first + step; at < first + minutes; at += step) inside.push(price(symbol, at));
+      const inside = [samplePrice(symbol, first), samplePrice(symbol, first + minutes)];
+      for (let at = first + step; at < first + minutes; at += step)
+        inside.push(samplePrice(symbol, at));
       return [
         opens + bar * minutes * 60,
         inside[0],
@@ -69,8 +70,8 @@ export function samplePrices(symbol: PriceSymbol, range: Range): ChartData {
     minutes: minutes === SESSION ? null : minutes,
     bars,
     closes: [
-      { day: "2026-01-07", price: price(symbol, 0) },
-      { day: "2026-01-06", price: price(symbol, -SESSION) },
+      { day: "2026-01-07", price: samplePrice(symbol, 0) },
+      { day: "2026-01-06", price: samplePrice(symbol, -SESSION) },
     ],
   };
 }

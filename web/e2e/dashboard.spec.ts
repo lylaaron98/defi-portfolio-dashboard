@@ -126,3 +126,123 @@ test.describe("on a phone", () => {
     expect(last!.y + last!.height).toBeLessThanOrEqual(dock!.y);
   });
 });
+
+const PAGES = [
+  ["trading", "Trading"],
+  ["replay", "Replay"],
+  ["price-data", "Price data"],
+  ["options", "Options"],
+  ["news", "News"],
+  ["portfolio", "Portfolio"],
+  ["loans", "Loans"],
+  ["vaults", "Vaults"],
+  ["liquidity-pools", "Liquidity pools"],
+  ["swap", "Swap"],
+  ["settings", "Settings"],
+];
+
+for (const [path, name] of PAGES) {
+  test(`${name} fits every screen and draws the same twice`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`/dashboard/${path}`);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    for (const width of [320, 390, 768, 1000, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+      // A table wider than its panel would hide its last columns
+      const hidden = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("main table")]
+            .filter(({ parentElement: frame }) => frame!.scrollWidth > frame!.clientWidth + 1)
+            .map((table) => `${table.getAttribute("aria-label")} at ${innerWidth}`),
+        );
+      await expect.poll(hidden).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a trade opens the day it was made on", async ({ page }) => {
+  await page.goto("/dashboard/trading");
+  await page
+    .getByRole("link", { name: /^Replay \d/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/replay\?symbol=SPY&day=2025/);
+  await expect(page.getByRole("heading", { level: 2, name: /^SPY on .* 2025$/ })).toBeVisible();
+});
+
+test("a wallet connects, comes back after a reload, and disconnects", async ({ page }) => {
+  // SYNTHETIC: a stand-in for a wallet extension. It only gives out a made-up address
+  await page.addInitScript(() => {
+    const account = `0x${"12".repeat(20)}`;
+    Object.assign(window, {
+      ethereum: {
+        on: () => {},
+        removeListener: () => {},
+        request: async ({ method }: { method: string }) => {
+          if (method === "eth_requestAccounts" || method === "eth_accounts") return [account];
+          if (method === "eth_chainId") return "0x1";
+          if (method === "wallet_requestPermissions" || method === "wallet_getPermissions") {
+            return [{ caveats: [{ type: "restrictReturnedAccounts", value: [account] }] }];
+          }
+          return null;
+        },
+      },
+    });
+  });
+  await page.goto("/dashboard/trading");
+  const header = page.locator("header");
+  await header.getByRole("button", { name: "Connect Wallet" }).click();
+  await expect(header.getByRole("button", { name: "0x1212...1212" })).toBeVisible();
+  await page.reload();
+  await header.getByRole("button", { name: "0x1212...1212" }).click();
+  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
+  await page.reload();
+  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
+});
+
+test("the wallet code waits until it's needed", async ({ page }) => {
+  // How much code the page has fetched, unpacked
+  const code = () =>
+    page.evaluate(() =>
+      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+        .filter(({ name }) => name.endsWith(".js"))
+        .reduce((sum, { decodedBodySize }) => sum + decodedBodySize, 0),
+    );
+  await page.goto("/dashboard/trading", { waitUntil: "networkidle" });
+  const before = await code();
+  await page.locator("header").getByRole("button", { name: "Connect Wallet" }).click();
+  await expect.poll(code).toBeGreaterThan(before + 300_000);
+});
+
+test("the server draws the wallet's real totals", async ({ request }) => {
+  expect(await (await request.get("/dashboard")).text()).toContain("$122,057.05");
+});
+
+for (const width of [390, 1440]) {
+  test(`nothing jumps when the prices arrive at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("**/api/prices*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+    await page.goto("/dashboard/markets");
+    await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
+    const moved = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let sum = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries())
+              sum += (entry as unknown as { value: number }).value;
+          }).observe({ type: "layout-shift", buffered: true });
+          setTimeout(() => resolve(sum), 500);
+        }),
+    );
+    expect(moved).toBeLessThan(0.01);
+  });
+}

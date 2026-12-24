@@ -1,7 +1,14 @@
 "use client";
 
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
-import { DOCK_ITEMS, MORE_ITEMS, NAV } from "@/features/dashboard/lib/navigation";
+import {
+  DOCK_ITEMS,
+  MORE_ITEMS,
+  NAV,
+  NAV_GROUPS,
+  type NavItem,
+  SETTINGS,
+} from "@/features/dashboard/lib/navigation";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
 import { useWallet } from "@/features/wallet/hooks/useWallet";
@@ -33,15 +40,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import classes from "./dashboard-shell.module.css";
 
-type Item = (typeof NAV)[number];
-
 /** The dashboard's front page shows the wallet too, so it counts as the Wallet page. */
 function useCurrentPage() {
   const pathname = usePathname();
   return pathname === ROUTES.DASHBOARD ? ROUTES.WALLET : pathname;
 }
 
-function ItemLink({ item, onClick }: { item: Item; onClick?: () => void }) {
+function ItemLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
   const current = useCurrentPage() === item.href;
   const Icon = item.icon;
   return (
@@ -51,11 +56,26 @@ function ItemLink({ item, onClick }: { item: Item; onClick?: () => void }) {
       data-current={current || undefined}
       href={item.href}
       onClick={onClick}
-      prefetch={false}
     >
       <Icon aria-hidden size={20} stroke={1.5} />
       <span className={classes.label}>{item.label}</span>
     </Link>
+  );
+}
+
+function SideLink({ item, rail }: { item: NavItem; rail: boolean }) {
+  return (
+    <Tooltip
+      c="var(--app-text)"
+      color="var(--app-raised)"
+      disabled={!rail}
+      label={item.label}
+      position="right"
+    >
+      <div>
+        <ItemLink item={item} />
+      </div>
+    </Tooltip>
   );
 }
 
@@ -102,20 +122,19 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
               style={{ top: glide.start, bottom: glide.end }}
             />
           ) : null}
-          {NAV.map((item) => (
-            <Tooltip
-              color="var(--app-raised)"
-              c="var(--app-text)"
-              disabled={!rail}
-              key={item.href}
-              label={item.label}
-              position="right"
-            >
-              <div>
-                <ItemLink item={item} />
+          {NAV_GROUPS.map(({ name, items }) => (
+            <div aria-label={name} className={classes.group} key={name} role="group">
+              <div aria-hidden className={classes.groupName}>
+                <span>{name}</span>
               </div>
-            </Tooltip>
+              {items.map((item) => (
+                <SideLink item={item} key={item.href} rail={rail} />
+              ))}
+            </div>
           ))}
+          <div className={classes.last}>
+            <SideLink item={SETTINGS} rail={rail} />
+          </div>
         </div>
       </nav>
 
