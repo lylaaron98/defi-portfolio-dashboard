@@ -20,7 +20,8 @@ The engine keeps its tables in the local database until you give it a hosted one
 The string holds your password. It belongs in `.env` only, which git ignores. Never paste it into a
 chat, an issue or a pull request. If it gets out, reset the password in Neon and update `.env`.
 
-To go back to the local database, empty `HOSTED_DATABASE_URL`. Nothing is copied between the two.
+To go back to the local database, empty `HOSTED_DATABASE_URL`. Nothing is copied between the two,
+but `make rebuild` fills whichever one is in use from your [original downloads](original-downloads.md).
 
 ## What to know
 

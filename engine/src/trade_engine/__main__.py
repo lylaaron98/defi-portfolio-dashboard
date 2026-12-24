@@ -1,20 +1,112 @@
-"""`python -m trade_engine` checks the settings and says what mode the engine is in."""
+"""The engine's commands. On its own, `python -m trade_engine` checks the settings."""
 
+import argparse
 import os
 import sys
+from collections.abc import Sequence
 
+import psycopg
+
+from trade_engine.adapters import READERS
+from trade_engine.database import connect, place
+from trade_engine.originals import OriginalError, OriginalStore, open_store
+from trade_engine.prices import PriceError
 from trade_engine.settings import SettingsError, load_settings
+from trade_engine.sources import (
+    RebuildError,
+    Rebuilt,
+    delete_source,
+    holdings,
+    rebuild,
+    sources_with_prices,
+)
 
 
-def main() -> int:
+def main(arguments: Sequence[str] = ()) -> int:
+    parser = argparse.ArgumentParser(prog="python -m trade_engine")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("rebuild", help="make the price table again from the originals")
+    delete = commands.add_parser("delete-source", help="delete everything from one source")
+    delete.add_argument("source")
+    chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
-    except SettingsError as error:
-        sys.stderr.write(f"{error}\n")
-        return 1
-    sys.stdout.write(f"Engine ready in {settings.trading_mode} mode.\n")
+        if chosen.command is None:
+            _say(f"Engine ready in {settings.trading_mode} mode.")
+            return 0
+        store = open_store(os.environ)
+        with connect(os.environ) as connection:
+            connection.autocommit = True
+            if chosen.command == "rebuild":
+                return _rebuild(connection, store)
+            return _delete(connection, store, chosen.source)
+    except psycopg.errors.UndefinedTable:
+        problem = f"The {place(os.environ)} database has no tables yet. Run `make migrate` first."
+    except (SettingsError, PriceError, OriginalError, RebuildError) as error:
+        problem = str(error)
+    except (psycopg.Error, OSError) as error:
+        problem = f"Stopped by a problem, so run it again once it's fixed. {error}"
+    sys.stderr.write(f"{problem}\n")
+    return 1
+
+
+def _rebuild(connection: psycopg.Connection, store: OriginalStore) -> int:
+    _say(f"Rebuilding prices in the {place(os.environ)} database.")
+    results = rebuild(connection, store, READERS, _accept_fewer)
+    for result in results:
+        _say(f"{result.source}: {result.after:,} prices from {result.originals:,} originals.")
+        for refused in result.refused:
+            _say(f"  Skipped {refused.path.name}: {refused.reason}")
+    rebuilt = {result.source for result in results}
+    for source in sources_with_prices(connection):
+        if source not in rebuilt:
+            _say(f"{source}: left as it was, because it has no originals here.")
+    _say("Done.")
     return 0
 
 
+def _accept_fewer(results: Sequence[Rebuilt]) -> bool:
+    _say("The originals here give fewer prices than the database has now:")
+    for result in results:
+        if result.after < result.before:
+            _say(f"  {result.source}: {result.after:,} instead of {result.before:,}")
+    return _ask("Type yes to keep the smaller set. Anything else changes nothing: ") == "yes"
+
+
+def _delete(connection: psycopg.Connection, store: OriginalStore, source: str) -> int:
+    found = holdings(connection, store, source)
+    where = place(os.environ)
+    if found.empty:
+        _say(f"Nothing from {source} is stored here or in the {where} database.")
+        return 1
+    dates = f", from {found.first:%Y-%m-%d} to {found.last:%Y-%m-%d}" if found.prices else ""
+    _say(f"This deletes everything from {source}:")
+    _say(f"  Originals: {found.originals.files:,} ({found.originals.bytes / 1e6:,.1f} MB)")
+    _say(f"    in {store.folder(source)}")
+    _say(f"  Prices: {found.prices:,}{dates}")
+    _say(f"    in the {where.upper()} database")
+    _say(f"  Download records: {found.downloads:,}, also in the {where} database")
+    _say("Other sources, simulation results and any other database aren't touched.")
+    _say("It can't be undone.")
+    if _ask(f"Type {source} to delete it. Anything else changes nothing: ") != source:
+        _say("Nothing was deleted.")
+        return 1
+    delete_source(connection, store, source)
+    _say(f"Deleted everything from {source}.")
+    return 0
+
+
+def _ask(question: str) -> str:
+    try:
+        return input(question).strip()
+    except EOFError:
+        _say("")
+        return ""
+
+
+def _say(line: str) -> None:
+    sys.stdout.write(f"{line}\n")
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

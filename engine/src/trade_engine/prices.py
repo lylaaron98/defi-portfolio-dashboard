@@ -15,6 +15,11 @@ class PriceError(ValueError):
     """A price is missing something, or its parts don't agree."""
 
 
+def check_source(name: str) -> None:
+    if not _SOURCE.fullmatch(name):
+        raise PriceError(f"{name!r} isn't a valid source name.")
+
+
 class PriceKind(StrEnum):
     TRADE = "trade"
     """Made from real trades."""
@@ -53,8 +58,7 @@ class Price:
     ask_size: Decimal | None = None
 
     def __post_init__(self) -> None:
-        if not _SOURCE.fullmatch(self.source):
-            raise PriceError(f"{self.source!r} isn't a valid source name.")
+        check_source(self.source)
         self._check_times()
         self._check_amounts()
 

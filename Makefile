@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate web-check
+.PHONY: setup check format engine up down migrate rebuild delete-source web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -23,6 +23,13 @@ down: ## Stop the local database, keeping its data
 
 migrate: ## Bring the tables up to date, in the hosted database if .env has one
 	cd engine && $(RUN) alembic upgrade head
+
+rebuild: ## Make the price table again from the original downloads
+	cd engine && $(RUN) python -m trade_engine rebuild
+
+delete-source: ## Delete everything from one source, after asking: make delete-source SOURCE=name
+	@test -n "$(SOURCE)" || { echo "Name the source: make delete-source SOURCE=name"; exit 1; }
+	@cd engine && $(RUN) python -m trade_engine delete-source "$(SOURCE)"
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit

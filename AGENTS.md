@@ -37,6 +37,12 @@ The engine uses one database at a time: the hosted one when `HOSTED_DATABASE_URL
 the local one. Tests only use the local one. A hosted connection is always encrypted and its
 certificate checked. See `docs/hosted-database.md`.
 
+## Original downloads
+
+Every provider response is stored unchanged on the owner's computer before it's read, through
+`keep_and_save` in `engine/src/trade_engine/sources.py`. Never save provider prices another way, or
+a rebuild will miss them. See `docs/original-downloads.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -47,4 +53,6 @@ certificate checked. See `docs/hosted-database.md`.
 | `make engine` | Checks the settings and shows the mode |
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in the hosted database if `.env` has one |
+| `make rebuild` | Makes the price table again from the original downloads |
+| `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |

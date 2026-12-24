@@ -17,9 +17,18 @@ from alembic.config import Config
 from psycopg import sql
 
 from trade_engine.database import HOSTED_URL, connect
+from trade_engine.originals import DATA_DIR
 
 # Tests create and delete databases, so they can't be allowed to find the hosted one.
 os.environ.pop(HOSTED_URL, None)
+
+
+@pytest.fixture(autouse=True)
+def data_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty folder for originals, so that no test can reach the real ones."""
+    monkeypatch.setenv(DATA_DIR, str(tmp_path / "data"))
+    return tmp_path / "data"
+
 
 ENGINE_FOLDER = Path(__file__).resolve().parents[1]
 
