@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+SECRET_ENDINGS = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_URL")
 
 
 @pytest.mark.parametrize(
@@ -43,7 +44,7 @@ def test_the_example_settings_can_be_committed() -> None:
 def test_the_example_settings_hold_no_values_that_look_like_keys() -> None:
     for line in (ROOT / ".env.example").read_text().splitlines():
         name, separator, value = line.partition("=")
-        if separator and not name.startswith("#") and name.endswith(("_KEY", "_TOKEN", "_SECRET")):
+        if separator and not name.startswith("#") and name.endswith(SECRET_ENDINGS):
             assert value == "", f"{name} should be empty in .env.example"
 
 
