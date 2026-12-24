@@ -96,7 +96,7 @@ function SymbolCard({
   const { data, error } = useChart(symbol, "1d");
   const now = live.prices[symbol];
 
-  let content = <Skeleton height={96} radius="lg" />;
+  let content = <Skeleton className={classes.cardWait} radius="lg" />;
   if (error && !data) {
     content = (
       <Text c="dimmed" size="sm">
@@ -175,7 +175,7 @@ function ChartPanel({
       </Stack>
     );
   }
-  if (!data) return <Skeleton height={420} radius="xl" />;
+  if (!data) return <Skeleton className={classes.chartWait} radius="xl" />;
 
   const shown = isPlaceholderData ? drawn : range;
   const points = pointsToDraw(data, shown, live.prices[symbol]?.trail ?? []);
@@ -265,7 +265,7 @@ export function PricesPage() {
           ) : null}
           {data && !madeUp ? <LiveBadge status={live.status} /> : null}
         </Group>
-        <Text c="dimmed" maw={620} size="sm">
+        <Text c="dimmed" className={classes.origin} maw={620} size="sm">
           {origin(data)}
         </Text>
         {live.problem ? (

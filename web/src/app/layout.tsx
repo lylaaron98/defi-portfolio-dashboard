@@ -3,7 +3,6 @@ import { Sora, Space_Grotesk } from "next/font/google";
 import "@mantine/core/styles.css";
 import "./globals.css";
 import { ColorSchemeScript } from "@mantine/core";
-import { QueryProvider } from "@/lib/query/QueryProvider";
 import { MENU_PLACE_SCRIPT } from "@/features/dashboard/lib/menu-place-script";
 import { ThemeProvider } from "@/features/theme/components/theme-provider";
 import { WalletProvider } from "@/features/wallet/components/WalletProvider";
@@ -46,9 +45,7 @@ export default function RootLayout({
         <ColorSchemeScript defaultColorScheme="dark" />
         <script dangerouslySetInnerHTML={{ __html: MENU_PLACE_SCRIPT }} />
         <ThemeProvider>
-          <QueryProvider>
-            <WalletProvider>{children}</WalletProvider>
-          </QueryProvider>
+          <WalletProvider>{children}</WalletProvider>
         </ThemeProvider>
       </body>
     </html>

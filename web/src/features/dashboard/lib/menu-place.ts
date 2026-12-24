@@ -1,6 +1,7 @@
 "use client";
 
 import { MENU_PLACE_KEY } from "@/features/dashboard/lib/menu-place-script";
+import { prefersStill } from "@/lib/motion/tween";
 import { useSyncExternalStore } from "react";
 
 // Where the menu sits on a wide screen. A narrow screen always has the dock.
@@ -13,8 +14,27 @@ function read(): MenuPlace {
   return saved === "rail" || saved === "dock" ? saved : "open";
 }
 
+/**
+ * Lays the page out once in its new place, then slides it there. Changing its width a little for
+ * every frame would mean laying the whole page out again each time.
+ */
+function slidePage(move: () => void) {
+  const page = document.getElementById("content");
+  const edge = () => (page ? parseFloat(getComputedStyle(page).paddingInlineStart) : 0);
+  const before = edge();
+  move();
+  const distance = before - edge();
+  if (!distance || prefersStill()) return;
+  page?.animate?.([{ transform: `translateX(${distance}px)` }, { transform: "none" }], {
+    duration: 440,
+    easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+  });
+}
+
 export function setMenuPlace(place: MenuPlace) {
-  document.documentElement.dataset.menu = place;
+  slidePage(() => {
+    document.documentElement.dataset.menu = place;
+  });
   try {
     localStorage.setItem(MENU_PLACE_KEY, place);
   } catch {

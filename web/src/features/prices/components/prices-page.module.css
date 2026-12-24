@@ -39,6 +39,15 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* As tall as what replaces them, so nothing jumps when the prices arrive */
+.cardWait {
+  height: 151px;
+}
+
+.chartWait {
+  height: calc(clamp(240px, 42vh, 420px) + 139px);
+}
+
 .ranges {
   background: rgb(var(--app-ink) / 0.05);
 }
@@ -46,6 +55,18 @@
 @media (max-width: 40rem) {
   .name span {
     display: block;
+  }
+
+  .origin {
+    min-height: 2lh;
+  }
+
+  .cardWait {
+    height: 162px;
+  }
+
+  .chartWait {
+    height: calc(clamp(240px, 42vh, 420px) + 189px);
   }
 
   .card {

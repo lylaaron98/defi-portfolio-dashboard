@@ -1,39 +1,30 @@
 "use client";
 
 import { Button } from "@mantine/core";
-import { useAccount, useConnect, useDisconnect } from "wagmi";
+import { useWalletContext } from "./WalletProvider";
 
 export function ConnectWalletButton() {
-  const { address, isConnected } = useAccount();
-  const { connect, connectors, isPending } = useConnect();
-  const { disconnect } = useDisconnect();
+  const { wallet, waiting, connect, disconnect, prepare } = useWalletContext();
 
-  if (isConnected && address) {
-    const label = `${address.slice(0, 6)}...${address.slice(-4)}`;
-
+  if (wallet.address) {
     return (
-      <Button onClick={() => disconnect()} radius="xl" size="sm" variant="light">
-        {label}
+      <Button onClick={disconnect} radius="xl" size="sm" variant="light">
+        {`${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`}
       </Button>
     );
   }
 
-  const preferredConnector =
-    connectors.find((connector) => connector.type === "injected") ?? connectors[0];
-
   return (
     <Button
-      disabled={!preferredConnector || isPending}
-      onClick={() => {
-        if (preferredConnector) {
-          connect({ connector: preferredConnector });
-        }
-      }}
+      disabled={waiting}
+      onClick={connect}
+      onFocus={prepare}
+      onPointerEnter={prepare}
       radius="xl"
       size="sm"
       variant="light"
     >
-      {isPending ? "Connecting..." : "Connect Wallet"}
+      {waiting ? "Connecting..." : "Connect Wallet"}
     </Button>
   );
 }

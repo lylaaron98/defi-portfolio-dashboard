@@ -5,6 +5,8 @@
   --header: 88px;
   --side: 278px;
   min-height: 100dvh;
+  /* The page slides past the edge for a moment when the menu moves */
+  overflow-x: clip;
 }
 
 :global(html[data-menu="rail"]) .shell {
@@ -14,7 +16,6 @@
 /* ── Top bar ── */
 .header {
   align-items: center;
-  backdrop-filter: blur(24px) saturate(118%);
   background: var(--app-bar);
   border-bottom: 1px solid var(--app-border);
   display: flex;
@@ -38,7 +39,6 @@
 
 /* ── Sidebar ── */
 .sidebar {
-  backdrop-filter: blur(18px);
   background: var(--app-menu);
   border-inline-end: 1px solid var(--app-border);
   display: flex;
@@ -263,7 +263,6 @@
 }
 
 .dockList {
-  backdrop-filter: blur(20px) saturate(115%);
   background: var(--app-dock);
   border: 6px solid transparent;
   border-radius: 20px;
@@ -308,7 +307,6 @@
 .main {
   padding: calc(var(--header) + 20px) 20px 20px;
   padding-inline-start: calc(var(--side) + 20px);
-  transition: padding-inline-start var(--app-glide);
 }
 
 .skip {

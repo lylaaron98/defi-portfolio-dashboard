@@ -6,78 +6,33 @@ import { Dollars } from "@/features/dashboard/components/dollars";
 import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
 import { MarketTickerCard } from "@/features/dashboard/components/market-ticker-card";
 import { CASH, TOKENS } from "@/features/dashboard/lib/sample-wallet";
-import { usePortfolio } from "@/features/portfolio/hooks/use-portfolio";
-import type { PortfolioSummary } from "@/features/portfolio/types";
 import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
 import { useWallet } from "@/features/wallet/hooks/useWallet";
-import {
-  Badge,
-  Box,
-  Grid,
-  Group,
-  Paper,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Badge, Box, Grid, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { CSSProperties } from "react";
 
-const DEMO_SUMMARY: PortfolioSummary = {
-  address: "0x1234...abcd",
-  totalValueUsd: "22056.33",
-  balances: [
-    { token: "ETH", amount: "1.5", address: "0x1234...abcd" },
-    { token: "BTC", amount: "0.3", address: "0x1234...abcd" },
-    { token: "USDC", amount: "10000", address: "0x1234...abcd" },
-  ],
-  updatedAt: Date.now(),
-};
-
-function LoadingState() {
-  return (
-    <Stack gap="xl">
-      <Skeleton height={32} radius="xl" width={220} />
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
-        <Skeleton height={120} radius="xl" />
-        <Skeleton height={120} radius="xl" />
-        <Skeleton height={120} radius="xl" />
-      </SimpleGrid>
-      <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-        <Skeleton height={220} radius="xl" />
-        <Skeleton height={220} radius="xl" />
-        <Skeleton height={220} radius="xl" />
-        <Skeleton height={220} radius="xl" />
-      </SimpleGrid>
-    </Stack>
-  );
-}
+const BALANCES = [
+  { token: "ETH", amount: 1.5 },
+  { token: "BTC", amount: 0.3 },
+  { token: "USDC", amount: 10_000 },
+];
 
 export function DashboardOverview() {
   const wallet = useWallet();
-  const queryAddress = wallet.address || DEMO_SUMMARY.address;
-  const { data, isLoading } = usePortfolio(queryAddress);
-
-  const summary = data ?? DEMO_SUMMARY;
-  const coins = summary.balances.slice(0, 4).map(({ token, amount }) => {
-    const sample = TOKENS[token] ?? TOKENS.USDC;
+  const coins = BALANCES.map(({ token, amount }) => {
+    const sample = TOKENS[token];
     // Rounded to the cent first, so the totals add up as shown
-    const total = Math.round(Number(amount) * sample.price * 100) / 100;
+    const total = Math.round(amount * sample.price * 100) / 100;
     return {
       ...sample,
       label: token,
-      holdings: `${Number(amount).toLocaleString("en-US")} ${token}`,
+      holdings: `${amount.toLocaleString("en-US")} ${token}`,
       total,
     };
   });
   // Added up from the coins below, so the totals always agree with them
   const crypto = coins.reduce((sum, coin) => sum + coin.total, 0);
   const total = crypto + CASH;
-
-  if (isLoading) {
-    return <LoadingState />;
-  }
 
   return (
     <Stack gap="xl">

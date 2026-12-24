@@ -174,3 +174,72 @@ test("a trade opens the day it was made on", async ({ page }) => {
   await expect(page).toHaveURL(/replay\?symbol=SPY&day=2025/);
   await expect(page.getByRole("heading", { level: 2, name: /^SPY on .* 2025$/ })).toBeVisible();
 });
+
+test("a wallet connects, comes back after a reload, and disconnects", async ({ page }) => {
+  // SYNTHETIC: a stand-in for a wallet extension. It only gives out a made-up address
+  await page.addInitScript(() => {
+    const account = `0x${"12".repeat(20)}`;
+    Object.assign(window, {
+      ethereum: {
+        on: () => {},
+        removeListener: () => {},
+        request: async ({ method }: { method: string }) => {
+          if (method === "eth_requestAccounts" || method === "eth_accounts") return [account];
+          if (method === "eth_chainId") return "0x1";
+          if (method === "wallet_requestPermissions" || method === "wallet_getPermissions") {
+            return [{ caveats: [{ type: "restrictReturnedAccounts", value: [account] }] }];
+          }
+          return null;
+        },
+      },
+    });
+  });
+  await page.goto("/dashboard/trading");
+  const header = page.locator("header");
+  await header.getByRole("button", { name: "Connect Wallet" }).click();
+  await expect(header.getByRole("button", { name: "0x1212...1212" })).toBeVisible();
+  await page.reload();
+  await header.getByRole("button", { name: "0x1212...1212" }).click();
+  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
+  await page.reload();
+  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
+});
+
+test("the wallet code waits until it's needed", async ({ page }) => {
+  let bytes = 0;
+  page.on("response", async (response) => {
+    if (response.url().endsWith(".js")) bytes += (await response.body()).length;
+  });
+  await page.goto("/dashboard/trading", { waitUntil: "networkidle" });
+  const before = bytes;
+  await page.locator("header").getByRole("button", { name: "Connect Wallet" }).click();
+  await expect.poll(() => bytes).toBeGreaterThan(before + 300_000);
+});
+
+test("the server draws the wallet's real totals", async ({ request }) => {
+  expect(await (await request.get("/dashboard")).text()).toContain("$122,057.05");
+});
+
+for (const width of [390, 1440]) {
+  test(`nothing jumps when the prices arrive at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("**/api/prices*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+    await page.goto("/dashboard/markets");
+    await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
+    const moved = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let sum = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries())
+              sum += (entry as unknown as { value: number }).value;
+          }).observe({ type: "layout-shift", buffered: true });
+          setTimeout(() => resolve(sum), 500);
+        }),
+    );
+    expect(moved).toBeLessThan(0.01);
+  });
+}

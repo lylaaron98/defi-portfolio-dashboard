@@ -56,7 +56,6 @@ function ItemLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
       data-current={current || undefined}
       href={item.href}
       onClick={onClick}
-      prefetch={false}
     >
       <Icon aria-hidden size={20} stroke={1.5} />
       <span className={classes.label}>{item.label}</span>
