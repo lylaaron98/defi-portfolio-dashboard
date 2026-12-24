@@ -9,6 +9,7 @@ real source is built.
 | Replay | `session` | Issues 10 and 15, and stored share prices |
 | Price data | `priceData` | Issue 8 |
 | Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
+| Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
 | News | `news` | Step 6 of the build steps |
 | Portfolio | `holdings` | Issue 18 |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
@@ -30,8 +31,8 @@ Wallet keeps its own sample figures, and Markets already has real prices. See `a
 
 - Samples agree with each other. The portfolio adds up the loans, vaults and pools shown on their own
   pages, and each share trade uses the prices that Replay shows for that day.
-- The sums are real, even though the figures aren't: costs, impermanent loss, option values and loan
-  limits are worked out in each feature's `lib` folder and tested.
+- The sums are real, even though the figures aren't: costs, impermanent loss, option values, futures
+  and loan limits are worked out in each feature's `lib` folder and tested.
 - Replay works everything out from the minutes that have ended. A practice order fills at the start of
   the next minute.
 - Practice orders stay in the page. Nothing is sent or saved.

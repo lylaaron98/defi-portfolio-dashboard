@@ -1,4 +1,5 @@
 import type { PageData, Sourced } from "..";
+import { sampleFutures } from "./futures";
 import { sampleHoldings } from "./holdings";
 import { sampleLoans, samplePools, sampleVaults } from "./defi";
 import { sampleNews } from "./news";
@@ -14,6 +15,7 @@ export const samplePageData: PageData = {
   session: (symbol, day) => madeUp(sampleSession(symbol, day)),
   priceData: () => madeUp(samplePriceData()),
   options: () => madeUp(sampleOptions()),
+  futures: () => madeUp(sampleFutures()),
   news: () => madeUp(sampleNews()),
   holdings: () => madeUp(sampleHoldings()),
   loans: () => madeUp(sampleLoans()),

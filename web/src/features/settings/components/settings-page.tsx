@@ -24,6 +24,7 @@ const SOURCES = [
     state: "Shows there too, once you’ve signed in to read prices",
   },
   { name: "Option prices", feeds: "Options, Trading", state: "Not built yet" },
+  { name: "Futures prices", feeds: "Futures", state: "Not built yet" },
   { name: "Test results", feeds: "Trading, Replay", state: "Not built yet" },
   { name: "Gap report", feeds: "Price data", state: "Not built yet" },
   { name: "Your holdings", feeds: "Wallet, Portfolio, Loans, Vaults", state: "Not built yet" },

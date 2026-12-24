@@ -6,6 +6,7 @@
  * `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show a failure as one.
  * Samples never stand in for real figures.
  */
+import type { FuturesMarket } from "@/features/futures/lib/types";
 import type { News } from "@/features/news/lib/types";
 import type { OptionChain } from "@/features/options/lib/types";
 import type { Holdings } from "@/features/portfolio/lib/holdings";
@@ -30,6 +31,7 @@ export interface PageData {
   session(symbol: PriceSymbol, day?: string): Promise<Sourced<Session>>;
   priceData(): Promise<Sourced<PriceDataReport>>;
   options(): Promise<Sourced<OptionChain[]>>;
+  futures(): Promise<Sourced<FuturesMarket[]>>;
   news(): Promise<Sourced<News>>;
   holdings(): Promise<Sourced<Holdings>>;
   loans(): Promise<Sourced<Loan[]>>;

@@ -2,6 +2,7 @@
 import { CASH } from "@/features/dashboard/lib/sample-wallet";
 import { SYMBOLS } from "@/features/prices/lib/chart-data";
 import { samplePrices } from "@/features/prices/lib/sample-prices";
+import { fairValue, TICK } from "@/features/futures/lib/futures";
 import { dayChange, totalOf, worth } from "@/features/portfolio/lib/holdings";
 import { pageData } from "@/server/page-data";
 
@@ -13,13 +14,14 @@ it("marks every page's figures as made up", async () => {
     pages.session("QQQ"),
     pages.priceData(),
     pages.options(),
+    pages.futures(),
     pages.news(),
     pages.holdings(),
     pages.loans(),
     pages.vaults(),
     pages.pools(),
   ]);
-  expect(answers.map(({ source }) => source)).toEqual(Array(9).fill(null));
+  expect(answers.map(({ source }) => source)).toEqual(Array(10).fill(null));
 });
 
 it("gives the same figures every time", async () => {
@@ -86,4 +88,20 @@ it("asks more to buy an option than it pays to sell one", async () => {
   const contracts = chains.flatMap(({ expiries }) => expiries.flatMap((each) => each.contracts));
   expect(contracts.length).toBeGreaterThan(100);
   expect(contracts.every(({ bid, ask }) => ask > bid && bid >= 0)).toBe(true);
+});
+
+it("keeps futures close to their fair value, and on the shares the other pages show", async () => {
+  const [chains, markets] = [(await pages.options()).data, (await pages.futures()).data];
+  for (const { fund, levels, rate, months, deposits, dates } of markets) {
+    const level = levels[levels.length - 1];
+    const { share } = chains.find(({ symbol }) => symbol === fund)!;
+    expect((level / share) % 10).toBeCloseTo(0, 5);
+    expect(deposits.mini.open).toBeGreaterThan(deposits.mini.keep);
+    for (const { prices, days, dividends } of months) {
+      expect(prices).toHaveLength(dates.length);
+      expect(prices.every((price) => price % TICK === 0)).toBe(true);
+      const { value } = fairValue({ level, rate, days, dividends });
+      expect(Math.abs(prices[prices.length - 1] / value - 1)).toBeLessThan(0.001);
+    }
+  }
 });
