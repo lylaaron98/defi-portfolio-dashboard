@@ -1,62 +1,60 @@
-"""The connection to OpenD: which messages exist, and how each one is wrapped.
+"""The connection to moomoo's online price service, and the few messages the engine sends it.
 
-moomoo publishes a Python package for this, but it brings its trading code with it. OpenD also
-speaks JSON over a plain connection, so the engine uses that and can only send what `Request` lists.
-See https://openapi.moomoo.com/moomoo-api-doc/en/ftapi/protocol.html
+It can sign in, renew the sign-in and subscribe to prices. See
+https://open.moomoo.com/api/quote/push/overview
 """
 
-import hashlib
 import json
-import socket
-import struct
-import time
-from collections.abc import Iterator, Mapping
+import ssl
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
-from enum import IntEnum
+from time import monotonic
 from typing import Any
 
+import certifi
+from websockets.exceptions import ConnectionClosed, WebSocketException
+from websockets.sync.client import connect
+
+from trade_engine.adapters.moomoo.sign_in import SignIn
 from trade_engine.live import LiveError
 
-# Only this computer. OpenD holds a signed-in account, so it shouldn't be reachable from others.
-_HOST = "127.0.0.1"
-_HEADER = struct.Struct("<2sIBBII20s8s")
-_JSON = 1
-_NOT_ENCRYPTED = -1
-_CLIENT_VERSION = 1013
-_LONGEST_BODY = 16 * 1024 * 1024
-_START_SECONDS = 10.0
+_ANSWER_SECONDS = 15.0
+_NOT_AVAILABLE = {-8, -9}
 
 
-class Request(IntEnum):
-    """Everything the engine can send. Accounts and orders are numbers 2000 to 2999, so nothing
-    from that range belongs here, and a test checks it."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Address:
+    """Where the service is. Only tests use anything but moomoo's own."""
 
-    START = 1001
-    STILL_HERE = 1004
-    SUBSCRIBE = 3001
-
-
-class Push(IntEnum):
-    """What OpenD sends without being asked each time."""
-
-    NOTICE = 1003
-    TRADES = 3011
-    ORDER_BOOK = 3013
+    url: str = "wss://webapi-quote.moomoo.com/ws"
+    ping_seconds: float = 10.0
+    renew_seconds: float = 300.0
+    """moomoo closes the connection after 10 minutes without a renewal, and suggests 5."""
 
 
 class Connection:
-    def __init__(self, port: int) -> None:
+    def __init__(self, sign_in: SignIn, address: Address) -> None:
+        self._sign_in, self._address = sign_in, address
+        self._access = sign_in.access()
+        secure = address.url.startswith("wss:")
         try:
-            self._socket = socket.create_connection((_HOST, port), timeout=_START_SECONDS)
-        except OSError as error:
-            raise LiveError(
-                f"Can't reach OpenD on port {port}. Open it on this computer and sign in first."
-            ) from error
-        self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        self._serial = 0
-        self._received = bytearray()
+            self._socket = connect(
+                address.url,
+                ssl=ssl.create_default_context(cafile=certifi.where()) if secure else None,
+                user_agent_header="trade-engine",
+                # Gives the connection itself, which `close` ends.
+                legacy=True,
+                open_timeout=_ANSWER_SECONDS,
+                close_timeout=1,
+                # A quiet market and a dead connection look the same without these.
+                ping_interval=address.ping_seconds,
+                ping_timeout=address.ping_seconds,
+            )
+        except (OSError, WebSocketException) as error:
+            raise LiveError(f"Can't reach moomoo's live prices ({type(error).__name__}).") from None
         try:
-            self._beat = self._start()
+            self._authenticate()
         except BaseException:
             self.close()
             raise
@@ -64,103 +62,94 @@ class Connection:
     def close(self) -> None:
         self._socket.close()
 
-    def subscribe(self, content: Mapping[str, Any]) -> None:
-        """Ask for prices. If OpenD refuses, `pushes` raises its reason."""
-        self._send(Request.SUBSCRIBE, content)
-
-    def pushes(self) -> Iterator[tuple[Push, dict[str, Any]]]:
-        """Everything OpenD sends from now on. Raises LiveError if it goes quiet."""
-        heard = beaten = time.monotonic()
+    def pushes(self, codes: Sequence[str]) -> Iterator[dict[str, Any]]:
+        """Subscribe to these, then give every price message as it arrives."""
+        # One at a time, because a refusal doesn't say which request it answers. Bids and asks are
+        # essential. Some options may have no trades to follow, which is no reason to stop.
+        waiting = ["order_book", "quote", "ticker"]
+        asked = self._subscribe(waiting.pop(0), codes)
+        answer_by: float | None = monotonic() + _ANSWER_SECONDS
+        renew_at = monotonic() + self._address.renew_seconds
         while True:
-            now = time.monotonic()
-            if now - beaten >= self._beat:
-                self._send(Request.STILL_HERE, {"time": int(time.time())})
-                beaten = now
-            # OpenD answers each of those, so silence means it has stopped and not that the
-            # market is quiet.
-            if now - heard >= 3 * self._beat:
-                raise LiveError("OpenD stopped answering, so prices may be out of date.")
-            # Never waits long, because Windows can't stop the command in the middle of a wait.
-            message = self._receive(min(1.0, self._beat - (now - beaten)))
+            now = monotonic()
+            if now >= renew_at:
+                self._renew()
+                renew_at = now + self._address.renew_seconds
+            if answer_by is not None and now >= answer_by:
+                raise LiveError("moomoo didn't answer when asked for prices.")
+            message = self._receive(1.0)
             if message is None:
                 continue
-            heard = time.monotonic()
-            number, content = message
-            if number in Push:
-                yield Push(number), content
+            if "ret_code" in message:
+                _check_subscribed(message, essential=asked == "order_book")
+                answer_by = None
+                if waiting:
+                    asked = self._subscribe(waiting.pop(0), codes)
+                    answer_by = monotonic() + _ANSWER_SECONDS
+            elif "symbol" in message:
+                yield message
 
-    def _start(self) -> float:
+    def _authenticate(self) -> None:
+        authorization = f"Bearer {self._access.token}"
         self._send(
-            Request.START,
-            {
-                "clientVer": _CLIENT_VERSION,
-                "clientID": "trade-engine",
-                "recvNotify": True,
-                "packetEncAlgo": _NOT_ENCRYPTED,
-                "pushProtoFmt": _JSON,
-            },
+            {"action": "auth", "data": {"auth_type": "oauth2", "authorization": authorization}}
         )
-        deadline = time.monotonic() + _START_SECONDS
-        while (left := deadline - time.monotonic()) > 0:
-            message = self._receive(left)
-            if message and message[0] == Request.START:
-                # A little early, so that a late one still counts.
-                return max(1.0, float(message[1].get("keepAliveInterval", 10)) * 0.8)
-        raise LiveError("OpenD didn't answer. Check it's signed in and has no encryption key set.")
+        deadline = monotonic() + _ANSWER_SECONDS
+        while monotonic() < deadline:
+            message = self._receive(1.0)
+            if message and "session_id" in message:
+                return
+        raise LiveError("moomoo didn't answer the sign-in.")
 
-    def _send(self, request: Request, content: Mapping[str, Any]) -> None:
-        self._serial += 1
-        body = json.dumps({"c2s": content}).encode()
-        digest = hashlib.sha1(body, usedforsecurity=False).digest()
-        header = _HEADER.pack(
-            b"FT", Request(request), _JSON, 0, self._serial, len(body), digest, bytes(8)
+    def _renew(self) -> None:
+        if self._access.ends_at - monotonic() < 3 * self._address.renew_seconds:
+            self._access = self._sign_in.access()
+        authorization = f"Bearer {self._access.token}"
+        self._send(
+            {"action": "refresh", "data": {"auth_type": "oauth2", "authorization": authorization}}
         )
+
+    def _subscribe(self, kind: str, codes: Sequence[str]) -> str:
+        self._send({"id": kind, "action": "subscribe", kind: list(codes)})
+        return kind
+
+    def _send(self, message: Mapping[str, Any]) -> None:
         try:
-            self._socket.settimeout(_START_SECONDS)
-            self._socket.sendall(header + body)
-        except OSError as error:
-            raise _closed() from error
+            self._socket.send(json.dumps(message))
+        except (ConnectionClosed, OSError):
+            raise _closed() from None
 
-    def _receive(self, seconds: float) -> tuple[int, dict[str, Any]] | None:
-        """The next whole message, or None if it doesn't arrive in time."""
-        deadline = time.monotonic() + seconds
-        while (message := self._unwrap()) is None:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                return None
-            self._socket.settimeout(left)
-            try:
-                received = self._socket.recv(65536)
-            except TimeoutError:
-                return None
-            except OSError as error:
-                raise _closed() from error
-            if not received:
-                raise _closed()
-            self._received += received
+    def _receive(self, seconds: float) -> dict[str, Any] | None:
+        """The next message, or None if none comes in time."""
+        try:
+            text = self._socket.recv(timeout=seconds)
+        except TimeoutError:
+            return None
+        except (ConnectionClosed, OSError):
+            raise _closed() from None
+        try:
+            message = json.loads(text, parse_float=Decimal)
+        except ValueError:
+            message = None
+        if not isinstance(message, dict):
+            raise LiveError("moomoo sent a message that can't be read.")
+        if "code" in message and "ret_code" not in message:
+            raise LiveError(f"moomoo refused: {message.get('msg') or message['code']}")
         return message
 
-    def _unwrap(self) -> tuple[int, dict[str, Any]] | None:
-        if len(self._received) < _HEADER.size:
-            return None
-        mark, number, form, _, _, length, digest, _ = _HEADER.unpack_from(self._received)
-        if mark != b"FT" or form != _JSON or length > _LONGEST_BODY:
-            raise LiveError("Something other than OpenD answered. Check the port number.")
-        end = _HEADER.size + length
-        if len(self._received) < end:
-            return None
-        body = bytes(self._received[_HEADER.size : end])
-        del self._received[:end]
-        if hashlib.sha1(body, usedforsecurity=False).digest() != digest:
-            raise LiveError("OpenD sent a damaged message. Check it has no encryption key set.")
-        try:
-            answer = json.loads(body, parse_float=Decimal)
-            if answer.get("retType") != 0:
-                raise LiveError(f"OpenD refused: {answer.get('retMsg') or 'it gave no reason'}")
-            return number, answer.get("s2c") or {}
-        except (ValueError, AttributeError) as error:
-            raise LiveError("OpenD sent a message that can't be read.") from error
+
+def _check_subscribed(answer: Mapping[str, Any], *, essential: bool) -> None:
+    result = answer["ret_code"]
+    if result == 0:
+        skipped = answer.get("skipped") or []
+        if skipped and essential:
+            named = ", ".join(f"{each.get('code')} ({each.get('reason')})" for each in skipped)
+            raise LiveError(f"moomoo has no live prices here for {named}.")
+    elif essential or result not in _NOT_AVAILABLE:
+        error = answer.get("error") or {}
+        reason = error.get("message") or error.get("code") or answer.get("ret_msg") or result
+        raise LiveError(f"moomoo refused: {reason}")
 
 
 def _closed() -> LiveError:
-    return LiveError("OpenD closed the connection. Check it's still open and signed in.")
+    return LiveError("The connection to moomoo was lost, so prices may be out of date.")

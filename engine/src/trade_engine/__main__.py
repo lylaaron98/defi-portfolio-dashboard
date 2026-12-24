@@ -12,6 +12,7 @@ import psycopg
 from trade_engine.adapters import (
     PRICE_SOURCE,
     READERS,
+    chosen_live_source,
     chosen_source,
     open_live_source,
     open_source,
@@ -52,6 +53,7 @@ def main(arguments: Sequence[str] = ()) -> int:
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("serve", help="give prices to the app, on this computer only")
+    commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -68,6 +70,9 @@ def main(arguments: Sequence[str] = ()) -> int:
             return _live([instrument_named(name) for name in chosen.names])
         if chosen.command == "serve":
             return _serve()
+        if chosen.command == "live-sign-in":
+            chosen_live_source(os.environ).sign_in(os.environ, _say)
+            return 0
         store = open_store(os.environ)
         source = open_source(os.environ) if chosen.command == "download" else None
         with connect(os.environ) as connection:

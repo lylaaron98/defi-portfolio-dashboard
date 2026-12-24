@@ -52,9 +52,9 @@ this. To add one, see `docs/price-sources.md`.
 ## Live prices
 
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
-so no rule or test result uses them. moomoo's OpenD program can also trade, so the engine may only
-send it the messages listed in `adapters/moomoo/connection.py`. Never add an account or order message.
-Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
+so no rule or test result uses them. The owner signs in with permission to read prices only, and
+`adapters/moomoo/sign_in.py` refuses anything wider. Never ask for more. The sign-in is saved in
+`sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
 
 ## Real prices in the app
 
@@ -75,6 +75,7 @@ means samples. Every route that gives out real prices must ask it first. See `do
 | `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
+| `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |
