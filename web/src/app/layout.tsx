@@ -2,11 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { Sora, Space_Grotesk } from "next/font/google";
 import "@mantine/core/styles.css";
 import "./globals.css";
-import { MantineProvider } from "@mantine/core";
+import { ColorSchemeScript } from "@mantine/core";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 import { MENU_PLACE_SCRIPT } from "@/features/dashboard/lib/menu-place-script";
+import { ThemeProvider } from "@/features/theme/components/theme-provider";
 import { WalletProvider } from "@/features/wallet/components/WalletProvider";
-import { appTheme } from "@/lib/theme/mantine-theme";
+import { PAGE_COLOR } from "@/lib/theme/mantine-theme";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
   // TODO: Add more metadata (OpenGraph, themeColor, etc.)
 };
 
-export const viewport: Viewport = { themeColor: "#0d0e12", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: PAGE_COLOR.dark, viewportFit: "cover" };
 
 // Root layout: font setup, theme-ready, and architecture comments
 export default function RootLayout({
@@ -36,17 +37,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html data-mantine-color-scheme="dark" lang="en" suppressHydrationWarning>
       <body
         className={`${sora.variable} ${spaceGrotesk.variable} app-body`}
         suppressHydrationWarning
       >
+        {/* Both run before the page is drawn, so it never flashes the other theme or menu */}
+        <ColorSchemeScript defaultColorScheme="dark" />
         <script dangerouslySetInnerHTML={{ __html: MENU_PLACE_SCRIPT }} />
-        <MantineProvider defaultColorScheme="dark" forceColorScheme="dark" theme={appTheme}>
+        <ThemeProvider>
           <QueryProvider>
             <WalletProvider>{children}</WalletProvider>
           </QueryProvider>
-        </MantineProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

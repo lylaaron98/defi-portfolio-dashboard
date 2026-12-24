@@ -1,6 +1,6 @@
 .card {
-  background: rgba(17, 18, 20, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--app-panel);
+  border: 1px solid var(--app-border);
   border-radius: 24px;
   display: flex;
   flex-direction: column;
@@ -11,7 +11,7 @@
 }
 
 .card[aria-pressed="true"] {
-  border-color: rgba(255, 173, 51, 0.5);
+  border-color: var(--app-accent-line);
 }
 
 .card:focus-visible {
@@ -40,7 +40,7 @@
 }
 
 .ranges {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--app-ink) / 0.05);
 }
 
 @media (max-width: 40rem) {

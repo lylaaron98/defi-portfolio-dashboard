@@ -12,7 +12,7 @@ export function ConnectWalletButton() {
     const label = `${address.slice(0, 6)}...${address.slice(-4)}`;
 
     return (
-      <Button color="orange" onClick={() => disconnect()} radius="xl" size="sm" variant="light">
+      <Button onClick={() => disconnect()} radius="xl" size="sm" variant="light">
         {label}
       </Button>
     );
@@ -23,7 +23,6 @@ export function ConnectWalletButton() {
 
   return (
     <Button
-      color="orange"
       disabled={!preferredConnector || isPending}
       onClick={() => {
         if (preferredConnector) {

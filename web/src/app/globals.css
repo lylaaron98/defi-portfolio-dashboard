@@ -1,20 +1,69 @@
 @import "tailwindcss";
 
+/* Every colour of the two themes. Mantine puts the theme in use on <html> */
 :root {
   color-scheme: dark;
-  --app-bg: #0d0e12;
-  --app-panel: #17181c;
-  --app-panel-soft: #202229;
-  --app-border: rgba(255, 255, 255, 0.06);
-  --app-text: #f3f4f6;
-  --app-muted: #9ca3af;
-  --app-accent: #ff9914;
+  --app-bg: #0b0a0a;
+  --app-silk: url("../assets/silk-dark.webp");
+  --app-bar: rgb(14 12 12 / 0.82);
+  --app-menu: rgb(16 14 14 / 0.72);
+  --app-dock: rgb(26 23 22 / 0.92);
+  --app-panel: linear-gradient(180deg, rgb(24 21 20 / 0.86), rgb(17 15 15 / 0.76));
+  --app-raised: #242120;
+  --app-ink: 255 240 226;
+  --app-border: rgb(255 240 226 / 0.09);
+  --app-rim: rgb(255 240 226 / 0.1);
+  --app-shadow: rgb(0 0 0 / 0.34);
+  --app-text: #f5efe9;
+  --app-muted: #b3a79e;
+  --app-accent: #e3c4a8;
+  --app-accent-soft: rgb(227 196 168 / 0.16);
+  --app-soft: #30271f;
+  --app-soft-hover: #3f3329;
+  --app-accent-line: rgb(227 196 168 / 0.42);
+  --app-gain: #7fcfa8;
+  --app-loss: #f0958c;
+  --app-btc: #e7a35c;
+  --app-eth: #97a6f0;
+  --app-sol: #76bfdd;
+  --app-usdc: #8cc896;
+  --app-fiat: #b59a86;
   --app-glide: 440ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Lighter than Mantine's own grey, so small text stays readable */
-:root[data-mantine-color-scheme="dark"] {
-  --mantine-color-dimmed: #9297a0;
+:root[data-mantine-color-scheme="light"] {
+  color-scheme: light;
+  --app-bg: #f1ebe7;
+  --app-silk: url("../assets/silk-light.webp");
+  --app-bar: rgb(244 238 234 / 0.84);
+  --app-menu: rgb(247 242 238 / 0.62);
+  --app-dock: rgb(252 248 245 / 0.93);
+  --app-panel: linear-gradient(180deg, rgb(255 252 249 / 0.8), rgb(255 251 247 / 0.62));
+  --app-raised: #fffcf9;
+  --app-ink: 74 52 36;
+  --app-border: rgb(74 52 36 / 0.13);
+  --app-rim: rgb(255 255 255 / 0.85);
+  --app-shadow: rgb(94 70 52 / 0.13);
+  --app-text: #1d1714;
+  --app-muted: #584d46;
+  --app-accent: #755339;
+  --app-accent-soft: rgb(124 90 64 / 0.13);
+  --app-soft: #eadacc;
+  --app-soft-hover: #e0ccba;
+  --app-accent-line: rgb(124 90 64 / 0.38);
+  --app-gain: #17654a;
+  --app-loss: #a3352c;
+  --app-btc: #b0651a;
+  --app-eth: #4d5fb8;
+  --app-sol: #22779b;
+  --app-usdc: #3b7c4a;
+  --app-fiat: #a48770;
+}
+
+:root[data-mantine-color-scheme] {
+  --mantine-color-dimmed: var(--app-muted);
+  --mantine-color-placeholder: var(--app-muted);
+  --mantine-color-text: var(--app-text);
 }
 
 * {
@@ -34,9 +83,9 @@ body.app-body {
   font-family: "Space Grotesk", sans-serif;
 }
 
-/* Soft light from the top over faint dots. It stays still while the page scrolls */
-body.app-body::before,
-body.app-body::after {
+/* Folds of silk behind everything. They stay still while the page scrolls */
+body.app-body::before {
+  background: var(--app-silk) center / cover;
   content: "";
   inset: 0;
   pointer-events: none;
@@ -44,24 +93,16 @@ body.app-body::after {
   z-index: -1;
 }
 
-body.app-body::before {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 153, 20, 0.1),
-    rgba(255, 153, 20, 0.035) 32%,
-    transparent 68%
-  );
-}
-
-body.app-body::after {
-  background: radial-gradient(circle, rgba(255, 226, 190, 0.08) 1px, transparent 1.5px) 0 0 / 26px
-    26px;
-  mask-image: linear-gradient(180deg, #000, transparent 72%);
-}
-
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* A narrow screen shows the side with the calmest top, where the words are */
+@media (max-width: 40rem) {
+  body.app-body::before {
+    background-position-x: 4%;
+  }
 }
 
 /* ── View Transitions ──────────────────────────────────────── */
@@ -96,6 +137,66 @@ a {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ── Day and night ──
+   The day's light spreads from the switch, or draws back into it */
+@property --reach {
+  inherits: false;
+  initial-value: 0%;
+  syntax: "<percentage>";
+}
+
+:root[data-turning]::view-transition-old(root),
+:root[data-turning]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-turning="light"]::view-transition-new(root),
+:root[data-turning="dark"]::view-transition-old(root) {
+  animation: 760ms cubic-bezier(0.45, 0, 0.25, 1) both;
+  animation-name: spread;
+  mask-image: radial-gradient(
+    circle farthest-corner at var(--switch-x) var(--switch-y),
+    #000 calc(var(--reach) - 34%),
+    transparent var(--reach)
+  );
+}
+
+:root[data-turning="dark"]::view-transition-old(root) {
+  animation-name: withdraw;
+  z-index: 1;
+}
+
+:root[data-turning]::view-transition {
+  pointer-events: none;
+}
+
+/* The switch is drawn apart from the page, so its own movement stays in view */
+:root[data-turning]::view-transition-group(day-night) {
+  animation: none;
+  z-index: 2;
+}
+
+:root[data-turning]::view-transition-old(day-night) {
+  display: none;
+}
+
+:root[data-turning]::view-transition-new(day-night) {
+  animation: none;
+}
+
+@keyframes spread {
+  to {
+    --reach: 134%;
+  }
+}
+
+@keyframes withdraw {
+  from {
+    --reach: 134%;
   }
 }
 
@@ -154,10 +255,12 @@ a {
 }
 
 .glass-panel {
+  background: var(--app-panel);
+  border: 1px solid var(--app-border);
   backdrop-filter: blur(20px) saturate(115%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 22px 44px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0 var(--app-rim),
+    0 22px 44px var(--app-shadow);
 }
 
 .gloss-card {
@@ -168,9 +271,9 @@ a {
 .gloss-card::before {
   background: linear-gradient(
     110deg,
-    rgba(255, 255, 255, 0.12),
-    rgba(255, 255, 255, 0.01) 38%,
-    rgba(255, 255, 255, 0)
+    rgb(255 255 255 / 0.14),
+    rgb(255 255 255 / 0.01) 38%,
+    transparent
   );
   content: "";
   inset: 0;
@@ -186,18 +289,18 @@ a {
 }
 
 .card-hover-lift:hover {
-  border-color: rgba(255, 183, 92, 0.28) !important;
+  border-color: var(--app-accent-line) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 20px 40px rgba(0, 0, 0, 0.3);
+    inset 0 1px 0 var(--app-rim),
+    0 20px 40px var(--app-shadow);
 }
 
 .glass-shell-header {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 var(--app-rim);
 }
 
 .gloss-input .mantine-Input-input {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 var(--app-rim);
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -205,11 +308,11 @@ a {
 }
 
 .gloss-input .mantine-Input-input:focus {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 173, 51, 0.45);
+  background: rgb(var(--app-ink) / 0.07);
+  border-color: var(--app-accent-line);
   box-shadow:
-    0 0 0 2px rgba(255, 153, 20, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 0 0 2px var(--app-accent-soft),
+    inset 0 1px 0 var(--app-rim);
 }
 
 .mantine-Input-input,
@@ -222,7 +325,7 @@ a {
 .mantine-Select-input,
 .mantine-NumberInput-input,
 .mantine-Input-input {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--app-ink) / 0.05);
   border-color: var(--app-border);
 }
 

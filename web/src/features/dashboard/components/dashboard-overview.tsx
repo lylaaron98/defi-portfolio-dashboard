@@ -85,7 +85,7 @@ export function DashboardOverview() {
         <Stack gap={4}>
           <Group gap="sm">
             <Title order={1}>Wallet</Title>
-            <Badge color="orange" radius="xl" size="lg" variant="light">
+            <Badge radius="xl" size="lg" variant="light">
               Sample data
             </Badge>
           </Group>
@@ -105,23 +105,25 @@ export function DashboardOverview() {
         style={
           {
             "--order": 1,
-            background: "linear-gradient(180deg, rgba(17,18,20,0.96), rgba(17,18,20,0.84))",
-            border: "1px solid rgba(255,255,255,0.06)",
-            boxShadow: "0 24px 70px rgba(0,0,0,0.28)",
           } as CSSProperties
         }
       >
         <Stack gap="xl">
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
-            <DashboardStatCard color="#ff9914" label="Total Balance" progress={100} value={total} />
             <DashboardStatCard
-              color="#5c7cfa"
+              color="var(--app-accent)"
+              label="Total Balance"
+              progress={100}
+              value={total}
+            />
+            <DashboardStatCard
+              color="var(--app-eth)"
               label="Crypto"
               progress={(crypto / total) * 100}
               value={crypto}
             />
             <DashboardStatCard
-              color="#ffd43b"
+              color="var(--app-fiat)"
               label="Fiat"
               progress={(CASH / total) * 100}
               value={CASH}
@@ -136,8 +138,8 @@ export function DashboardOverview() {
                 p="md"
                 radius="xl"
                 style={{
-                  background: "rgba(255,255,255,0.02)",
-                  border: "1px solid rgba(255,255,255,0.05)",
+                  background: "rgb(var(--app-ink) / 0.03)",
+                  border: "1px solid var(--app-border)",
                 }}
               >
                 <Stack gap={6}>

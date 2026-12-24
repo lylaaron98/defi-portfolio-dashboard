@@ -47,18 +47,15 @@ const RANGE_NAMES: Record<Range, string> = {
 
 const FULL_NAMES: Record<PriceSymbol, string> = { QQQ: "Nasdaq-100 fund", SPY: "S&P 500 fund" };
 
-const panel = (order: number) =>
-  ({
-    "--order": order,
-    background: "linear-gradient(180deg, rgba(17,18,20,0.96), rgba(17,18,20,0.84))",
-    border: "1px solid rgba(255,255,255,0.06)",
-  }) as CSSProperties;
-
 function Change({ from, to, since }: { from: number; to: number; since: string }) {
   const { change, text } = percent(from, to);
   return (
     <Text size="sm">
-      <Text c={change > 0 ? "teal.4" : change < 0 ? "red.4" : undefined} fw={600} span>
+      <Text
+        c={change > 0 ? "var(--app-gain)" : change < 0 ? "var(--app-loss)" : undefined}
+        fw={600}
+        span
+      >
         {text}
       </Text>{" "}
       <Text c="dimmed" span>
@@ -262,7 +259,7 @@ export function PricesPage() {
         <Group gap="sm">
           <Title order={1}>Markets</Title>
           {madeUp ? (
-            <Badge color="orange" radius="xl" size="lg" variant="light">
+            <Badge radius="xl" size="lg" variant="light">
               Sample data
             </Badge>
           ) : null}
@@ -277,7 +274,7 @@ export function PricesPage() {
               <Problem text={live.problem} />
             </Text>
             {live.status === "stopped" ? (
-              <Button color="orange" onClick={tryAgain} radius="xl" size="xs" variant="light">
+              <Button onClick={tryAgain} radius="xl" size="xs" variant="light">
                 Try again
               </Button>
             ) : null}
@@ -302,7 +299,7 @@ export function PricesPage() {
         component="section"
         p={{ base: "md", sm: "xl" }}
         radius="28px"
-        style={panel(1)}
+        style={{ "--order": 1 } as CSSProperties}
       >
         <Stack gap="md">
           <Group justify="space-between">

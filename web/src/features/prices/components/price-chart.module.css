@@ -40,18 +40,22 @@
   vector-effect: non-scaling-stroke;
 }
 
+.session {
+  fill: rgb(var(--app-ink) / 0.04);
+}
+
 .gap {
   stroke-dasharray: 3 4;
 }
 
 .base {
-  stroke: rgba(255, 255, 255, 0.38);
+  stroke: rgb(var(--app-ink) / 0.5);
   stroke-dasharray: 5 5;
   stroke-width: 1;
 }
 
 .tick {
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  border-top: 1px solid rgb(var(--app-ink) / 0.09);
   inset-inline: 0;
   position: absolute;
 }
@@ -87,7 +91,7 @@
 }
 
 .cross {
-  border-inline-start: 1px solid rgba(255, 255, 255, 0.3);
+  border-inline-start: 1px solid rgb(var(--app-ink) / 0.4);
   inset-block: 0;
   pointer-events: none;
   position: absolute;
@@ -96,7 +100,7 @@
 .dot {
   background: var(--app-accent);
   border-radius: 999px;
-  box-shadow: 0 0 0 2px #131417;
+  box-shadow: 0 0 0 2px var(--app-raised);
   height: 10px;
   margin: -5px 0 0 -5px;
   pointer-events: none;
@@ -124,8 +128,8 @@
 }
 
 .readout {
-  background: #202229;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--app-raised);
+  border: 1px solid var(--app-border);
   border-radius: 10px;
   bottom: calc(100% + 6px);
   display: flex;

@@ -17,8 +17,6 @@ export function AccountsAndCards() {
       style={
         {
           "--order": 2,
-          background: "linear-gradient(180deg, rgba(17,18,20,0.98), rgba(17,18,20,0.84))",
-          border: "1px solid rgba(255,255,255,0.06)",
         } as CSSProperties
       }
     >
@@ -52,7 +50,7 @@ export function AccountsAndCards() {
               radius="xl"
               style={{
                 background: card.gradient,
-                color: "#101114",
+                color: "#1d1714",
                 minHeight: 152,
               }}
             >
@@ -84,7 +82,7 @@ export function AccountsAndCards() {
           >
             Add Payment Method
           </Button>
-          <Text c={pressed ? "orange.4" : "dimmed"} role="status" size="xs" ta="center">
+          <Text c={pressed ? "var(--app-accent)" : "dimmed"} role="status" size="xs" ta="center">
             {pressed
               ? "Nothing was added. This part isn’t built yet."
               : "Sample cards. Adding one isn’t built yet."}
