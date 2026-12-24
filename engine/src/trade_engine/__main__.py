@@ -4,12 +4,21 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 import psycopg
 
-from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source
+from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source, open_source
 from trade_engine.database import connect, place
+from trade_engine.downloads import (
+    DownloadError,
+    download,
+    start_downloading,
+    still_needed,
+    stored,
+)
 from trade_engine.originals import OriginalError, OriginalStore, open_store
+from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
 from trade_engine.settings import SettingsError, load_settings
 from trade_engine.sources import (
@@ -25,6 +34,7 @@ from trade_engine.sources import (
 def main(arguments: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(prog="python -m trade_engine")
     commands = parser.add_subparsers(dest="command")
+    commands.add_parser("download", help="download past prices, or carry on where it stopped")
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
@@ -38,21 +48,53 @@ def main(arguments: Sequence[str] = ()) -> int:
                 prices = f"No price source is chosen. Set {PRICE_SOURCE} in .env."
             _say(f"Engine ready in {settings.trading_mode} mode.")
             _say(prices)
+            _say(f"Prices are saved in the {place(os.environ)} database.")
             return 0
         store = open_store(os.environ)
+        source = open_source(os.environ) if chosen.command == "download" else None
         with connect(os.environ) as connection:
             connection.autocommit = True
+            if source:
+                return _download(connection, store, source)
             if chosen.command == "rebuild":
                 return _rebuild(connection, store)
             return _delete(connection, store, chosen.source)
     except psycopg.errors.UndefinedTable:
         problem = f"The {place(os.environ)} database has no tables yet. Run `make migrate` first."
-    except (SettingsError, PriceError, OriginalError, RebuildError) as error:
+    except (SettingsError, PriceError, OriginalError, RebuildError, DownloadError) as error:
         problem = str(error)
+    except SourceError as error:
+        problem = f"{error} What was finished is kept. Run it again to carry on."
+    except KeyboardInterrupt:
+        problem = "Stopped. What was finished is kept, and running it again carries on."
     except (psycopg.Error, OSError) as error:
         problem = f"Stopped by a problem, so run it again once it's fixed. {error}"
     sys.stderr.write(f"{problem}\n")
     return 1
+
+
+def _download(connection: psycopg.Connection, store: OriginalStore, source: PriceSource) -> int:
+    start_downloading(connection, source)
+    _say(f"Downloading from {source.name} into the {place(os.environ).upper()} database.")
+    start, end = source.available(datetime.now(UTC))
+    instruments = list(source.list_instruments())
+    for instrument in instruments:
+        needed = still_needed(connection, source, instrument, start, end)
+        if not needed:
+            _say(f"{instrument.id}: nothing new to download.")
+        for number, stretch in enumerate(needed, 1):
+            received = download(connection, store, source, instrument, stretch)
+            dates = f"{stretch[0]:%Y-%m-%d} to {stretch[1]:%Y-%m-%d}"
+            _say(f"{instrument.id}: {number} of {len(needed)}, {dates}, {received:,} prices.")
+    _say("Now stored, with times in UTC:")
+    for instrument in instruments:
+        found = stored(connection, source, instrument)
+        if found.prices:
+            dates = f", from {found.first:%Y-%m-%d %H:%M} to {found.last:%Y-%m-%d %H:%M}"
+        else:
+            dates = ""
+        _say(f"  {instrument.id}: {found.prices:,} prices{dates}")
+    return 0
 
 
 def _rebuild(connection: psycopg.Connection, store: OriginalStore) -> int:

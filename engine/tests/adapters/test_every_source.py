@@ -1,7 +1,7 @@
 """One set of tests for every price source. A source is ready to use when it passes them all."""
 
 import os
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -24,7 +24,7 @@ def name(request: pytest.FixtureRequest) -> str:
 
 @pytest.fixture
 def case(name: str) -> Case:
-    assert name in CASES, f"Add {name} to tests/source_cases.py, so these tests can run on it."
+    assert name in CASES, f"Add {name} to source_cases.py, so these tests can run on it."
     return CASES[name]
 
 
@@ -69,6 +69,14 @@ def test_it_lists_options_for_one_share_and_day(case: Case, source: PriceSource)
             assert len(options) == len(set(options))
             assert {(option.underlying, option.expiry) for option in options} == {(share, expiry)}
             assert not list(source.list_options(Share("NOSUCH"), expiry))
+
+
+def test_it_says_what_it_can_be_asked_for(source: PriceSource) -> None:
+    now = datetime.now(UTC)
+    start, end = source.available(now)
+    assert start < end <= now
+    for instrument in source.list_instruments():
+        assert fetch(source, instrument, end - timedelta(days=7), end)
 
 
 def test_it_gives_only_the_prices_asked_for(case: Case, source: PriceSource) -> None:

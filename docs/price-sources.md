@@ -7,6 +7,7 @@ in use.
 | Name | What it is |
 | --- | --- |
 | `sample` | Made-up prices for SPY and eight of its options, 5 to 7 January 2026. No account or connection needed |
+| `massive` | Real US share prices by the minute, for QQQ and SPY. Needs your own free account and key |
 
 The sample prices are set near 100, so they're easy to tell from real ones. Every stored price also
 says which source it came from.
@@ -14,11 +15,34 @@ says which source it came from.
 Changing the setting only affects new downloads. Prices already stored stay, and `make rebuild`
 covers every source.
 
+## Download two years of QQQ and SPY
+
+This uses Massive's free Stocks Basic plan. Its prices are for your own use only, so they can't be
+shared or shown on a public page.
+
+1. In `.env`, set `PRICE_SOURCE=massive` and type your key after `MASSIVE_API_KEY=`.
+2. Run `make engine`. It says whether prices are saved in the local or the hosted database. The
+   hosted one is used when `HOSTED_DATABASE_URL` in `.env` has a value.
+3. For the local database, run `make up`. For either one, run `make migrate`.
+4. Run `make download` and leave it open. It takes about 10 minutes, because the free plan allows 5
+   requests a minute. It ends by showing how many prices are stored and the real first and last
+   dates.
+
+If it stops, or you press Ctrl+C, run `make download` again and it carries on. The same command later
+adds only the days since. The free plan has a day's prices from 20:15 in New York.
+
+Prices cover all trading hours, not just the main session, and a minute with no trades is left out.
+They aren't adjusted for splits.
+
+If you change databases, use `make rebuild` to fill the new one from your original downloads. The
+next `make download` there asks for everything again, because each database keeps its own record of
+what's finished. That adds no repeats.
+
 ## Add a source
 
 1. Make a folder in `engine/src/trade_engine/adapters` with a class that follows `PriceSource`.
 2. Add the class to `SOURCES` in `adapters/__init__.py`.
-3. Add an entry to `CASES` in `engine/tests/source_cases.py`. The shared tests then run on it, and
-   they fail if a source has no entry. Tests never contact a provider, so use made-up responses
-   marked `SYNTHETIC`.
+3. Add an entry to `CASES` in `engine/tests/adapters/source_cases.py`. The shared tests then run on
+   it, and they fail if a source has no entry. Tests never contact a provider, so use made-up
+   responses marked `SYNTHETIC`.
 4. Give `Original.request` what was asked for, without the key.
