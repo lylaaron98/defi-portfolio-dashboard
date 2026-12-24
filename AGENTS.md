@@ -43,6 +43,12 @@ Every provider response is stored unchanged on the owner's computer before it's 
 `keep_and_save` in `engine/src/trade_engine/sources.py`. Never save provider prices another way, or
 a rebuild will miss them. See `docs/original-downloads.md`.
 
+## Price sources
+
+Every price source follows `PriceSource` in `engine/src/trade_engine/price_source.py` and has its
+own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
+this. To add one, see `docs/price-sources.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -50,7 +56,7 @@ a rebuild will miss them. See `docs/original-downloads.md`.
 | `make setup` | Installs the engine and its tools |
 | `make check` | Runs the engine's style, type and unit checks. Needs `make up` first |
 | `make format` | Tidies the engine's code |
-| `make engine` | Checks the settings and shows the mode |
+| `make engine` | Checks the settings and shows the mode and price source |
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in the hosted database if `.env` has one |
 | `make rebuild` | Makes the price table again from the original downloads |

@@ -12,7 +12,7 @@ check: ## Everything the engine check runs on a pull request. Needs `make up` fi
 format: ## Tidy the engine code
 	cd engine && $(RUN) ruff check --fix . && $(RUN) ruff format .
 
-engine: ## Check the settings and show the mode
+engine: ## Check the settings and show the mode and price source
 	cd engine && $(RUN) python -m trade_engine
 
 up: ## Start the local database

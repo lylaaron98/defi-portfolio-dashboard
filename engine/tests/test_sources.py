@@ -12,10 +12,10 @@ import psycopg
 import pytest
 
 from trade_engine import __main__ as commands
-from trade_engine.adapters import Reader
 from trade_engine.database import connect
 from trade_engine.instruments import Share
 from trade_engine.originals import Original, OriginalError, OriginalStore, open_store
+from trade_engine.price_source import Reader
 from trade_engine.prices import Price, PriceError, PriceKind
 from trade_engine.sources import (
     RebuildError,

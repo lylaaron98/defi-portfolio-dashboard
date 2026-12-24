@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 import psycopg
 
-from trade_engine.adapters import READERS
+from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source
 from trade_engine.database import connect, place
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.prices import PriceError
@@ -32,7 +32,12 @@ def main(arguments: Sequence[str] = ()) -> int:
     try:
         settings = load_settings(os.environ)
         if chosen.command is None:
+            if os.environ.get(PRICE_SOURCE):
+                prices = f"Prices come from {chosen_source(os.environ).name}."
+            else:
+                prices = f"No price source is chosen. Set {PRICE_SOURCE} in .env."
             _say(f"Engine ready in {settings.trading_mode} mode.")
+            _say(prices)
             return 0
         store = open_store(os.environ)
         with connect(os.environ) as connection:

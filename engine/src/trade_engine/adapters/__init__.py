@@ -1,16 +1,28 @@
 """Everything that knows about an outside provider. Nothing else in the engine does."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Mapping
 
-from trade_engine.originals import Original
-from trade_engine.prices import Price
+from trade_engine.adapters.sample import SampleSource
+from trade_engine.price_source import PriceSource, Reader
+from trade_engine.settings import SettingsError
 
-type Reader = Callable[[Original], Iterable[Price]]
-"""Turns one stored response into prices.
+PRICE_SOURCE = "PRICE_SOURCE"
 
-It uses nothing but the response, so reading it again always gives the same prices. It raises
-PriceError for a response it can't use.
-"""
+# A new source is added here, and nowhere else outside its own folder.
+SOURCES: Mapping[str, type[PriceSource]] = {source.name: source for source in (SampleSource,)}
 
-# One for each source whose originals the engine can read.
-READERS: Mapping[str, Reader] = {}
+# One for each source whose originals the engine can read, whichever source is chosen.
+READERS: Mapping[str, Reader] = {name: source.read for name, source in SOURCES.items()}
+
+
+def chosen_source(env: Mapping[str, str]) -> type[PriceSource]:
+    """The source named by `PRICE_SOURCE`. None is assumed, so made-up prices can't slip in."""
+    source = SOURCES.get(env.get(PRICE_SOURCE, ""))
+    if source is None:
+        # The value isn't repeated, in case something private was pasted here by mistake.
+        raise SettingsError(f"Set {PRICE_SOURCE} in .env to one of: {', '.join(sorted(SOURCES))}.")
+    return source
+
+
+def open_source(env: Mapping[str, str]) -> PriceSource:
+    return chosen_source(env).from_settings(env)
