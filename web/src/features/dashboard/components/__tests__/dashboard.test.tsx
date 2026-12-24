@@ -121,13 +121,56 @@ describe("DashboardShell", () => {
     expect(document.documentElement.dataset.menu).toBe("dock");
   });
 
-  it("reaches every page from the dock", async () => {
+  it.each(["/dashboard/wallet", "/dashboard/markets"])(
+    "reaches its side's pages from the dock at %s",
+    async (path) => {
+      pathname = path;
+      renderShell();
+      const dock = screen.getAllByRole("navigation", { name: "Main" }).at(-1)!;
+      // The two sides of the switch, then four pages
+      expect(within(dock).getAllByRole("link")).toHaveLength(6);
+      await userEvent.click(within(dock).getByRole("button", { name: "More" }));
+      const more = await screen.findByRole("dialog");
+      expect(await within(more).findAllByRole("link")).toHaveLength(4);
+    },
+  );
+
+  it.each([
+    ["/dashboard/vaults", "Crypto", "Loans", "Options"],
+    ["/dashboard/options", "Stocks", "Replay", "Wallet"],
+  ])("shows only the pages on one side at %s", (path, side, shown, hidden) => {
+    pathname = path;
     renderShell();
-    const dock = screen.getAllByRole("navigation", { name: "Main" }).at(-1)!;
-    expect(within(dock).getAllByRole("link")).toHaveLength(4);
-    await userEvent.click(within(dock).getByRole("button", { name: "More" }));
-    const more = await screen.findByRole("dialog");
-    expect(await within(more).findAllByRole("link")).toHaveLength(9);
+    const menu = screen.getAllByRole("navigation", { name: "Main" })[0];
+    for (const name of [shown, "Portfolio", "News", "Settings"]) {
+      expect(within(menu).getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(within(menu).queryByRole("link", { name: hidden })).not.toBeInTheDocument();
+    for (const control of screen.getAllByRole("group", { name: "Crypto or stocks" })) {
+      expect(within(control).getByRole("link", { current: true })).toHaveTextContent(side);
+    }
+  });
+
+  it("opens each side on its first page", () => {
+    renderShell();
+    const [control] = screen.getAllByRole("group", { name: "Crypto or stocks" });
+    const links = within(control).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/dashboard/wallet",
+      "/dashboard/markets",
+    ]);
+  });
+
+  it.each([
+    ["/dashboard/swap", "Crypto"],
+    ["/dashboard/replay", "Stocks"],
+  ])("keeps the side you came from at %s on a page both sides have", (path, side) => {
+    pathname = path;
+    renderShell().unmount();
+    pathname = "/dashboard/news";
+    renderShell();
+    const [control] = screen.getAllByRole("group", { name: "Crypto or stocks" });
+    expect(within(control).getByRole("link", { current: true })).toHaveTextContent(side);
   });
 
   it("opens a page from the search box", async () => {
