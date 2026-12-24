@@ -39,10 +39,17 @@ describe("DashboardOverview", () => {
 
   it("shows totals that match the figures under them", async () => {
     await renderOverview();
-    // The figures count up before they settle
     const shown = (label: string) =>
       dollars(screen.getByText(label).nextElementSibling!.textContent);
-    await waitFor(() => expect(shown("Crypto")).toBe(22056.33), { timeout: 3000 });
+    // Each figure counts up on its own, so wait until all three have settled
+    await waitFor(
+      () => {
+        expect(shown("Crypto")).toBe(22056.33);
+        expect(shown("Fiat")).toBe(100000.72);
+        expect(shown("Total Balance")).toBe(122057.05);
+      },
+      { timeout: 3000 },
+    );
     const coins = ["$2,833.52", "$9,222.81", "$10,000.00"].map((value) =>
       dollars(screen.getByText(value).textContent),
     );
