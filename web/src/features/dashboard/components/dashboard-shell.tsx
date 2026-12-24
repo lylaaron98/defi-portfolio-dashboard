@@ -1,13 +1,16 @@
 "use client";
 
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
+import { useMenuSide } from "@/features/dashboard/lib/menu-side";
 import {
-  DOCK_ITEMS,
-  MORE_ITEMS,
   NAV,
-  NAV_GROUPS,
   type NavItem,
-  SETTINGS,
+  SHARED,
+  SIDE_NAMES,
+  SIDES,
+  type Side,
+  dockItems,
+  sideOf,
 } from "@/features/dashboard/lib/navigation";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
@@ -46,7 +49,18 @@ function useCurrentPage() {
   return pathname === ROUTES.DASHBOARD ? ROUTES.WALLET : pathname;
 }
 
-function ItemLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
+/** Until the side is known, its pages stay out of sight. Then they fade in, as they do on a switch. */
+const sided = (side: Side | null) => (side ? "shown" : "waiting");
+
+function ItemLink({
+  item,
+  side,
+  onClick,
+}: {
+  item: NavItem;
+  side: Side | null;
+  onClick?: () => void;
+}) {
   const current = useCurrentPage() === item.href;
   const Icon = item.icon;
   return (
@@ -54,6 +68,7 @@ function ItemLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
       aria-current={current ? "page" : undefined}
       className={classes.item}
       data-current={current || undefined}
+      data-sided={sideOf(item.href) ? sided(side) : undefined}
       href={item.href}
       onClick={onClick}
     >
@@ -63,25 +78,46 @@ function ItemLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
   );
 }
 
-function SideLink({ item, rail }: { item: NavItem; rail: boolean }) {
+function RailName({ name, rail, children }: { name: string; rail: boolean; children: ReactNode }) {
   return (
     <Tooltip
       c="var(--app-text)"
       color="var(--app-raised)"
       disabled={!rail}
-      label={item.label}
+      label={name}
       position="right"
     >
-      <div>
-        <ItemLink item={item} />
-      </div>
+      <div>{children}</div>
     </Tooltip>
   );
 }
 
-function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
+function SideSwitch({ side, rail = false }: { side: Side | null; rail?: boolean }) {
+  return (
+    <div aria-label="Crypto or stocks" className={classes.sides} data-side={side} role="group">
+      {SIDE_NAMES.map((name) => {
+        const { label, covers, icon: Icon, groups } = SIDES[name];
+        return (
+          <RailName key={name} name={covers} rail={rail}>
+            <Link
+              aria-current={side === name || undefined}
+              aria-label={covers}
+              className={classes.side}
+              href={groups[0].items[0].href}
+            >
+              <Icon aria-hidden size={18} stroke={1.5} />
+              <span className={classes.label}>{label}</span>
+            </Link>
+          </RailName>
+        );
+      })}
+    </div>
+  );
+}
+
+function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side | null }) {
   const list = useRef<HTMLDivElement>(null);
-  const glide = useGlide(list, "y", useCurrentPage());
+  const glide = useGlide(list, "y", `${side} ${useCurrentPage()}`);
   const rail = place === "rail";
 
   return (
@@ -112,6 +148,8 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
         </UnstyledButton>
       </div>
 
+      <SideSwitch rail={rail} side={side} />
+
       <nav aria-label="Main" className={classes.scroll}>
         <div className={classes.list} ref={list}>
           {glide ? (
@@ -122,18 +160,24 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
               style={{ top: glide.start, bottom: glide.end }}
             />
           ) : null}
-          {NAV_GROUPS.map(({ name, items }) => (
+          {SIDES[side ?? "stocks"].groups.map(({ name, items }) => (
             <div aria-label={name} className={classes.group} key={name} role="group">
-              <div aria-hidden className={classes.groupName}>
+              <div aria-hidden className={classes.groupName} data-sided={sided(side)}>
                 <span>{name}</span>
               </div>
               {items.map((item) => (
-                <SideLink item={item} key={item.href} rail={rail} />
+                <RailName key={item.href} name={item.label} rail={rail}>
+                  <ItemLink item={item} side={side} />
+                </RailName>
               ))}
             </div>
           ))}
           <div className={classes.last}>
-            <SideLink item={SETTINGS} rail={rail} />
+            {SHARED.map((item) => (
+              <RailName key={item.href} name={item.label} rail={rail}>
+                <ItemLink item={item} side={side} />
+              </RailName>
+            ))}
           </div>
         </div>
       </nav>
@@ -146,67 +190,71 @@ function Sidebar({ place }: { place: "open" | "rail" | "dock" }) {
   );
 }
 
-function Dock() {
+function Dock({ side }: { side: Side | null }) {
   const list = useRef<HTMLDivElement>(null);
   const current = useCurrentPage();
-  const glide = useGlide(list, "x", current);
+  const glide = useGlide(list, "x", `${side} ${current}`);
   const [more, setMore] = useState(false);
-  const behindMore = MORE_ITEMS.some((item) => item.href === current);
+  const items = dockItems(side ?? "stocks");
+  const behindMore = items.more.some((item) => item.href === current);
 
   return (
     <nav aria-label="Main" className={classes.dock}>
-      <div className={classes.dockList} ref={list}>
-        {glide ? (
-          <span
-            className={classes.marker}
-            data-axis="x"
-            data-forward={glide.forward || undefined}
-            style={{ left: glide.start, right: glide.end }}
-          />
-        ) : null}
-        {DOCK_ITEMS.map((item) => (
-          <ItemLink item={item} key={item.href} />
-        ))}
-        <Popover
-          classNames={{ dropdown: classes.more }}
-          hideDetached={false}
-          offset={18}
-          onChange={setMore}
-          opened={more}
-          position="top-end"
-          returnFocus
-          transitionProps={{ transition: "pop-bottom-right", duration: 220 }}
-          trapFocus
-        >
-          <Popover.Target>
-            <UnstyledButton
-              className={classes.item}
-              data-current={behindMore || undefined}
-              onClick={() => setMore((open) => !open)}
-            >
-              <IconDots aria-hidden size={20} stroke={1.5} />
-              <span className={classes.label}>More</span>
-            </UnstyledButton>
-          </Popover.Target>
-          <Popover.Dropdown aria-label="More pages">
-            {MORE_ITEMS.map((item) => (
-              <ItemLink item={item} key={item.href} onClick={() => setMore(false)} />
-            ))}
-            <div className={classes.wideOnly}>
-              <hr />
+      <div className={classes.dockFrame}>
+        <SideSwitch side={side} />
+        <div className={classes.dockList} ref={list}>
+          {glide ? (
+            <span
+              className={classes.marker}
+              data-axis="x"
+              data-forward={glide.forward || undefined}
+              style={{ left: glide.start, right: glide.end }}
+            />
+          ) : null}
+          {items.shown.map((item) => (
+            <ItemLink item={item} key={item.href} side={side} />
+          ))}
+          <Popover
+            classNames={{ dropdown: classes.more }}
+            hideDetached={false}
+            offset={18}
+            onChange={setMore}
+            opened={more}
+            position="top-end"
+            returnFocus
+            transitionProps={{ transition: "pop-bottom-right", duration: 220 }}
+            trapFocus
+          >
+            <Popover.Target>
               <UnstyledButton
                 className={classes.item}
-                onClick={() => {
-                  setMore(false);
-                  setMenuPlace("open");
-                }}
+                data-current={behindMore || undefined}
+                onClick={() => setMore((open) => !open)}
               >
-                <IconLayoutSidebar aria-hidden size={20} stroke={1.5} />
-                <span>Use side menu</span>
+                <IconDots aria-hidden size={20} stroke={1.5} />
+                <span className={classes.label}>More</span>
               </UnstyledButton>
-            </div>
-          </Popover.Dropdown>
-        </Popover>
+            </Popover.Target>
+            <Popover.Dropdown aria-label="More pages">
+              {items.more.map((item) => (
+                <ItemLink item={item} key={item.href} onClick={() => setMore(false)} side={side} />
+              ))}
+              <div className={classes.wideOnly}>
+                <hr />
+                <UnstyledButton
+                  className={classes.item}
+                  onClick={() => {
+                    setMore(false);
+                    setMenuPlace("open");
+                  }}
+                >
+                  <IconLayoutSidebar aria-hidden size={20} stroke={1.5} />
+                  <span>Use side menu</span>
+                </UnstyledButton>
+              </div>
+            </Popover.Dropdown>
+          </Popover>
+        </div>
       </div>
     </nav>
   );
@@ -258,6 +306,7 @@ function WalletIdentity() {
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const place = useMenuPlace();
+  const side = useMenuSide(useCurrentPage());
   return (
     <div className={classes.shell}>
       <a className={classes.skip} href="#content">
@@ -273,11 +322,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <WalletIdentity />
         </Group>
       </header>
-      <Sidebar place={place} />
+      <Sidebar place={place} side={side} />
       <main className={classes.main} id="content">
         {children}
       </main>
-      <Dock />
+      <Dock side={side} />
     </div>
   );
 }

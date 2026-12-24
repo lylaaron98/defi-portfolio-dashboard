@@ -4,6 +4,8 @@ import {
   IconBuildingBank,
   IconChartArcs,
   IconChartBar,
+  IconChartCandle,
+  IconCurrencyBitcoin,
   IconDatabase,
   IconDroplets,
   IconLayoutGrid,
@@ -22,40 +24,88 @@ export interface NavItem {
   icon: Icon;
 }
 
-export const NAV_GROUPS: { name: string; items: NavItem[] }[] = [
-  {
-    name: "Prices",
-    items: [
-      { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs },
-      { label: "Options", href: ROUTES.OPTIONS, icon: IconListDetails },
-      { label: "News", href: ROUTES.NEWS, icon: IconNews },
+export interface NavGroup {
+  name: string;
+  items: NavItem[];
+}
+
+export type Side = "crypto" | "stocks";
+
+/** The two sides of the menu. Each opens on its first page. */
+export const SIDES: Record<
+  Side,
+  { label: string; covers: string; icon: Icon; groups: NavGroup[]; docked: string[] }
+> = {
+  crypto: {
+    label: "Crypto",
+    covers: "Crypto and DeFi",
+    icon: IconCurrencyBitcoin,
+    groups: [
+      {
+        name: "Holdings",
+        items: [
+          { label: "Wallet", href: ROUTES.WALLET, icon: IconWallet },
+          { label: "Loans", href: ROUTES.LOANS, icon: IconBuildingBank },
+          { label: "Vaults", href: ROUTES.VAULTS, icon: IconLayoutGrid },
+        ],
+      },
+      {
+        name: "Exchange",
+        items: [
+          { label: "Liquidity Pools", href: ROUTES.LIQUIDITY_POOLS, icon: IconDroplets },
+          { label: "Swap", href: ROUTES.SWAP, icon: IconReceipt2 },
+        ],
+      },
     ],
+    docked: [ROUTES.WALLET, ROUTES.VAULTS, ROUTES.SWAP, ROUTES.PORTFOLIO],
   },
-  {
-    name: "Testing",
-    items: [
-      { label: "Trading", href: ROUTES.TRADING, icon: IconShoppingCart },
-      { label: "Replay", href: ROUTES.REPLAY, icon: IconPlayerPlay },
-      { label: "Price data", href: ROUTES.PRICE_DATA, icon: IconDatabase },
+  stocks: {
+    label: "Stocks",
+    covers: "Stocks, ETFs and options",
+    icon: IconChartCandle,
+    groups: [
+      {
+        name: "Prices",
+        items: [
+          { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs },
+          { label: "Options", href: ROUTES.OPTIONS, icon: IconListDetails },
+        ],
+      },
+      {
+        name: "Testing",
+        items: [
+          { label: "Trading", href: ROUTES.TRADING, icon: IconShoppingCart },
+          { label: "Replay", href: ROUTES.REPLAY, icon: IconPlayerPlay },
+          { label: "Price data", href: ROUTES.PRICE_DATA, icon: IconDatabase },
+        ],
+      },
     ],
+    docked: [ROUTES.MARKETS, ROUTES.OPTIONS, ROUTES.TRADING, ROUTES.PORTFOLIO],
   },
-  {
-    name: "Holdings",
-    items: [
-      { label: "Wallet", href: ROUTES.WALLET, icon: IconWallet },
-      { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
-      { label: "Loans", href: ROUTES.LOANS, icon: IconBuildingBank },
-      { label: "Vaults", href: ROUTES.VAULTS, icon: IconLayoutGrid },
-      { label: "Liquidity Pools", href: ROUTES.LIQUIDITY_POOLS, icon: IconDroplets },
-      { label: "Swap", href: ROUTES.SWAP, icon: IconReceipt2 },
-    ],
-  },
+};
+export const SIDE_NAMES: Side[] = ["crypto", "stocks"];
+
+/** On both sides, because these pages cover everything. */
+export const SHARED: NavItem[] = [
+  { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
+  { label: "News", href: ROUTES.NEWS, icon: IconNews },
+  { label: "Settings", href: ROUTES.SETTINGS, icon: IconSettings },
 ];
 
-export const SETTINGS: NavItem = { label: "Settings", href: ROUTES.SETTINGS, icon: IconSettings };
-export const NAV: NavItem[] = [...NAV_GROUPS.flatMap(({ items }) => items), SETTINGS];
+const itemsOf = (side: Side) => SIDES[side].groups.flatMap(({ items }) => items);
 
-/** The dock has room for these. The rest are behind its More button. */
-const DOCKED = ["Markets", "Trading", "Wallet", "Portfolio"];
-export const DOCK_ITEMS = NAV.filter((item) => DOCKED.includes(item.label));
-export const MORE_ITEMS = NAV.filter((item) => !DOCKED.includes(item.label));
+export const NAV: NavItem[] = [...SIDE_NAMES.flatMap(itemsOf), ...SHARED];
+
+/** Which side a page is on, or null when it's on both. */
+export const sideOf = (href: string): Side | null =>
+  SIDE_NAMES.find((side) => itemsOf(side).some((item) => item.href === href)) ?? null;
+
+/** The dock has room for a few pages. The rest are behind its More button. */
+export function dockItems(side: Side) {
+  const { docked } = SIDES[side];
+  const all = [...itemsOf(side), ...SHARED];
+  return {
+    shown: all.filter(({ href }) => docked.includes(href)),
+    more: all.filter(({ href }) => !docked.includes(href)),
+  };
+}

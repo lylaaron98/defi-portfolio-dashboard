@@ -29,7 +29,7 @@ test("the marker glides to the page you pick", async ({ page }) => {
   const distance = () =>
     menu.evaluate((el) => {
       const marker = el.querySelector("[class*=marker]")!.getBoundingClientRect();
-      const link = el.querySelector("[aria-current]")!.getBoundingClientRect();
+      const link = el.querySelector("[aria-current=page]")!.getBoundingClientRect();
       return Math.abs(marker.top - link.top) + Math.abs(marker.bottom - link.bottom);
     });
   await expect.poll(distance).toBeLessThan(1);
@@ -41,18 +41,57 @@ test("the menu narrows, moves to the bottom, and stays there after a reload", as
   const dock = page.getByRole("navigation", { name: "Main" }).last();
   await page.getByRole("button", { name: "Narrow the menu" }).click();
   await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(85);
+  // The switch's highlight covers the whole of its icon's button
+  const uncovered = () =>
+    sidebar.getByRole("group", { name: "Crypto or stocks" }).evaluate((el) => {
+      const { width, height } = getComputedStyle(el, "::before");
+      const side = el.querySelector("a")!;
+      return (
+        Math.abs(parseFloat(width) - side.offsetWidth) +
+        Math.abs(parseFloat(height) - side.offsetHeight)
+      );
+    });
+  await expect.poll(uncovered).toBeLessThan(1);
   const icon = sidebar.getByRole("link", { name: "Portfolio" });
   expect((await icon.boundingBox())!.width).toBeLessThan(60);
   await icon.click();
   await expect(page).toHaveURL(/dashboard\/portfolio/);
   await page.getByRole("button", { name: "Use bottom menu" }).click();
   await expect(sidebar).toBeHidden();
-  await expect(dock.getByRole("link", { name: "Markets" })).toBeVisible();
+  await expect(dock.getByRole("link", { name: "Portfolio" })).toBeVisible();
   await page.reload();
   await expect(sidebar).toBeHidden();
   await dock.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Use side menu" }).click();
   await expect(sidebar).toBeVisible();
+});
+
+test("the switch changes the menu, and a page on both sides keeps it", async ({ page }) => {
+  await page.goto("/dashboard");
+  const menu = page.locator("aside");
+  const pill = () =>
+    menu
+      .getByRole("group", { name: "Crypto or stocks" })
+      .evaluate((el) => new DOMMatrix(getComputedStyle(el, "::before").transform).e);
+  expect(await pill()).toBe(0);
+  await expect(menu.getByRole("link", { name: "Options", exact: true })).toBeHidden();
+  await menu.getByRole("link", { name: "Stocks" }).click();
+  await expect(page).toHaveURL(/dashboard\/markets/);
+  await expect(menu.getByRole("link", { name: "Options", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Vaults", exact: true })).toBeHidden();
+  await expect.poll(pill).toBeGreaterThan(50);
+  await menu.getByRole("link", { name: "News" }).click();
+  await expect(page).toHaveURL(/dashboard\/news/);
+  for (const side of ["Stocks", "Crypto"]) {
+    if (side === "Crypto") {
+      await menu.getByRole("link", { name: side }).click();
+      await expect(page).toHaveURL(/dashboard\/wallet/);
+      await menu.getByRole("link", { name: "News" }).click();
+      await expect(page).toHaveURL(/dashboard\/news/);
+    }
+    await page.reload();
+    await expect(menu.locator("[aria-current=true]")).toHaveText(side);
+  }
 });
 
 test("nothing moves for people who ask for less motion", async ({ page }) => {
@@ -109,12 +148,17 @@ test.describe("on a phone", () => {
   test("every page can be reached from the dock", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page.locator("aside")).toBeHidden();
-    await page.getByRole("link", { name: "Markets" }).click();
+    await page.getByRole("link", { name: "Stocks" }).click();
     await expect(page).toHaveURL(/dashboard\/markets/);
     await page.getByRole("button", { name: "More" }).click();
-    await page.getByRole("link", { name: "Vaults" }).click();
-    await expect(page).toHaveURL(/dashboard\/vaults/);
-    await expect(page.getByRole("link", { name: "Vaults" })).toBeHidden();
+    await page.getByRole("link", { name: "Replay" }).click();
+    await expect(page).toHaveURL(/dashboard\/replay/);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("link", { name: "Crypto" }).click();
+    await expect(page).toHaveURL(/dashboard\/wallet/);
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("link", { name: "Loans" }).click();
+    await expect(page).toHaveURL(/dashboard\/loans/);
   });
 
   test("the dock doesn't cover the end of the page", async ({ page }) => {
