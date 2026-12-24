@@ -649,6 +649,7 @@ dependencies = [
     { name = "alembic" },
     { name = "certifi" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -664,6 +665,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.17" },
     { name = "certifi", specifier = ">=2026.11.20" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "tzdata", marker = "sys_platform == 'win32'", specifier = ">=2025.2" },
 ]
 
 [package.metadata.requires-dev]

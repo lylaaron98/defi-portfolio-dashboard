@@ -4,11 +4,18 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from contextlib import closing
 from datetime import UTC, datetime
 
 import psycopg
 
-from trade_engine.adapters import PRICE_SOURCE, READERS, chosen_source, open_source
+from trade_engine.adapters import (
+    PRICE_SOURCE,
+    READERS,
+    chosen_source,
+    open_live_source,
+    open_source,
+)
 from trade_engine.database import connect, place
 from trade_engine.downloads import (
     DownloadError,
@@ -17,6 +24,9 @@ from trade_engine.downloads import (
     still_needed,
     stored,
 )
+from trade_engine.instruments import Instrument, InstrumentError
+from trade_engine.live import LiveError
+from trade_engine.live_screen import instrument_named, show
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
@@ -38,6 +48,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
+    live = commands.add_parser("live", help="show prices as they change, without storing them")
+    live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -50,6 +62,8 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(prices)
             _say(f"Prices are saved in the {place(os.environ)} database.")
             return 0
+        if chosen.command == "live":
+            return _live([instrument_named(name) for name in chosen.names])
         store = open_store(os.environ)
         source = open_source(os.environ) if chosen.command == "download" else None
         with connect(os.environ) as connection:
@@ -61,7 +75,15 @@ def main(arguments: Sequence[str] = ()) -> int:
             return _delete(connection, store, chosen.source)
     except psycopg.errors.UndefinedTable:
         problem = f"The {place(os.environ)} database has no tables yet. Run `make migrate` first."
-    except (SettingsError, PriceError, OriginalError, RebuildError, DownloadError) as error:
+    except (
+        SettingsError,
+        InstrumentError,
+        LiveError,
+        PriceError,
+        OriginalError,
+        RebuildError,
+        DownloadError,
+    ) as error:
         problem = str(error)
     except SourceError as error:
         problem = f"{error} What was finished is kept. Run it again to carry on."
@@ -94,6 +116,15 @@ def _download(connection: psycopg.Connection, store: OriginalStore, source: Pric
         else:
             dates = ""
         _say(f"  {instrument.id}: {found.prices:,} prices{dates}")
+    return 0
+
+
+def _live(wanted: Sequence[Instrument]) -> int:
+    try:
+        with closing(open_live_source(os.environ).watch(wanted)) as quotes:
+            show(quotes, wanted, sys.stdout)
+    except KeyboardInterrupt:
+        _say("")
     return 0
 
 

@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download rebuild delete-source web-check
+.PHONY: setup check format engine up down migrate download rebuild live delete-source web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -29,6 +29,9 @@ download: ## Download past prices from the chosen source, or carry on where it s
 
 rebuild: ## Make the price table again from the original downloads
 	cd engine && $(RUN) python -m trade_engine rebuild
+
+live: ## Show prices as they change, without storing them: make live NAMES="SPY QQQ"
+	@cd engine && $(RUN) python -m trade_engine live $(or $(NAMES),QQQ SPY)
 
 delete-source: ## Delete everything from one source, after asking: make delete-source SOURCE=name
 	@test -n "$(SOURCE)" || { echo "Name the source: make delete-source SOURCE=name"; exit 1; }
