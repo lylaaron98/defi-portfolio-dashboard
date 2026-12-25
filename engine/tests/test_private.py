@@ -11,6 +11,7 @@ from trade_engine.settings import PRIVATE_DIR, REPOSITORY, SettingsError, load_s
 FILES = [
     "account.toml",
     "costs.toml",
+    "network.toml",
     "wallets.toml",
     "rules/example.py",
     "rules/example_options.py",

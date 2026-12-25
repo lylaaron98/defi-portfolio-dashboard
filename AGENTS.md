@@ -64,7 +64,14 @@ owner's own. See `docs/trading-rules.md`.
 Every price source follows `PriceSource` in `engine/src/trade_engine/price_source.py` and has its
 own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
 this. To add one, see `docs/price-sources.md`.
-What a pool holds and charges is stored in `engine.pool`, through `pools.py`.
+A pool's tokens and fee are stored in `engine.pool`, and what a simple one held each minute in
+`engine.pool_minute`, both through `pools.py`.
+
+## Swaps and pool positions
+
+`pool_simulator.py` in `engine/src/trade_engine` works out both, only for pools that spread their money across all
+prices. Every result runs with a low and a high network fee and is labelled an estimate: keep both. See
+`docs/pool-tests.md`.
 
 ## Simulator
 
@@ -167,6 +174,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
 | `make simulate RULE=name` | Tests a trading rule on the practice dates, in a container, and saves the result. `FINAL=yes` uses the final-check dates |
+| `make simulate-position`, `make simulate-swap` | Estimates what money in a pool would have made, or a swap would have cost. `POOL=ETH/USDC` and `DOLLARS=1000` are optional |
 | `make results`, `make result NUMBER=1` | Lists saved results, or checks one against its trades and prices |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |

@@ -26,6 +26,8 @@ USDC_ETH = Pool(1, "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640")
 USDC_ETH_DEAR = Pool(1, "0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8")
 ETH_USDT = Pool(1, "0x11b815efb8f581194ae79006d24e0d814b7697f6")
 BTC_USDC = Pool(1, "0x99ac8ca7087fa4a2a1fb6357269965a2014abc35")
+SIMPLE_USDC = Pool(1, "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc")
+SIMPLE_USDT = Pool(1, "0x0d4a11d5eeaac28ec3f61d100daf4d40471f1852")
 STEP = 37
 """How many minutes from one trade to the next."""
 _QUIET = (date(2026, 1, 3), date(2026, 1, 4))
@@ -55,6 +57,24 @@ def trade(pool: Pool, price: float, coins: float, *, bought: bool = True) -> str
     return data(*((dollars, coin) if dollars_first else (coin, dollars)), root, 10**18, 5)
 
 
+def simple_trade(pool: Pool, price: int, coins: int) -> tuple[str, str]:
+    """What a v2 pool with 1,000 coins held after a trade, and the trade. Below zero is a sale.
+
+    Before it, one coin was worth `price`.
+    """
+    coin, dollars = 1000 * 10**18, 1000 * price * 10**6
+    if coins > 0:
+        out = coins * 10**18
+        paid = dollars * out * 1000 // ((coin - out) * 997) + 1
+        went_in, came_out, after = (0, paid), (out, 0), (coin - out, dollars + paid)
+    else:
+        sold = -coins * 10**18
+        got = dollars * sold * 997 // (coin * 1000 + sold * 997)
+        went_in, came_out, after = (sold, 0), (0, got), (coin + sold, dollars - got)
+    order = -1 if pool == SIMPLE_USDC else 1
+    return data(*after[::order]), data(*went_in[::order], *came_out[::order])
+
+
 def rows(day: date) -> list[Row]:
     start = datetime.combine(day, time())
     first_block = (day - date(2020, 1, 1)).days * 7200
@@ -71,6 +91,13 @@ def rows(day: date) -> list[Row]:
             found.append((pool.address, first_block + block, place, at, trade(pool, price, 2)))
             # Money going into the pool isn't a trade.
             found.append((pool.address, first_block + block, place + 10, at, data(1, 2, 3, 4)))
+        for place, pool in ((20, SIMPLE_USDC), (30, SIMPLE_USDT)):
+            held, swap = simple_trade(pool, 100 + minute % 7, 2 if minute % 2 else -2)
+            found.append((pool.address, first_block + block, place, at, held))
+            found.append((pool.address, first_block + block, place + 1, at, swap))
+            # Money going in: what the pool holds, then what was added.
+            found.append((pool.address, first_block + block, place + 2, at, held))
+            found.append((pool.address, first_block + block, place + 3, at, data(1, 2)))
     return found
 
 

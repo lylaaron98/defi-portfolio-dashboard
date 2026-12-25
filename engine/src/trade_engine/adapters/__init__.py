@@ -15,7 +15,7 @@ from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
 from trade_engine.live import LiveSource
 from trade_engine.news import NewsSource
-from trade_engine.price_source import PriceSource, Reader
+from trade_engine.price_source import PoolReader, PriceSource, Reader
 from trade_engine.settings import SettingsError
 from trade_engine.simulator import Simulator
 
@@ -44,6 +44,9 @@ SIMULATOR: type[Simulator] = NautilusSimulator
 
 # One for each source whose originals the engine can read, whichever source is chosen.
 READERS: Mapping[str, Reader] = {name: source.read for name, source in SOURCES.items()}
+POOL_READERS: Mapping[str, PoolReader] = {
+    name: source.read_pools for name, source in SOURCES.items()
+}
 
 
 def chosen_source(env: Mapping[str, str]) -> type[PriceSource]:

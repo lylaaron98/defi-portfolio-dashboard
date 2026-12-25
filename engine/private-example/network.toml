@@ -1,0 +1,7 @@
+# SYNTHETIC: made-up figures. Copy this file to your private folder and put your own there.
+# docs/pool-tests.md explains them.
+
+# What Ethereum charges for each unit of work, in gwei, which are billionths of an ETH. Every pool
+# simulation runs with both.
+low_gwei = 0.1
+high_gwei = 10

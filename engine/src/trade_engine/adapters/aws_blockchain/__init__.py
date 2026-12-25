@@ -13,8 +13,9 @@ import json
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal, localcontext
+from decimal import ROUND_FLOOR, Decimal, localcontext
 from itertools import groupby
+from math import prod
 from typing import Any, ClassVar, Self
 
 import pyarrow as pa
@@ -24,7 +25,7 @@ import pyarrow.parquet as pq
 from trade_engine.adapters.aws_blockchain.client import Client, RemoteFile
 from trade_engine.instruments import Instrument, InstrumentError, Option, Pool, Share, Token
 from trade_engine.originals import Original
-from trade_engine.pools import PoolDetails
+from trade_engine.pools import ALL_PRICES, PoolDetails, PoolMinute
 from trade_engine.price_source import Offers, PriceSource, SourceError
 from trade_engine.prices import Price, PriceError, PriceKind
 from trade_engine.settings import SettingsError
@@ -38,7 +39,7 @@ _DAY = timedelta(days=1)
 
 # A day's file comes out just before 04:00 UTC on the next day. This leaves it some time.
 _READY_AFTER = timedelta(hours=6)
-# Uniswap v3's first day. None of these pools is older.
+# Uniswap v3's first day, so every pool here has records from then on.
 _FIRST_DAY = date(2021, 5, 5)
 # Ethereum adds a block every 12 seconds, stamped with the time it was due. The minute's last one
 # can reach everyone else a few seconds after the minute ends, so its price isn't known until then.
@@ -54,7 +55,11 @@ _NAMES = {_USDC: "USDC", _USDT: "USDT", _WETH: "ETH", _WBTC: "WBTC"}
 _DECIMALS = {_USDC: 6, _USDT: 6, _WETH: 18, _WBTC: 8}
 
 
-def _pool(address: str, base: Token, quote: Token, fee: str) -> PoolDetails:
+_V2, _V3 = "Uniswap v2", "Uniswap v3"
+_TYPES = {_V2: ALL_PRICES, _V3: "concentrated liquidity"}
+
+
+def _pool(address: str, base: Token, quote: Token, fee: str, exchange: str = _V3) -> PoolDetails:
     return PoolDetails(
         pool=Pool(_ETHEREUM, address),
         source=_NAME,
@@ -62,14 +67,14 @@ def _pool(address: str, base: Token, quote: Token, fee: str) -> PoolDetails:
         base_name=_NAMES[base],
         quote=quote,
         quote_name=_NAMES[quote],
-        exchange="Uniswap v3",
-        type="concentrated liquidity",
+        exchange=exchange,
+        type=_TYPES[exchange],
         fee=Decimal(fee),
     )
 
 
-# The tokens and fee of each were checked against the record Uniswap left when it made the pool,
-# on 4 and 5 May 2021. They can't change afterwards.
+# The tokens and fee of each v3 pool were checked against the record Uniswap left when it made the
+# pool, on 4 and 5 May 2021. They can't change afterwards. Every v2 pool charges 0.3%.
 _POOLS = {
     details.pool: details
     for details in (
@@ -77,20 +82,30 @@ _POOLS = {
         _pool("0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8", _WETH, _USDC, "0.003"),
         _pool("0x11b815efb8f581194ae79006d24e0d814b7697f6", _WETH, _USDT, "0.0005"),
         _pool("0x99ac8ca7087fa4a2a1fb6357269965a2014abc35", _WBTC, _USDC, "0.003"),
+        _pool("0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc", _WETH, _USDC, "0.003", _V2),
+        _pool("0x0d4a11d5eeaac28ec3f61d100daf4d40471f1852", _WETH, _USDT, "0.003", _V2),
     )
 }
 
 _COLUMNS = ["address", "block_number", "log_index", "block_timestamp", "data"]
-# A trade's record is five numbers of 32 bytes: both amounts, the new price, the liquidity and the
-# tick. No other record from these pools has five, so the column that names each kind, which would
-# triple the download, isn't needed.
-_WORDS = 5
+# How many numbers of 32 bytes are in each record that's kept. The column that names each kind would
+# triple the download, and these are enough to tell.
+# In v3 a trade has five: both amounts, the new price, the liquidity and the tick. Nothing else
+# does. In v2 a trade has four: both tokens in, then both out. The record just before it has two,
+# which are what the pool holds afterwards. Money put in or taken out also leaves one with two.
+_V2_HELD, _V2_TRADE, _V3_TRADE = 2, 4, 5
+_WORDS = {_V2: {_V2_HELD, _V2_TRADE}, _V3: {_V3_TRADE}}
 _WORD = 64
-_TRADE_LENGTH = len("0x") + _WORDS * _WORD
+
+# Since then Uniswap keeps a sixth of what a v2 pool's fees add. This is the minute of the first
+# such payment in Ethereum's records. The vote behind it: https://gov.uniswap.org/t/25881
+_V2_SHARED_FROM = datetime(2025, 12, 27, 20, 52, tzinfo=UTC)
+_V2_PROVIDERS_KEEP = Decimal(5) / 6
+_GROWTH_STEP = Decimal("1e-24")
 
 _STEP = Decimal("0.00000001")
 
-type _Record = tuple[int, int, int, str]
+type _Row = tuple[int, int, int, str]
 """The block, its place in it, the block's time in seconds and the trade itself."""
 
 
@@ -99,7 +114,7 @@ class _Day:
     day: date
     files: tuple[RemoteFile, ...]
     received_at: datetime
-    records: Mapping[Pool, list[_Record]]
+    records: Mapping[Pool, list[_Row]]
 
 
 class AwsBlockchainSource(PriceSource):
@@ -158,7 +173,7 @@ class AwsBlockchainSource(PriceSource):
         if not files:
             raise SourceError(f"The records for {day} aren't published yet.")
         wanted = pa.array([pool.address for pool in _POOLS])
-        records: dict[Pool, list[_Record]] = {pool: [] for pool in _POOLS}
+        records: dict[Pool, list[_Row]] = {pool: [] for pool in _POOLS}
         blocks: set[int] = set()
         times: list[int] = []
         try:
@@ -174,11 +189,12 @@ class AwsBlockchainSource(PriceSource):
                         table.schema.get_field_index("block_timestamp"), "seconds", seconds
                     )
                     is_wanted = pc.is_in(table["address"], wanted)
-                    is_trade = pc.equal(pc.utf8_length(table["data"]), _TRADE_LENGTH)
-                    for row in table.filter(pc.and_(is_wanted, is_trade)).to_pylist():
-                        records[Pool(_ETHEREUM, row["address"])].append(
-                            (row["block_number"], row["log_index"], row["seconds"], row["data"])
-                        )
+                    for row in table.filter(is_wanted).to_pylist():
+                        pool = Pool(_ETHEREUM, row["address"])
+                        if _words(row["data"]) in _WORDS[_POOLS[pool].exchange]:
+                            records[pool].append(
+                                (row["block_number"], row["log_index"], row["seconds"], row["data"])
+                            )
         except SourceError:
             raise
         except (pa.ArrowException, KeyError, TypeError, ValueError, OSError) as error:
@@ -204,82 +220,183 @@ class AwsBlockchainSource(PriceSource):
 
     @staticmethod
     def read(original: Original) -> Iterable[Price]:
+        details, trades = _open(original)
         try:
-            content = json.loads(original.body)
-            words = original.request.split(" ")
-            details = _POOLS[Pool(_ETHEREUM, content["pool"])]
-            if words[:4] != ["trades", "in", details.pool.id, "from"] or words[5] != "to":
-                raise PriceError("These aren't the trades that the engine asked for.")
-            start, end = datetime.fromisoformat(words[4]), datetime.fromisoformat(words[6])
-            swaps = list(_swaps(details, content["trades"], start, end))
+            prices = [
+                _price(original.source, details, minute, list(found))
+                for minute, found in groupby(trades, lambda trade: trade.minute)
+            ]
         except PriceError:
             raise
         except (ValueError, LookupError, TypeError, ArithmeticError) as error:
             raise PriceError("A pool's trades can't be read.") from error
-        prices = [
-            _price(original.source, details, minute, list(found))
-            for minute, found in groupby(swaps, lambda swap: swap.minute)
+        return [price for price in prices if price and price.known_at <= original.received_at]
+
+    @staticmethod
+    def read_pools(original: Original) -> Iterable[PoolMinute]:
+        details, trades = _open(original)
+        if details.type != ALL_PRICES:
+            return []
+        minutes = [
+            _held(original.source, details, minute, list(found))
+            for minute, found in groupby(trades, lambda trade: trade.minute)
         ]
-        return [price for price in prices if price.known_at <= original.received_at]
+        return [
+            each for each in minutes if each.starts_at + _MINUTE + _BLOCK <= original.received_at
+        ]
 
 
 @dataclass(frozen=True, slots=True)
-class _Swap:
+class _Record:
+    block: int
+    place: int
+    at: datetime
+    numbers: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _Trade:
     minute: datetime
     base: Decimal
-    """How much changed hands, and so is `quote`. One of them includes the fee."""
+    """How much went into the pool, and so is `quote`. Below zero if it came out. What went in
+    includes the fee."""
     quote: Decimal
-    base_came_in: bool
     price: Decimal
     """The pool's own price straight after the trade, without its fee."""
+    held: tuple[Decimal, Decimal] | None = None
+    """What the pool then held of each. Only v2's records say."""
+    growth: Decimal = Decimal(1)
+    """What the fee multiplied each provider's part by, before Uniswap's share."""
 
 
-def _swaps(
-    details: PoolDetails, trades: Iterable[Any], start: datetime, end: datetime
-) -> Iterator[_Swap]:
-    # A pool keeps its tokens in the order of their addresses.
-    base_first = details.base.address < details.quote.address
+def _open(original: Original) -> tuple[PoolDetails, list[_Trade]]:
+    """The pool an original is about, and its trades in the time that was asked for."""
+    try:
+        content = json.loads(original.body)
+        words = original.request.split(" ")
+        details = _POOLS[Pool(_ETHEREUM, content["pool"])]
+        if words[:4] != ["trades", "in", details.pool.id, "from"] or words[5] != "to":
+            raise PriceError("These aren't the trades that the engine asked for.")
+        start, end = datetime.fromisoformat(words[4]), datetime.fromisoformat(words[6])
+        records = _records(content["trades"], _WORDS[details.exchange])
+        read = _v2_trades if details.exchange == _V2 else _v3_trades
+        return details, [each for each in read(details, records) if start <= each.minute < end]
+    except PriceError:
+        raise
+    except (ValueError, LookupError, TypeError, ArithmeticError) as error:
+        raise PriceError("A pool's trades can't be read.") from error
+
+
+def _words(data: str) -> int:
+    """How many numbers a record has, or 0 if it isn't made of whole ones."""
+    count, rest = divmod(len(data) - len("0x"), _WORD)
+    return 0 if rest else count
+
+
+def _records(trades: Iterable[Any], lengths: set[int]) -> Iterator[_Record]:
     before = (-1, -1)
     for block, place, seconds, data in trades:
-        if not (isinstance(data, str) and len(data) == _TRADE_LENGTH and data.startswith("0x")):
+        if not (isinstance(data, str) and data.startswith("0x") and _words(data) in lengths):
             raise PriceError("A trade's record isn't as long as it should be.")
         if (block, place) <= before:
             raise PriceError("A trade is there twice, or out of order.")
         before = block, place
-        numbers = bytes.fromhex(data[2:])
-        first, second = (
-            int.from_bytes(numbers[at : at + 32], "big", signed=True) for at in (0, 32)
+        raw = bytes.fromhex(data[2:])
+        # Amounts that can't be below zero are far too small to be mistaken for ones that are.
+        numbers = tuple(
+            int.from_bytes(raw[at : at + 32], "big", signed=True) for at in range(0, len(raw), 32)
         )
-        root = int.from_bytes(numbers[64:96], "big")
-        moment = datetime.fromtimestamp(seconds, UTC)
+        yield _Record(block, place, datetime.fromtimestamp(seconds, UTC), numbers)
+
+
+def _in_order(details: PoolDetails, first: int, second: int) -> tuple[Decimal, Decimal]:
+    """Two amounts as the pool gives them, as whole coins with the base first."""
+    # A pool keeps its tokens in the order of their addresses.
+    if details.base.address > details.quote.address:
+        first, second = second, first
+    return (
+        Decimal(first).scaleb(-_DECIMALS[details.base]),
+        Decimal(second).scaleb(-_DECIMALS[details.quote]),
+    )
+
+
+def _v3_trades(details: PoolDetails, records: Iterable[_Record]) -> Iterator[_Trade]:
+    for record in records:
+        first, second, root, *_ = record.numbers
         # Dust can round to nothing on one side, which leaves no price to speak of.
-        if not first or not second or not start <= moment < end:
+        if not first or not second:
             continue
-        if (first > 0) == (second > 0) or not root:
+        if (first > 0) == (second > 0) or root <= 0:
             raise PriceError("A trade's two amounts don't go in opposite directions.")
-        base, quote = (first, second) if base_first else (second, first)
-        decimals = _DECIMALS[details.base], _DECIMALS[details.quote]
         with localcontext(prec=60):
             price = Decimal(root) ** 2 / Decimal(2) ** 192
-            price = (price if base_first else 1 / price).scaleb(decimals[0] - decimals[1])
-            yield _Swap(
-                minute=moment.replace(second=0),
-                base=Decimal(abs(base)).scaleb(-decimals[0]),
-                quote=Decimal(abs(quote)).scaleb(-decimals[1]),
-                base_came_in=base > 0,
-                price=price.quantize(_STEP),
-            )
+            if details.base.address > details.quote.address:
+                price = 1 / price
+            price = price.scaleb(_DECIMALS[details.base] - _DECIMALS[details.quote])
+            base, quote = _in_order(details, first, second)
+            yield _Trade(_minute(record), base, quote, price.quantize(_STEP))
 
 
-def _price(source: str, details: PoolDetails, minute: datetime, swaps: list[_Swap]) -> Price:
+def _v2_trades(details: PoolDetails, records: Iterable[_Record]) -> Iterator[_Trade]:
+    last: _Record | None = None
+    for record in records:
+        if len(record.numbers) == _V2_HELD:
+            last = record
+            continue
+        if last is None or (last.block, last.place) != (record.block, record.place - 1):
+            raise PriceError("A trade has no record of what the pool held after it.")
+        first_in, second_in, first_out, second_out = record.numbers
+        changes = first_in - first_out, second_in - second_out
+        after = last.numbers
+        before = after[0] - changes[0], after[1] - changes[1]
+        if min(*after, *before) <= 0:
+            raise PriceError("A pool can't have been empty before or after a trade.")
+        with localcontext(prec=60):
+            growth = (Decimal(after[0] * after[1]) / (before[0] * before[1])).sqrt()
+            if growth < 1:
+                raise PriceError("A trade took more out of a pool than its rules allow.")
+            base, quote = _in_order(details, *changes)
+            held = _in_order(details, *after)
+            price = (held[1] / held[0]).quantize(_STEP)
+            yield _Trade(_minute(record), base, quote, price, held, growth)
+
+
+def _minute(record: _Record) -> datetime:
+    return record.at.replace(second=0)
+
+
+def _held(source: str, details: PoolDetails, minute: datetime, trades: list[_Trade]) -> PoolMinute:
+    held = trades[-1].held
+    assert held is not None  # noqa: S101 - only called for v2, where every trade has it
+    keep = _V2_PROVIDERS_KEEP if minute >= _V2_SHARED_FROM else Decimal(1)
+    with localcontext(prec=60):
+        growth = prod((trade.growth for trade in trades), start=Decimal(1))
+        growth = (1 + (growth - 1) * keep).quantize(_GROWTH_STEP, ROUND_FLOOR)
+    return PoolMinute(
+        pool=details.pool,
+        source=source,
+        starts_at=minute,
+        base_held=held[0],
+        quote_held=held[1],
+        growth=growth,
+    )
+
+
+def _price(
+    source: str, details: PoolDetails, minute: datetime, trades: list[_Trade]
+) -> Price | None:
+    # In v2 someone can borrow a coin and give it back with its fee, so nothing changes hands.
+    trades = [trade for trade in trades if trade.base * trade.quote < 0]
+    if not trades:
+        return None
     kept = 1 - details.fee
-    prices = [swap.price for swap in swaps]
+    prices = [trade.price for trade in trades]
     with localcontext(prec=60):
         # The fee is taken from what comes in. Without it, the average belongs with the prices.
-        base = sum((s.base * (kept if s.base_came_in else 1) for s in swaps), Decimal(0))
-        quote = sum((s.quote * (1 if s.base_came_in else kept) for s in swaps), Decimal(0))
+        base = sum((abs(t.base) * (kept if t.base > 0 else 1) for t in trades), Decimal(0))
+        quote = sum((abs(t.quote) * (kept if t.quote > 0 else 1) for t in trades), Decimal(0))
         average = (quote / base).quantize(_STEP)
-        volume = sum((swap.base for swap in swaps), Decimal(0))
+        volume = sum((abs(trade.base) for trade in trades), Decimal(0))
     return Price(
         instrument=details.pool,
         source=source,
@@ -292,7 +409,7 @@ def _price(source: str, details: PoolDetails, minute: datetime, swaps: list[_Swa
         close=prices[-1],
         volume=volume,
         average=average,
-        trades=len(swaps),
+        trades=len(trades),
     )
 
 

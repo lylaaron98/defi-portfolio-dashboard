@@ -103,9 +103,8 @@ export function RealPoolsPage({ pools, source, problem }: RealPools) {
             />
             <Text c="dimmed" size="xs">
               Traders pay the fee. Not all of it has to reach the people who put money in the pool,
-              because the exchange can keep a part. USDC and USDT count as one dollar each. The
-              money in each pool isn’t stored yet, so what a position would earn can’t be worked out
-              here.
+              because the exchange can keep a part. USDC and USDT count as one dollar each. To
+              estimate what a position would have earned, see docs/pool-tests.md.
             </Text>
           </Panel>
         </>
