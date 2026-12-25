@@ -3,6 +3,7 @@ import { newsSchema, realNews } from "@/features/news/lib/real-news";
 import type { News } from "@/features/news/lib/types";
 import { refusal } from "@/server/accounts";
 import { askEngine, realPricesAllowed } from "@/server/real-prices";
+import { siteNews, siteNewsAllowed } from "@/server/site-news";
 import { headers } from "next/headers";
 import type { Sourced } from ".";
 import { sampleNews } from "./samples/news";
@@ -10,9 +11,13 @@ import { sampleNews } from "./samples/news";
 const SOURCE = "each publisher’s own feed";
 const LONGEST_WAIT = 20_000;
 
-/** Real news on the owner's own computer, because it shows which companies they follow. */
+/**
+ * On the owner's own computer, everything the engine collects, which shows the companies they follow. On
+ * the live site, only what's the same for everyone.
+ */
 export async function news(): Promise<Sourced<News>> {
   if (!realPricesAllowed({ headers: await headers() }) || (await refusal("owner"))) {
+    if (siteNewsAllowed()) return { source: SOURCE, data: await siteNews() };
     return { source: null, data: sampleNews() };
   }
   // From here a failure is shown as one. Samples never stand in for real news.

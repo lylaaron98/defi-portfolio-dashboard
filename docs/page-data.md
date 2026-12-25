@@ -1,7 +1,8 @@
 # Where each page gets its figures
 
 The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
-real source is built. News, Trading, Price data and Liquidity pools have real ones, on the owner's computer.
+real source is built. News has one on the live site and the owner's computer. Trading, Price data and Liquidity
+pools have theirs on the owner's computer only.
 
 | Page | `PageData` method | Real source comes with |
 | --- | --- | --- |
@@ -10,7 +11,7 @@ real source is built. News, Trading, Price data and Liquidity pools have real on
 | Price data | `priceData` | Built, for the owner's computer. See `data-check.md` |
 | Options | `options` | Issue 7 for prices. An admin who has connected moomoo sees its prices instead. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
-| News | `news` | Built, for the owner's computer. See `news.md` |
+| News | `news` | Built, for the live site and, with more in it, the owner's computer. See `news.md` |
 | Portfolio | `holdings`, for the Demo account | The Real account shows what you add. Wallet has the owner's balances |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools | `realPools`, or `pools` for samples | Built, for the owner's computer. It shows prices, trading and fees. See `price-sources.md` |
@@ -27,7 +28,7 @@ Markets has real prices. See `app-prices.md`.
 1. Write the method so that it returns the same type as the sample, with its name in `source`. The page
    then drops its Sample data mark by itself.
 2. Ask `realPricesAllowed` before fetching anything, because real figures are for the owner's computer
-   alone. Each page is drawn for each visit, and asks `guardPage` who's there first. See `sign-in.md`.
+   alone. Official news is the exception, because it's public. Each page is drawn for each visit, and asks `guardPage` who's there first. See `sign-in.md`.
 3. Check what the source sends with a schema, as `/api/prices` does.
 4. Show a failure as one. Never fall back to samples.
 

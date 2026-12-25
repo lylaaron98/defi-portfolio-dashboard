@@ -8,9 +8,10 @@ export interface Release {
   summary: string;
   publisher: string;
   day: string;
-  /** New York time it was published, and when the app first saw it. */
+  /** New York time it was published. */
   published: string;
-  seen: string;
+  /** When the app first saw it, where something keeps track. */
+  seen?: string;
   /** The whole thing, on the publisher's own site. */
   link?: string;
   /** How long after, when the app was checking at the time. */
@@ -47,13 +48,23 @@ export interface Collector {
   channels: Channel[];
 }
 
+/** One publisher the live site asks when the page is open. */
+export interface Check {
+  name: string;
+  /** New York time of the last answer, or null without one. */
+  checked: string | null;
+  problem: string | null;
+}
+
 export interface News {
   /** The date the page was made for. */
   today: string;
   releases: Release[];
   calendar: CalendarEvent[];
-  /** Only with real news. */
+  /** Only with real news on the owner's computer. */
   collector?: Collector;
+  /** Only with real news on the live site. */
+  checks?: Check[];
   /** Why real news can't be shown. Samples never stand in for it. */
   problem?: string;
 }

@@ -110,7 +110,6 @@ it.each([
 
 it.each([
   ["REAL_PRICES", "", "localhost:3000"],
-  ["VERCEL", "1", "localhost:3000"],
   ["REAL_PRICES", "on", "news.example.com"],
 ])("shows samples anywhere else (%s=%s at %s)", async (name, value, at) => {
   vi.stubEnv(name, value);
