@@ -7,6 +7,7 @@ import { weekday } from "@/lib/format";
 import { Alert, Grid, SegmentedControl, Stack } from "@mantine/core";
 import { type ReactNode, useState } from "react";
 import { type CalendarEvent, type News, TOPICS } from "../lib/types";
+import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
 import classes from "./news-page.module.css";
 
@@ -22,6 +23,8 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
   const [topic, setTopic] = useState("All");
   const wanted = <Item extends { topic: string }>(items: Item[]) =>
     items.filter((item) => topic === "All" || item.topic === topic);
+  // The live site has no filings
+  const topics = news.checks ? TOPICS.filter((each) => each !== "Filings") : TOPICS;
   const releases = wanted(news.releases);
   // Real timetables give only the time, so these two would be empty
   const extras = [
@@ -36,8 +39,9 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
   return (
     <Stack gap="xl">
       <PageHead source={source} title="News">
-        Releases straight from the Federal Reserve, US statistics offices and company filings, and
-        what’s due next.
+        {news.checks
+          ? "Releases straight from the Federal Reserve and US statistics offices, and what’s due next."
+          : "Releases straight from the Federal Reserve, US statistics offices and company filings, and what’s due next."}
       </PageHead>
       {news.problem ? (
         <Alert color="red" radius="lg" title="News can’t be shown">
@@ -47,7 +51,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
       <SegmentedControl
         aria-label="Topic"
         className="arrive"
-        data={["All", ...TOPICS]}
+        data={["All", ...topics]}
         onChange={setTopic}
         radius="xl"
         style={{ alignSelf: "flex-start" }}
@@ -55,15 +59,18 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
       />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, lg: 7 }}>
-          <Panel note={LATEST_NOTE} title="Latest">
+          <Panel note={news.checks ? "New York time." : LATEST_NOTE} title="Latest">
             {releases.length ? (
               <ul className={classes.releases}>
                 {releases.map((release) => (
                   <li key={release.id}>
                     <div className={classes.when}>
                       <b>{weekday(release.day)}</b>
-                      <span>Out {release.published}, </span>
-                      <span>seen {release.seen}</span>
+                      <span>
+                        Out {release.published}
+                        {release.seen ? ", " : ""}
+                      </span>
+                      {release.seen ? <span>seen {release.seen}</span> : null}
                       {release.delay ? (
                         <span>
                           ({release.delay === "at once" ? release.delay : `${release.delay} later`})
@@ -103,7 +110,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
                     show: ({ title }) => title,
                     sub: ({ day, time }) => `${weekday(day)}, ${time}, ${inDays(news.today, day)}`,
                   },
-                  ...(news.collector || news.problem ? [] : extras),
+                  ...(source ? [] : extras),
                 ]}
                 empty="Nothing due on this topic."
                 id={({ id }) => id}
@@ -112,6 +119,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
               />
             </Panel>
             {news.collector ? <CollectorPanel collector={news.collector} /> : null}
+            {news.checks ? <ChecksPanel checks={news.checks} /> : null}
           </Stack>
         </Grid.Col>
       </Grid>

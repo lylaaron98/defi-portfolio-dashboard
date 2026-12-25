@@ -5,9 +5,10 @@
  * Money, holdings and tests are samples in the demo account only: the real one shows the person's own or
  * says there are none. See `docs/demo-account.md`.
  *
- * News, test results and pool prices are real on the owner's computer. The rest are samples so far.
- * A real source is for the owner's computer alone: it has to ask
- * `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show a failure as one.
+ * News, test results and pool prices are real on the owner's computer, and news on the live site too.
+ * The rest are samples so far. Apart from official news, a real source is for the owner's computer
+ * alone: it has to ask `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show
+ * a failure as one.
  * Samples never stand in for real figures.
  */
 import type { FuturesMarket } from "@/features/futures/lib/types";

@@ -131,6 +131,9 @@ Each item keeps when it came out and when the engine saw it, and no trading rule
 second. The database is only asked when something new arrives, so a hosted one can sleep. The contact
 address only goes to publishers that ask for one. See `docs/news.md`.
 
+The live site reads official news itself, in `web/src/server/site-news`, only while someone has the page open. It stores
+nothing and never shows which companies the owner follows. No rule or test may use it.
+
 ## Real prices in the app
 
 Stored prices only show when the app runs on the owner's computer, with `npm run local`. On the live site
@@ -141,7 +144,7 @@ means samples. Every route that gives out real prices must ask one of them first
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in
-`web/src/server/page-data`. News, test results and pool prices are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
+`web/src/server/page-data`. News is real there and on the live site, test results and pool prices are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 

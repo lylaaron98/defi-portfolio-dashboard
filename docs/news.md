@@ -61,9 +61,32 @@ With nothing filled in, you still get the Federal Reserve.
 - **Coming up** covers the next 100 days. It uses the Bureau of Labor Statistics' timetable, which it extends once a year, and the
   Federal Reserve's tentative dates to January 2028. Those dates are in
   `adapters/federal_reserve/__init__.py` and need adding to by hand.
-- The public site shows samples, because the page shows which companies you follow.
+
+## On the live site
+
+The News page there reads the Federal Reserve and the Bureau of Labor Statistics itself, so it works while your
+computer is off. It's free, and everyone who can sign in sees the same.
+
+| | Live site | Your computer |
+| --- | --- | --- |
+| Federal Reserve | Yes | Yes |
+| Bureau of Labor Statistics | Once `NEWS_CONTACT` is set on Vercel | Once it's in `.env` |
+| Company filings | No, because they show which companies you follow | Yes |
+| Phone alerts, and how fast news arrives | No | Yes |
+
+To turn on the Bureau of Labor Statistics, open the project on Vercel, then **Environment Variables**. Add
+`NEWS_CONTACT` for Production with an email address you're happy to share with them, then redeploy. The page never
+shows it.
+
+It only looks while someone has the page open, at most once a minute for the Federal Reserve and every 5 minutes
+for the Bureau of Labor Statistics. If one stops answering, the page says so and keeps its last news for as long as the
+server remembers it.
 
 ## For whoever changes this
+
+- `web/src/server/site-news` is the live site's reader. It keeps answers in the server's memory and never in the
+  database, which would keep it awake. Vercel's free plan runs scheduled jobs once a day only, so it uses none.
+- The Federal Reserve's dates are in `site-news/publishers.ts` too, and a test checks they match the engine's.
 
 - Each page that has changed is stored unchanged in `news-originals` in the data folder before it's
   read. `make rebuild` and `make delete-source` only cover prices.

@@ -2,9 +2,8 @@
 
 import { DataTable } from "@/components/page/data-table";
 import { Panel } from "@/components/page/panel";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import type { Channel, Collector } from "../lib/types";
+import { useRefresh } from "../lib/use-refresh";
 import classes from "./news-page.module.css";
 
 const REFRESH = 15_000;
@@ -12,14 +11,7 @@ const REFRESH = 15_000;
 /** How each publisher is doing, and how fast its news really arrives. */
 export function CollectorPanel({ collector }: { collector: Collector }) {
   const { alerts, channels, running } = collector;
-  const router = useRouter();
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, REFRESH);
-    return () => clearInterval(timer);
-  }, [router]);
+  useRefresh(REFRESH);
 
   return (
     <Panel
