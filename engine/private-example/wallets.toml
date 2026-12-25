@@ -1,0 +1,6 @@
+# SYNTHETIC: a made-up address. Copy this file to your private folder and put your own there.
+# Public addresses only. Never add a private key or recovery phrase.
+
+[[wallet]]
+name = "Example"
+address = "0x1111111111111111111111111111111111111111"

@@ -1,0 +1,5 @@
+# SYNTHETIC: made-up figures. Copy this file to your private folder and put your own there.
+# Never add an account number, a password or a key.
+
+currency = "USD"
+starting_cash = 10000

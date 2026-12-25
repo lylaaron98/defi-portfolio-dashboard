@@ -48,6 +48,26 @@ jobs:
       - run: uv run --locked pytest tests/adapters/test_moomoo_live.py tests/adapters/test_moomoo_sign_in.py tests/test_live_screen.py tests/test_server.py
         working-directory: engine
 
+  # Backups are made on the owner's computer too. Its runner comes with a PostgreSQL that's switched off.
+  backups-on-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root # The runner's own, for a database that goes with the job.
+      POSTGRES_DB: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Start PostgreSQL
+        run: Get-Service postgresql* | Set-Service -StartupType Manual -PassThru | Start-Service
+      - name: Install uv
+        run: python -m pip install "uv==0.14.0"
+      - run: uv run --locked pytest tests/test_backups.py tests/test_private.py
+        working-directory: engine
+
   # Starts the app the way the owner does. With no database, it has to say so and not show samples.
   local-app-on-windows:
     runs-on: windows-latest

@@ -17,11 +17,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from trade_engine.prices import check_source
-from trade_engine.settings import SettingsError
+from trade_engine.settings import REPOSITORY, folder_setting, outside_repository
 
 DATA_DIR = "DATA_DIR"
 
-_REPOSITORY = Path(__file__).resolve().parents[3]
 _NUMBERED = re.compile(r"(\d+)\.(?:zip|partial)")
 
 
@@ -54,6 +53,10 @@ class Size:
 class OriginalStore:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
+
+    @property
+    def root(self) -> Path:
+        return self._folder
 
     def folder(self, source: str) -> Path:
         check_source(source)
@@ -101,21 +104,18 @@ def open_store(env: Mapping[str, str]) -> OriginalStore:
     return OriginalStore(data_folder(env) / "originals")
 
 
+def open_news_store(env: Mapping[str, str]) -> OriginalStore:
+    """News pages are kept apart, because a rebuild reads every price original."""
+    return OriginalStore(data_folder(env) / "news-originals")
+
+
 def data_folder(env: Mapping[str, str]) -> Path:
     """`DATA_DIR`, or the repository's own `data` folder, which git ignores."""
-    ignored = _REPOSITORY / "data"
-    if not env.get(DATA_DIR):
-        return ignored
-    folder = Path(env[DATA_DIR]).expanduser()
-    if not folder.is_absolute():
-        raise SettingsError(f"{DATA_DIR} in .env needs the full path of a folder.")
-    folder = folder.resolve()
-    if folder.is_relative_to(_REPOSITORY) and not folder.is_relative_to(ignored):
-        raise SettingsError(
-            f"{DATA_DIR} in .env is inside the repository, which is public."
-            " Choose a folder outside it, or leave it empty."
-        )
-    return folder
+    ignored = REPOSITORY / "data"
+    folder = folder_setting(env, DATA_DIR)
+    if folder is None or folder.is_relative_to(ignored):
+        return folder or ignored
+    return outside_repository(folder, DATA_DIR)
 
 
 def _claim_number(folder: Path) -> tuple[Path, Path]:

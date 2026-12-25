@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source web-check
+.PHONY: setup check format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -54,6 +54,12 @@ news-test: ## Send a test alert, or say what's left to set up
 delete-source: ## Delete everything from one source, after asking: make delete-source SOURCE=name
 	@test -n "$(SOURCE)" || { echo "Name the source: make delete-source SOURCE=name"; exit 1; }
 	@cd engine && $(RUN) python -m trade_engine delete-source "$(SOURCE)"
+
+backup: ## Back up the databases, originals and private folder, and keep the last seven
+	@cd engine && $(RUN) python -m trade_engine backup
+
+restore: ## Put a backup into an empty setup: make restore, or make restore BACKUP=file-name
+	@cd engine && $(RUN) python -m trade_engine restore $(if $(BACKUP),"$(BACKUP)")
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit

@@ -95,7 +95,7 @@ def rebuild(
     If any source would end up with fewer prices than it has now, `accept_fewer` decides. Each
     price goes to the database that should hold it now, whichever one it was in before.
     """
-    with _together(databases):
+    with together(databases):
         for _, connection in databases.each:
             # A hosted database would otherwise hang up while it waits for the local one.
             connection.execute("SET LOCAL idle_in_transaction_session_timeout = 0")
@@ -146,7 +146,7 @@ def delete_source(databases: Databases, store: OriginalStore, source: str) -> No
     if not all(connection.autocommit for _, connection in databases.each):
         raise ValueError("delete_source needs connections in autocommit mode.")
     check_source(source)
-    with _together(databases):
+    with together(databases):
         for _, connection in databases.each:
             connection.execute("DELETE FROM engine.price WHERE source = %s", (source,))
             # Without this, a later download would think it already had these prices.
@@ -155,7 +155,7 @@ def delete_source(databases: Databases, store: OriginalStore, source: str) -> No
 
 
 @contextmanager
-def _together(databases: Databases) -> Iterator[None]:
+def together(databases: Databases) -> Iterator[None]:
     """One transaction in each database. A problem in either undoes both.
 
     Only a connection lost while they finish could leave one done and the other not. Running the

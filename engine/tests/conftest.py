@@ -18,8 +18,10 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from trade_engine import database as engine_database
+from trade_engine.backups import BACKUP_DIR
 from trade_engine.database import HOSTED_URL, connect, connection_string
 from trade_engine.originals import DATA_DIR
+from trade_engine.settings import PRIVATE_DIR
 
 # Tests create and delete databases, so they can't be allowed to find the hosted one.
 os.environ.pop(HOSTED_URL, None)
@@ -29,6 +31,8 @@ os.environ.pop(HOSTED_URL, None)
 def data_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An empty folder for originals, so that no test can reach the real ones."""
     monkeypatch.setenv(DATA_DIR, str(tmp_path / "data"))
+    for name in (PRIVATE_DIR, BACKUP_DIR):
+        monkeypatch.delenv(name, raising=False)
     return tmp_path / "data"
 
 

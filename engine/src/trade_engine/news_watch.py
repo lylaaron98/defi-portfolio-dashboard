@@ -19,7 +19,7 @@ from trade_engine.database import connect, place
 from trade_engine.news import Event, NewsError, NewsItem, NewsSource
 from trade_engine.news_status import SourceStatus, Status, write_status
 from trade_engine.news_store import Seen, known, mark_sent, save, waiting
-from trade_engine.originals import OriginalStore, data_folder
+from trade_engine.originals import OriginalStore, open_news_store
 from trade_engine.price_source import SourceError
 from trade_engine.settings import SettingsError
 
@@ -259,7 +259,7 @@ def watch(
 ) -> None:
     """Run until `stop` is set."""
     alerts = Alerts(env, channel, {source.name: source.publisher for source in sources})
-    store = OriginalStore(data_folder(env) / "news-originals")
+    store = open_news_store(env)
     off, followers = [], []
     for source in sources:
         try:
