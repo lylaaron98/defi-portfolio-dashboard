@@ -1,3 +1,4 @@
+import type { Account, Role } from "@/features/accounts/lib/access";
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
 import { DashboardShell } from "@/features/dashboard/components/dashboard-shell";
 import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
@@ -91,10 +92,10 @@ describe("ExchangeForm", () => {
 });
 
 describe("DashboardShell", () => {
-  const renderShell = () =>
+  const renderShell = (account: Account | null = null) =>
     renderWithProviders(
       <MantineProvider>
-        <DashboardShell>content</DashboardShell>
+        <DashboardShell account={account}>content</DashboardShell>
       </MantineProvider>,
     );
 
@@ -181,8 +182,42 @@ describe("DashboardShell", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/vaults");
   });
 
+  const someone = (role: Role): Account => ({
+    id: "1",
+    name: "Sample Person",
+    email: "sample@example.com",
+    role,
+  });
+
+  it("offers a viewer only the pages they can open, even from a page on the other side", () => {
+    pathname = "/dashboard/vaults";
+    renderShell().unmount();
+    pathname = "/dashboard/news";
+    renderShell(someone("viewer"));
+    const [menu] = screen.getAllByRole("navigation", { name: "Main" });
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Markets", "Options", "Futures", "News", "Settings"]);
+    expect(screen.queryByRole("group", { name: "Crypto or stocks" })).not.toBeInTheDocument();
+  });
+
+  it("offers Accounts to an admin alone", () => {
+    pathname = "/dashboard/news";
+    for (const [role, links] of [
+      ["admin", 1],
+      ["member", 0],
+    ] as const) {
+      const { unmount } = renderShell(someone(role));
+      // The dock keeps it behind More, so only the side menu shows it
+      expect(screen.queryAllByRole("link", { name: "Accounts" }).length).toBe(links);
+      unmount();
+    }
+  });
+
   it("gives every control a name", () => {
-    renderShell();
+    renderShell(someone("admin"));
     for (const control of [...screen.getAllByRole("button"), ...screen.getAllByRole("link")]) {
       expect(control).toHaveAccessibleName();
     }

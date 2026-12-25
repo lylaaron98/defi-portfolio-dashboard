@@ -1,5 +1,6 @@
 import { chartSchema, problemSchema, RANGES, SYMBOLS } from "@/features/prices/lib/chart-data";
 import { samplePrices } from "@/features/prices/lib/sample-prices";
+import { refusal } from "@/server/accounts";
 import { askEngine, realPricesAllowed } from "@/server/real-prices";
 import { z } from "zod";
 
@@ -10,11 +11,13 @@ const problem = (text: string, status: number) =>
   Response.json({ problem: text }, { status, headers: NOT_KEPT });
 
 export async function GET(request: Request) {
+  const refused = await refusal("markets");
+  if (refused) return refused;
   const asked = askedSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!asked.success) return problem("That chart doesn’t exist.", 400);
   const { symbol, range } = asked.data;
 
-  if (!realPricesAllowed(request)) {
+  if (!realPricesAllowed(request) || (await refusal("owner"))) {
     return Response.json(samplePrices(symbol, range), { headers: NOT_KEPT });
   }
   // From here a failure is shown as one. Sample prices never stand in for real ones.

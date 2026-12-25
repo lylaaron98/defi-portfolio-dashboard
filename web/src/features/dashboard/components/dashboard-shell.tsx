@@ -1,15 +1,16 @@
 "use client";
 
+import { AccountMenu } from "@/features/accounts/components/account-menu";
+import type { Account } from "@/features/accounts/lib/access";
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { useMenuSide } from "@/features/dashboard/lib/menu-side";
 import {
-  NAV,
+  type Menu,
   type NavItem,
-  SHARED,
-  SIDE_NAMES,
   SIDES,
   type Side,
   dockItems,
+  menuFor,
   sideOf,
 } from "@/features/dashboard/lib/navigation";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
@@ -70,6 +71,8 @@ function ItemLink({
       data-current={current || undefined}
       data-sided={sideOf(item.href) ? sided(side) : undefined}
       href={item.href}
+      // Pages are drawn for each visitor, so without this none would be fetched ahead
+      prefetch
       onClick={onClick}
     >
       <Icon aria-hidden size={20} stroke={1.5} />
@@ -92,18 +95,28 @@ function RailName({ name, rail, children }: { name: string; rail: boolean; child
   );
 }
 
-function SideSwitch({ side, rail = false }: { side: Side | null; rail?: boolean }) {
+function SideSwitch({
+  menu,
+  side,
+  rail = false,
+}: {
+  menu: Menu;
+  side: Side | null;
+  rail?: boolean;
+}) {
+  if (menu.sides.length < 2) return null;
   return (
     <div aria-label="Crypto or stocks" className={classes.sides} data-side={side} role="group">
-      {SIDE_NAMES.map((name) => {
-        const { label, covers, icon: Icon, groups } = SIDES[name];
+      {menu.sides.map((name) => {
+        const { label, covers, icon: Icon } = SIDES[name];
         return (
           <RailName key={name} name={covers} rail={rail}>
             <Link
               aria-current={side === name || undefined}
               aria-label={covers}
               className={classes.side}
-              href={groups[0].items[0].href}
+              href={menu.groups(name)[0].items[0].href}
+              prefetch
             >
               <Icon aria-hidden size={18} stroke={1.5} />
               <span className={classes.label}>{label}</span>
@@ -115,7 +128,15 @@ function SideSwitch({ side, rail = false }: { side: Side | null; rail?: boolean 
   );
 }
 
-function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side | null }) {
+function Sidebar({
+  menu,
+  place,
+  side,
+}: {
+  menu: Menu;
+  place: "open" | "rail" | "dock";
+  side: Side | null;
+}) {
   const list = useRef<HTMLDivElement>(null);
   const glide = useGlide(list, "y", `${side} ${useCurrentPage()}`);
   const rail = place === "rail";
@@ -148,7 +169,7 @@ function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side 
         </UnstyledButton>
       </div>
 
-      <SideSwitch rail={rail} side={side} />
+      <SideSwitch menu={menu} rail={rail} side={side} />
 
       <nav aria-label="Main" className={classes.scroll}>
         <div className={classes.list} ref={list}>
@@ -160,7 +181,7 @@ function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side 
               style={{ top: glide.start, bottom: glide.end }}
             />
           ) : null}
-          {SIDES[side ?? "stocks"].groups.map(({ name, items }) => (
+          {menu.groups(side ?? "stocks").map(({ name, items }) => (
             <div aria-label={name} className={classes.group} key={name} role="group">
               <div aria-hidden className={classes.groupName} data-sided={sided(side)}>
                 <span>{name}</span>
@@ -173,7 +194,7 @@ function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side 
             </div>
           ))}
           <div className={classes.last}>
-            {SHARED.map((item) => (
+            {menu.shared.map((item) => (
               <RailName key={item.href} name={item.label} rail={rail}>
                 <ItemLink item={item} side={side} />
               </RailName>
@@ -190,18 +211,18 @@ function Sidebar({ place, side }: { place: "open" | "rail" | "dock"; side: Side 
   );
 }
 
-function Dock({ side }: { side: Side | null }) {
+function Dock({ menu, side }: { menu: Menu; side: Side | null }) {
   const list = useRef<HTMLDivElement>(null);
   const current = useCurrentPage();
   const glide = useGlide(list, "x", `${side} ${current}`);
   const [more, setMore] = useState(false);
-  const items = dockItems(side ?? "stocks");
+  const items = dockItems(menu, side ?? "stocks");
   const behindMore = items.more.some((item) => item.href === current);
 
   return (
     <nav aria-label="Main" className={classes.dock}>
       <div className={classes.dockFrame}>
-        <SideSwitch side={side} />
+        <SideSwitch menu={menu} side={side} />
         <div className={classes.dockList} ref={list}>
           {glide ? (
             <span
@@ -260,7 +281,7 @@ function Dock({ side }: { side: Side | null }) {
   );
 }
 
-function PageSearch() {
+function PageSearch({ menu }: { menu: Menu }) {
   const router = useRouter();
   return (
     <Select
@@ -270,7 +291,7 @@ function PageSearch() {
         hideDetached: false,
         transitionProps: { transition: "pop-top-left", duration: 180 },
       }}
-      data={NAV.map(({ label, href }) => ({ label, value: href }))}
+      data={menu.all.map(({ label, href }) => ({ label, value: href }))}
       leftSection={<IconSearch aria-hidden size={16} />}
       nothingFoundMessage="No page with that name"
       onChange={(href) => href && router.push(href)}
@@ -304,29 +325,39 @@ function WalletIdentity() {
   );
 }
 
-export function DashboardShell({ children }: { children: ReactNode }) {
+export function DashboardShell({
+  account = null,
+  children,
+}: {
+  /** Null when sign-in isn't set up. */
+  account?: Account | null;
+  children: ReactNode;
+}) {
   const place = useMenuPlace();
-  const side = useMenuSide(useCurrentPage());
+  const menu = menuFor(account);
+  const last = useMenuSide(useCurrentPage());
+  // The side saved in this browser may be one this account can't open
+  const side = last && !menu.sides.includes(last) ? menu.sides[0] : last;
   return (
     <div className={classes.shell}>
       <a className={classes.skip} href="#content">
         Skip to content
       </a>
       <header className={`${classes.header} glass-shell-header`}>
-        <PageSearch />
+        <PageSearch menu={menu} />
         <Group className={classes.tools} gap="sm" wrap="nowrap">
           <ThemeSwitch />
           <Box visibleFrom="sm">
             <ConnectWalletButton />
           </Box>
-          <WalletIdentity />
+          {account ? <AccountMenu account={account} /> : <WalletIdentity />}
         </Group>
       </header>
-      <Sidebar place={place} side={side} />
+      <Sidebar menu={menu} place={place} side={side} />
       <main className={classes.main} id="content">
         {children}
       </main>
-      <Dock side={side} />
+      <Dock menu={menu} side={side} />
     </div>
   );
 }

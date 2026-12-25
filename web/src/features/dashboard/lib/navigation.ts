@@ -1,4 +1,5 @@
 import { ROUTES } from "@/lib/constants/routes";
+import { type Account, opens } from "@/features/accounts/lib/access";
 import {
   type Icon,
   IconBuildingBank,
@@ -16,6 +17,7 @@ import {
   IconReceipt2,
   IconSettings,
   IconShoppingCart,
+  IconUsers,
   IconWallet,
 } from "@tabler/icons-react";
 
@@ -92,6 +94,7 @@ export const SHARED: NavItem[] = [
   { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
   { label: "News", href: ROUTES.NEWS, icon: IconNews },
   { label: "Settings", href: ROUTES.SETTINGS, icon: IconSettings },
+  { label: "Accounts", href: ROUTES.ACCOUNTS, icon: IconUsers },
 ];
 
 const itemsOf = (side: Side) => SIDES[side].groups.flatMap(({ items }) => items);
@@ -102,10 +105,26 @@ export const NAV: NavItem[] = [...SIDE_NAMES.flatMap(itemsOf), ...SHARED];
 export const sideOf = (href: string): Side | null =>
   SIDE_NAMES.find((side) => itemsOf(side).some((item) => item.href === href)) ?? null;
 
+/** The parts of the menu this account can open. A side with no pages left isn't offered. */
+export function menuFor(account: Account | null) {
+  const allowed = ({ href }: NavItem) => opens(account, href);
+  const groups = (side: Side) =>
+    SIDES[side].groups
+      .map((group) => ({ ...group, items: group.items.filter(allowed) }))
+      .filter(({ items }) => items.length);
+  return {
+    sides: SIDE_NAMES.filter((side) => groups(side).length),
+    groups,
+    shared: SHARED.filter(allowed),
+    all: NAV.filter(allowed),
+  };
+}
+export type Menu = ReturnType<typeof menuFor>;
+
 /** The dock has room for a few pages. The rest are behind its More button. */
-export function dockItems(side: Side) {
+export function dockItems(menu: Menu, side: Side) {
   const { docked } = SIDES[side];
-  const all = [...itemsOf(side), ...SHARED];
+  const all = [...menu.groups(side).flatMap(({ items }) => items), ...menu.shared];
   return {
     shown: all.filter(({ href }) => docked.includes(href)),
     more: all.filter(({ href }) => !docked.includes(href)),

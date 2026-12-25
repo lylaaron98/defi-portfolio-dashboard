@@ -1,9 +1,12 @@
 // API route handler for /api/portfolio
 // Thin handler: delegates to use-case, returns typed JSON
 import { NextRequest } from "next/server";
+import { refusal } from "@/server/accounts";
 import { getPortfolioSummaryUseCase } from "@/server/use-cases/get-portfolio-summary";
 
 export async function GET(req: NextRequest) {
+  const refused = await refusal("private");
+  if (refused) return refused;
   const { searchParams } = new URL(req.url);
   const address = searchParams.get("address");
   if (!address) {

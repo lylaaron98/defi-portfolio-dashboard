@@ -1,8 +1,11 @@
+import { refusal } from "@/server/accounts";
 import { askEngine, realPricesAllowed } from "@/server/real-prices";
 
 /** Passes the engine's live prices on as they arrive. */
 export async function GET(request: Request) {
   if (!realPricesAllowed(request)) return new Response(null, { status: 404 });
+  const refused = await refusal("owner");
+  if (refused) return refused;
   try {
     const answer = await askEngine("/live", request.signal);
     if (!answer.ok) return new Response(null, { status: 503 });
