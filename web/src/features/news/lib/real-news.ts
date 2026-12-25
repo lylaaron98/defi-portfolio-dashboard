@@ -1,6 +1,7 @@
 /** Turns the engine's answer into what the News page shows. */
 import { shortDay } from "@/lib/format";
 import { z } from "zod";
+import { inNewYork } from "./new-york";
 import { type News, TOPICS } from "./types";
 
 const moment = z.iso.datetime({ offset: true });
@@ -42,29 +43,6 @@ export const newsSchema = z.object({
     z.object({ id: z.string(), title: z.string(), topic: z.enum(TOPICS), at: moment }),
   ),
 });
-
-const parts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-
-function inNewYork(at: string | Date) {
-  const found = Object.fromEntries(
-    parts.formatToParts(new Date(at)).map(({ type, value }) => [type, value]),
-  );
-  const time = `${found.hour}:${found.minute}`;
-  return {
-    day: `${found.year}-${found.month}-${found.day}`,
-    time,
-    exact: `${time}:${found.second}`,
-  };
-}
 
 export function howLong(seconds: number): string {
   const whole = Math.round(seconds);

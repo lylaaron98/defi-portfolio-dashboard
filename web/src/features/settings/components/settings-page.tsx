@@ -51,7 +51,8 @@ const SOURCES = [
   {
     name: "Official releases",
     feeds: "News",
-    state: "Shows when the app runs on your own computer, while the news collector is running",
+    state:
+      "Shows in both places. Company filings and arrival times need the collector on your own computer",
   },
 ];
 
@@ -107,7 +108,7 @@ export function SettingsPage({
       <DemoPanel order={signedIn ? 3 : 2} />
       <BackupPanel order={signedIn ? 4 : 3} />
       <Panel
-        note="Until a source is connected, its prices and news are made up and say so. Your real account never shows made-up money. Keys and passwords never go in this app’s pages."
+        note="Until a source is connected, a page’s figures are made up and say so. Your real account never shows made-up money. Keys and passwords never go in this app’s pages."
         order={signedIn ? 5 : 4}
         title="Where figures come from"
       >
