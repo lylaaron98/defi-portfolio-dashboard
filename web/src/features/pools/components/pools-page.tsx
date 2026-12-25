@@ -6,68 +6,22 @@ import { Figures } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
 import {
-  amount,
   cents,
   dollars,
   fullDay,
   percent,
-  shortDay,
   shortDollars,
   signedDollars,
   signedPercent,
   toneOf,
-  wholeDollars,
 } from "@/lib/format";
 import { NumberInput, SegmentedControl, SimpleGrid, Slider, Stack, Text } from "@mantine/core";
 import { useState } from "react";
+import { PoolHistory } from "./pool-history";
 import { impermanentLoss, pairOf, type Pool, position, today, yearlyFees } from "../lib/pools";
 
 /** The first token's price change, from halving to doubling. */
 const CHANGES = Array.from({ length: 151 }, (_, index) => index - 50);
-
-function History({ pool }: { pool: Pool }) {
-  const [show, setShow] = useState("price");
-  const [first, second] = pool.tokens;
-  const price = show === "price";
-  const inDollars = second === "USDC";
-  const format = (value: number) =>
-    !price ? dollars(value) : inDollars ? dollars(value) : `${amount(value, 3)} ${second}`;
-  return (
-    <Panel
-      note={price ? `What one ${first} was worth in ${second}.` : "Everything traded each day."}
-      order={3}
-      title={`${pairOf(pool)}, last 30 days`}
-      tools={
-        <SegmentedControl
-          aria-label="What to show"
-          data={[
-            { value: "price", label: "Price" },
-            { value: "volume", label: "Volume" },
-          ]}
-          onChange={setShow}
-          radius="xl"
-          value={show}
-        />
-      }
-    >
-      <LineChart
-        at={(index) => fullDay(pool.days[index].day)}
-        axis={!price ? shortDollars : inDollars ? wholeDollars : (value) => amount(value, 2)}
-        dates={spread(pool.days.length, (index) => shortDay(pool.days[index].day))}
-        format={format}
-        height={240}
-        key={`${pool.id} ${show}`}
-        label={`${pairOf(pool)} ${show}`}
-        series={[
-          {
-            name: price ? "Price" : "Volume",
-            values: pool.days.map((day) => (price ? day.price : day.volume)),
-          },
-        ]}
-      />
-    </Panel>
-  );
-}
 
 function Estimate({ pool }: { pool: Pool }) {
   const [deposit, setDeposit] = useState<number | string>(2000);
@@ -274,7 +228,7 @@ export function PoolsPage({ pools, source }: { pools: Pool[]; source: string | n
 
       {pool ? (
         <>
-          <History pool={pool} />
+          <PoolHistory pool={pool} />
           <Estimate pool={pool} />
         </>
       ) : null}

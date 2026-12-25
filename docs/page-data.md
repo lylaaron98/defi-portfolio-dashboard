@@ -1,7 +1,7 @@
 # Where each page gets its figures
 
 The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
-real source is built. News and Trading have real ones, on the owner's computer.
+real source is built. News, Trading and Liquidity pools have real ones, on the owner's computer.
 
 | Page | `PageData` method | Real source comes with |
 | --- | --- | --- |
@@ -13,7 +13,8 @@ real source is built. News and Trading have real ones, on the owner's computer.
 | News | `news` | Built, for the owner's computer. See `news.md` |
 | Portfolio | `holdings` | Not connected yet. Wallet has the owner's balances |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
-| Liquidity pools, Swap | `pools` | Issue 19 for pool prices, and 20 to check the sums |
+| Liquidity pools | `realPools`, or `pools` for samples | Built, for the owner's computer. It shows prices, trading and fees. See `price-sources.md` |
+| Swap | `pools` | Issue 20 |
 
 Portfolio and Trading show your own figures instead once you add some. See `own-figures.md`.
 

@@ -34,7 +34,7 @@ touches them. Change a table by adding a migration in `engine/src/trade_engine/m
 editing one that has been merged. Tests make their own database and remove it afterwards.
 
 Share prices and results go in the hosted database when `HOSTED_DATABASE_URL` is set, otherwise the
-local one. Option and crypto prices always go in the local one. `Databases` in `database.py` decides, so never
+local one. Option, crypto and pool prices always go in the local one. `Databases` in `database.py` decides, so never
 pick a connection for a price another way. Tests only use the local one. A hosted connection is always encrypted and its
 certificate checked. See `docs/hosted-database.md`.
 
@@ -64,6 +64,7 @@ owner's own. See `docs/trading-rules.md`.
 Every price source follows `PriceSource` in `engine/src/trade_engine/price_source.py` and has its
 own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
 this. To add one, see `docs/price-sources.md`.
+What a pool holds and charges is stored in `engine.pool`, through `pools.py`.
 
 ## Simulator
 
@@ -125,7 +126,7 @@ means samples. Every route that gives out real prices must ask it first. See `do
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in
-`web/src/server/page-data`. News and test results are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
+`web/src/server/page-data`. News, test results and pool prices are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
@@ -159,7 +160,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make engine` | Checks the settings and shows the mode, price source and database in use |
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in every database `.env` has settings for |
-| `make download` | Downloads past prices from the chosen source, or carries on where it stopped. `SOURCE=binance` after it takes crypto instead, and works for `check-prices` and `simulate` too |
+| `make download` | Downloads past prices from the chosen source, or carries on where it stopped. `SOURCE=binance` after it takes crypto instead, and `SOURCE=aws_blockchain` pools, and works for `check-prices` and `simulate` too |
 | `make download-options` | The same for options, into the local database. Needs the share prices first |
 | `make check-prices`, `make check-options` | Lists every gap and odd price in what's stored |
 | `make check-costs` | Checks the fee settings and shows what example trades would cost |

@@ -6,7 +6,7 @@ done, so whatever was interrupted is asked for again. Saving a price twice chang
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 
 import psycopg
 
@@ -63,9 +63,11 @@ def still_needed(
     start: datetime,
     end: datetime,
 ) -> list[Stretch]:
-    """The parts from `start` to `end` with no finished download, a month at most in each."""
+    """The parts from `start` to `end` with no finished download, a month at most in each. From a
+    source with a big file for each day, it's a day at most."""
     gaps = not_downloaded(connection, source, instrument, start, end)
-    return [part for gap in gaps for part in _months(*gap)]
+    split = _days if source.offers.megabytes_a_day else _months
+    return [part for gap in gaps for part in split(*gap)]
 
 
 def not_downloaded(
@@ -164,6 +166,15 @@ def _gaps(start: datetime, end: datetime, done: Iterable[Stretch]) -> Iterator[S
         start = max(start, covered_to)
     if start < end:
         yield start, end
+
+
+def _days(start: datetime, end: datetime) -> Iterator[Stretch]:
+    start, end = start.astimezone(UTC), end.astimezone(UTC)
+    while start < end:
+        midnight = datetime.combine(start.date(), time(), UTC)
+        until = min(midnight + timedelta(days=1), end)
+        yield start, until
+        start = until
 
 
 def _months(start: datetime, end: datetime) -> Iterator[Stretch]:

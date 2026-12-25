@@ -1,10 +1,11 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers six addresses, and only the last one can change anything:
+It answers seven addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
+- `/pools` gives what each liquidity pool charges and its latest days, as JSON.
 - `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
 - `/wallets` gives what the owner's public wallet addresses hold, as JSON. POST adds an address to
   the private folder, and DELETE removes one.
@@ -17,7 +18,7 @@ import json
 import os
 import re
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -28,15 +29,16 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 
-from trade_engine.adapters import WALLETS, chosen_source, open_live_source
+from trade_engine.adapters import SOURCES, WALLETS, chosen_source, open_live_source
 from trade_engine.charts import RANGES, Chart, load_chart
-from trade_engine.database import connect, place
-from trade_engine.instruments import Share
+from trade_engine.database import connect, connect_for, place
+from trade_engine.instruments import Pool, Share
 from trade_engine.live import LiveError, Quote
 from trade_engine.live_feed import LiveFeed
 from trade_engine.news import TOPICS, Kind
 from trade_engine.news_status import Status, read_status
 from trade_engine.news_store import latest, speeds
+from trade_engine.pools import StoredPool, load_pools
 from trade_engine.price_source import SourceError
 from trade_engine.result_content import test_content, tests_content
 from trade_engine.result_report import check_lines
@@ -65,6 +67,7 @@ QUIET_SECONDS = 5.0
 
 _NUMBER = re.compile(r"[1-9]\d{0,8}", re.ASCII)
 
+_POOL_DAYS = 30
 _LONGEST_CHANGE = 2000
 
 _NEWS_SHOWN = 100
@@ -102,6 +105,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._live()
         elif address.path == "/news":
             self._news()
+        elif address.path == "/pools":
+            self._pools()
         elif address.path == "/results":
             self._results()
         elif address.path == "/result":
@@ -211,6 +216,24 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
 
+    def _pools(self) -> None:
+        try:
+            with connect_for(self.server.env, {Pool}) as (_, connection):
+                connection.read_only = True
+                pools = [pool for pool in load_pools(connection, _POOL_DAYS) if pool.days]
+        except psycopg.errors.UndefinedTable:
+            problem = "The local database has older tables. Run `make migrate` first."
+        except psycopg.Error:
+            problem = "Can't read from the local database. Check that it's running."
+        except SettingsError as error:
+            problem = str(error)
+        else:
+            if pools:
+                self._json(HTTPStatus.OK, _pools_content(pools))
+                return
+            problem = "No pool prices are stored yet. docs/price-sources.md says how to add them."
+        self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
     def _results(self) -> None:
         self._from_results(lambda connection: tests_content(list_tests(connection)))
 
@@ -318,6 +341,34 @@ def _chart_content(chart: Chart) -> dict[str, Any]:
         ],
         "closes": [
             {"day": close.day.isoformat(), "price": float(close.price)} for close in chart.closes
+        ],
+    }
+
+
+def _pools_content(pools: Sequence[StoredPool]) -> dict[str, Any]:
+    names = sorted({pool.details.source for pool in pools})
+    return {
+        "credits": [SOURCES[name].credit or name for name in names if name in SOURCES],
+        "pools": [
+            {
+                "id": pool.details.pool.id,
+                "tokens": [pool.details.base_name, pool.details.quote_name],
+                "exchange": pool.details.exchange,
+                "type": pool.details.type,
+                "fee": float(pool.details.fee * 100),
+                "first": pool.first.isoformat() if pool.first else None,
+                "last": pool.last.isoformat() if pool.last else None,
+                "days": [
+                    {
+                        "day": day.day.isoformat(),
+                        "price": float(day.close),
+                        "volume": float(day.volume),
+                        "trades": day.trades,
+                    }
+                    for day in pool.days
+                ],
+            }
+            for pool in pools
         ],
     }
 

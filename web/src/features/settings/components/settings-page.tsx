@@ -39,7 +39,11 @@ const SOURCES = [
     feeds: "Wallet",
     state: "Shows when the app runs on your own computer, once you’ve added a public address",
   },
-  { name: "Pool prices", feeds: "Liquidity pools, Swap", state: "Not built yet" },
+  {
+    name: "Pool prices",
+    feeds: "Liquidity pools",
+    state: "Shows when the app runs on your own computer, once some are downloaded",
+  },
   {
     name: "Official releases",
     feeds: "News",
