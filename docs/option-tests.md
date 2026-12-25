@@ -43,10 +43,10 @@ but not the option's own price.
 Only one that had already traded by the end of the minute the rule is deciding on. That's proof that it existed.
 The order then waits for the next minute, and is missed if nobody trades that contract in it.
 
-**Buying options that expire on a later day can flatter or hurt a result.** The download picks its strikes near
-the share's opening price on the day they expire, which nobody knew earlier. If the share moves far first, the
-strike a rule wants on an earlier day isn't stored, and the purchase is refused. So a big move is more likely to
-be left out. The number of refusals is shown. Options bought on the day they expire don't have this problem.
+The download stores the strikes nearest each morning's opening price, by default 20 of them, so about $10 either
+way. It never picks them by where the share went later, so an option that expires on a later day is as fair to
+test as one that expires today. A strike further away than that may not be stored, and then the purchase is
+refused. The number of refusals is shown.
 
 ## Size and limits
 

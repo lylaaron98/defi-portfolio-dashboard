@@ -206,10 +206,13 @@ class Chain:
         dates = sorted(self._days)
         at = dates.index(day)
         found = []
-        for expiry in dates[at : at + 5]:
-            opened = self._days[expiry][0].open
-            assert opened is not None
-            for strike in range(int(opened) - 9, int(opened) + 11):
+        for number, expiry in enumerate(dates[at : at + 5], at):
+            strikes: set[int] = set()
+            for session in dates[max(0, number - 4) : at + 1]:
+                opened = self._days[session][0].open
+                assert opened is not None
+                strikes.update(range(int(opened) - 9, int(opened) + 11))
+            for strike in sorted(strikes):
                 for kind in OptionType:
                     found.append(Option(self._share, expiry, Decimal(strike), kind))
         return found
@@ -241,8 +244,9 @@ class Chain:
 
 
 def made_up_month(share: Share, first: date, last: date, seed: int) -> tuple[list[Price], Chain]:
-    """A share, and options on it like the ones the download stores: for each day, the strikes
-    nearest that day's opening price, for their last five sessions. Most have quiet minutes."""
+    """A share, and options on it like the ones the download stores: over each one's last
+    five sessions, the strikes nearest that day's opening price or an earlier one's. Most have quiet
+    minutes."""
     shares = list(made_up_years(share, first, last, seed))
     chance = random.Random(seed)  # noqa: S311
     days = [list(found) for _, found in groupby(shares, lambda price: price.starts_at.date())]
