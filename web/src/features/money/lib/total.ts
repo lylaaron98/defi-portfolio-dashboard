@@ -19,6 +19,8 @@ export interface Counted {
   account: string;
   /** The day its price or balance was right, or empty when that isn't known. */
   asOf: string;
+  /** True when an account was asked for it, so it can't be changed by hand. */
+  read?: boolean;
 }
 
 export type Missing = "price" | "rate" | null;
@@ -98,13 +100,37 @@ export function groupsOf<Each extends Counted>(
 
 export interface Warning {
   holding: Counted;
-  kind: "no price" | "no date" | "old";
+  kind: "no price" | "twice" | "no date" | "old";
   /** How many days old it is, when that's known. */
   days: number | null;
+  /** The account it was also read from, when it may be counted twice. */
+  also?: string;
+}
+
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]|\bapp\b/g, "");
+
+/**
+ * The account that a typed holding was also read from, if any. Either its account has the same name, or it
+ * names no account and is a coin that one holds.
+ */
+function readFrom(typed: Counted, read: Counted[]) {
+  return read.find(({ account, place, name }) => {
+    if (place !== typed.place) return false;
+    return typed.account.trim()
+      ? plain(account) === plain(typed.account)
+      : place === "Coins" && plain(name) === plain(typed.name);
+  })?.account;
 }
 
 /** Every figure that needs another look, the worst first. */
 export function warningsOf(holdings: Counted[], today: string): Warning[] {
+  const read = holdings.filter((each) => each.read);
+  const twice = holdings.flatMap((holding): Warning[] => {
+    // One with no price isn't in the total at all
+    if (holding.read || holding.price === null) return [];
+    const also = readFrom(holding, read);
+    return also ? [{ holding, kind: "twice", days: null, also }] : [];
+  });
   const found = holdings.flatMap((holding): Warning[] => {
     if (holding.price === null) return [{ holding, kind: "no price", days: null }];
     if (!holding.asOf) return [{ holding, kind: "no date", days: null }];
@@ -113,8 +139,10 @@ export function warningsOf(holdings: Counted[], today: string): Warning[] {
       holding.place === "Cash" || holding.place === "Loans" ? MOST_DAYS.balance : MOST_DAYS.price;
     return days > most ? [{ holding, kind: "old", days }] : [];
   });
-  const order = { "no price": 0, old: 1, "no date": 2 };
-  return found.sort((a, b) => order[a.kind] - order[b.kind] || (b.days ?? 0) - (a.days ?? 0));
+  const order = { twice: 0, "no price": 1, old: 2, "no date": 3 };
+  return [...twice, ...found].sort(
+    (a, b) => order[a.kind] - order[b.kind] || (b.days ?? 0) - (a.days ?? 0),
+  );
 }
 
 export const ratesAreOld = ({ day }: Rates, today: string) =>

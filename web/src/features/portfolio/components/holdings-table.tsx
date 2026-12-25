@@ -45,14 +45,23 @@ export function HoldingsTable({ lines, currency, gains, onChange }: Shared) {
           {
             name: "Amount",
             number: true,
-            show: ({ holding }) => (holding.amount === 1 ? "1" : amount(holding.amount, 8)),
+            // A tiny balance isn't nothing, so it never rounds down to a plain 0
+            show: ({ holding }) =>
+              holding.read && holding.amount > 0 && holding.amount < 1e-8
+                ? "Under 0.00000001"
+                : holding.amount === 1
+                  ? "1"
+                  : amount(holding.amount, 8),
           },
           {
             name: "Price",
             number: true,
             wide: true,
             show: ({ holding: { price, currency: own } }) =>
-              price === null ? "No price" : money(price, own),
+              price === null
+                ? "No price"
+                : // Rounding to the cent would show a coin worth less than one as free
+                  money(price, own, price < 1 ? 8 : 2),
             sub: ({ holding: { asOf, price } }) =>
               price === null ? null : asOf ? fullDay(asOf) : "No date",
           },
@@ -90,17 +99,20 @@ export function HoldingsTable({ lines, currency, gains, onChange }: Shared) {
             ? [
                 {
                   name: "Change",
-                  show: ({ holding: { id, name } }: Row) => (
-                    <Button
-                      aria-label={`Change ${name}`}
-                      onClick={() => onChange(id)}
-                      radius="xl"
-                      size="compact-sm"
-                      variant="light"
-                    >
-                      Change
-                    </Button>
-                  ),
+                  show: ({ holding: { id, name, read } }: Row) =>
+                    read ? (
+                      "Automatic"
+                    ) : (
+                      <Button
+                        aria-label={`Change ${name}`}
+                        onClick={() => onChange(id)}
+                        radius="xl"
+                        size="compact-sm"
+                        variant="light"
+                      >
+                        Change
+                      </Button>
+                    ),
                 },
               ]
             : []),

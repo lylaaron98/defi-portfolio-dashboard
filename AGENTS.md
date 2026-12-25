@@ -185,7 +185,8 @@ connect, sign or send. See `docs/wallet.md`.
 Balances at exchanges follow `ExchangeSource` in `engine/src/trade_engine/exchanges.py`, on the owner's computer
 only. Each source checks what its key can do first, and refuses one that can trade or move money: never loosen
 that, and never ask an exchange for anything that isn't a read. The owner makes the key and types it in. Never
-store or log a balance. See `docs/exchanges.md`.
+store or log a balance. Portfolio adds them to the one total through `web/src/features/exchanges/lib/counted.ts`, and
+has to say when one is missing from it. See `docs/exchanges.md`.
 
 ## The installed app
 

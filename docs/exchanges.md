@@ -1,7 +1,7 @@
 # Your balances at exchanges
 
-The Wallet page can show what you really hold at an exchange. It only looks: nothing here can trade, send or
-withdraw.
+The Wallet page can show what you really hold at an exchange, and Portfolio adds it to your one total. It only looks:
+nothing here can trade, send or withdraw.
 
 This works when you run the app on your own computer with `npm run local`. The public site never has your key
 and never shows these balances.
@@ -35,6 +35,13 @@ expires, make a new one in the same place and replace both lines.
   leave out what's locked away there, so these figures aren't added to the total.
 
 A failure is shown as one, never as an empty account.
+
+## In your one total
+
+Portfolio adds up the coins and the cash, with everything you typed in. **By product** isn't added, because it repeats
+some of the same money, so coins locked away to earn may be missing. Type those in as Vaults to count them.
+
+Cash in a currency with no exchange rate here is listed as having no price, and left out.
 
 ## If the key is refused
 
