@@ -7,6 +7,7 @@ in use.
 | Name | What it is |
 | --- | --- |
 | `sample` | Made-up prices for SPY and eight of its options, 5 to 7 January 2026. No account or connection needed |
+| `binance` | Real crypto prices by the minute, for ETH and BTC in USDT. No account needed |
 | `massive` | Real US share prices and options by the minute, for QQQ and SPY. Needs your own free account and key |
 
 The sample prices are set near 100, so they're easy to tell from real ones. Every stored price also
@@ -66,6 +67,38 @@ space.
 A minute with no trades stays empty. The strikes come from the opening price on the day a contract
 expires. On the days before, nobody could have known which strikes those would be, so a trading rule
 must not read anything into which ones are here.
+
+## Download two years of ETH and BTC
+
+These come from [Binance's public archive](https://github.com/binance/binance-public-data). It's free and
+needs no account. Downloading from it counts as agreeing to its
+[terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md), so read those
+first. As of 21 December 2026 they allow personal research, and trading your own money for yourself. They
+don't allow selling the prices, passing them on, or trading for anyone else.
+
+1. Fill in the `POSTGRES_` settings in `.env`, even if your share prices are hosted. Crypto is always saved
+   in the local database, because two years of the two pairs takes about 400 MB.
+2. Run `make up`, then `make migrate`.
+3. Run `make download SOURCE=binance`. `PRICE_SOURCE` in `.env` stays as it is, so the app still shows
+   your share prices. If it stops, run it again and it carries on.
+4. Run `make check-prices SOURCE=binance` to list any gaps.
+5. Run `make simulate RULE=example SOURCE=binance` to try the test rule on them.
+
+Without `make`, run `uv run --locked --env-file ../.env python -m trade_engine download --source binance` in
+the `engine` folder, and the same with `check-prices`.
+
+Good to know:
+
+- Finished months come as one file and the latest days as one file each. Each is checked against the
+  archive's own checksum before it's used, and one that doesn't match is never kept.
+- A day's prices come out during the next day, so the download waits until 12:00 UTC for them.
+- Prices are in USDT, a coin meant to be worth one US dollar. The engine counts it as exactly that.
+- Crypto never closes. Its day runs from midnight to midnight in UTC, so VWAP and the previous day's levels
+  start again then.
+- A minute with no trades is left out, and shows as unexplained in the check. For these two pairs it nearly
+  always means that the exchange had stopped.
+- To add a pair, add its coin to `_PAIRS` in `engine/src/trade_engine/adapters/binance`. Prices are rounded to a
+  cent when a rule is tested, so a coin worth less than a few dollars would need finer steps first.
 
 ## Add a source
 

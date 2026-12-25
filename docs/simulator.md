@@ -15,13 +15,15 @@ make simulate RULE=example
 Without `make`: `docker compose run --rm --build simulator simulate example`
 
 The first run builds the container, which takes a few minutes and about 1.6 GB of disk. After that, two years
-of one share takes about half a minute.
+of one share takes about half a minute, and of one crypto pair about three.
 
 `example` is the test rule. For your own, give its file name without `.py`. See
 [trading-rules.md](trading-rules.md). The container can read your private folder but not change it. It gets the
 database settings from `.env`, and no other key.
 
-It tests each share that has stored prices, and each one starts with the whole account. It shows the profit
+For crypto, add `SOURCE=binance`. See [price-sources.md](price-sources.md#download-two-years-of-eth-and-btc).
+
+It tests each share or crypto pair that has stored prices, and each one starts with the whole account. It shows the profit
 after fees and the gap, and how often a purchase was refused or missed. If a later run shows the same
 fingerprint, everything in it was the same, down to each trade. Results aren't saved yet. Issue 15 adds that.
 
@@ -33,7 +35,7 @@ fingerprint, everything in it was the same, down to each trade. Results aren't s
 
 So an order never fills at a price from before its decision. It also never fills at a minute's high or low,
 which can be one mistaken trade. If the next minute has no trade, or the main session is over, the order is
-missed.
+missed. Crypto never closes, so its next day carries straight on.
 
 ## Size and the safety gate
 
@@ -42,7 +44,7 @@ These are in `account.toml` in your [private folder](backups.md#your-private-fol
 | Setting | What it does |
 | --- | --- |
 | `starting_cash` | What the account starts with |
-| `trade_size` | About how much each purchase is for. It buys as many whole shares as this covers |
+| `trade_size` | About how much each purchase is for. It buys as many whole shares as this covers, or crypto in steps of 0.0001 coins |
 | `largest_trade` | The gate refuses a purchase above this |
 | `daily_loss_limit` | Once the account is down by this much, the gate stops trading for the day |
 

@@ -13,7 +13,7 @@ This is the only copy until you [make a backup](backups.md).
 ## Rebuild the prices
 
 `make rebuild` makes the price table again from the originals. Shares go in the hosted database if
-there is one, and options always go in the local one. It either finishes or changes nothing. If the
+there is one, and options and crypto always go in the local one. It either finishes or changes nothing. If the
 originals would give fewer prices than you have now, it asks first. A source with no originals on this
 computer is left as it is.
 

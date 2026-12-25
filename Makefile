@@ -2,6 +2,8 @@
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
+# `SOURCE=name` after some commands uses that price source once, whatever .env says.
+FROM = $(if $(SOURCE),--source "$(SOURCE)")
 
 setup: ## Install the engine and its tools
 	cd engine && uv sync --locked --group simulator
@@ -25,13 +27,13 @@ migrate: ## Bring the tables up to date, in every database .env has settings for
 	cd engine && $(RUN) alembic upgrade head
 
 download: ## Download past prices from the chosen source, or carry on where it stopped
-	@cd engine && $(RUN) python -m trade_engine download
+	@cd engine && $(RUN) python -m trade_engine download $(FROM)
 
 download-options: ## The same for options, after the share prices
 	@cd engine && $(RUN) python -m trade_engine download-options
 
 check-prices: ## List every gap and odd price in what's stored, apart from options
-	@cd engine && $(RUN) python -m trade_engine check-prices
+	@cd engine && $(RUN) python -m trade_engine check-prices $(FROM)
 
 check-options: ## The same for options, held up against their share's prices
 	@cd engine && $(RUN) python -m trade_engine check-options
@@ -70,7 +72,7 @@ check-rule: ## See if a trading rule can be used: make check-rule RULE=name
 
 simulate: ## Test a trading rule on the stored prices: make simulate RULE=name
 	@test -n "$(RULE)" || { echo "Name the rule: make simulate RULE=example"; exit 1; }
-	@docker compose run --rm --build simulator simulate "$(RULE)"
+	@docker compose run --rm --build simulator simulate "$(RULE)" $(FROM)
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit

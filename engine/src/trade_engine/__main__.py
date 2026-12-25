@@ -69,6 +69,7 @@ from trade_engine.data_report import (
 from trade_engine.database import (
     Databases,
     connect,
+    connect_for,
     connect_local,
     has_local,
     open_databases,
@@ -84,7 +85,14 @@ from trade_engine.downloads import (
     stored,
 )
 from trade_engine.fills import Missed
-from trade_engine.instruments import Instrument, InstrumentError, Option, OptionType, Share
+from trade_engine.instruments import (
+    CryptoPair,
+    Instrument,
+    InstrumentError,
+    Option,
+    OptionType,
+    Share,
+)
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
 from trade_engine.market_hours import MarketHoursError, previous_session
@@ -120,9 +128,9 @@ from trade_engine.usable_days import UsableDays
 def main(arguments: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(prog="python -m trade_engine")
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("download", help="download past prices, or carry on where it stopped")
+    fetch = commands.add_parser("download", help="download past prices, or carry on")
     commands.add_parser("download-options", help="the same for options, after the share prices")
-    commands.add_parser("check-prices", help="list gaps and odd prices, apart from options")
+    check = commands.add_parser("check-prices", help="list gaps and odd prices, except options")
     commands.add_parser("check-options", help="the same for options")
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
@@ -134,6 +142,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     rule.add_argument("rule", help="its file name in your private folder's rules, without .py")
     test = commands.add_parser("simulate", help="test a trading rule on the stored prices")
     test.add_argument("rule", help="its file name in your private folder's rules, without .py")
+    for command in (fetch, check, test):
+        command.add_argument("--source", help=f"use this one instead of {PRICE_SOURCE}, once")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("check-costs", help="check your fee settings, with example trades")
@@ -154,7 +164,7 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(f"Prices are saved in the {place(os.environ)} database.")
             if uses_hosted(os.environ):
                 ready = "" if has_local(os.environ) else ", which isn't set up yet"
-                _say(f"Option prices are saved in the local database{ready}.")
+                _say(f"Option and crypto prices are saved in the local database{ready}.")
             if settings.private_folder is None:
                 _say(f"No private folder is set, so the made-up examples are used. ({PRIVATE_DIR})")
             else:
@@ -178,23 +188,23 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(ALERTS.check(os.environ))
             return 0
         if chosen.command == "check-prices":
-            # Options are left out, so the local database needn't be running for hosted prices.
-            with connect(os.environ) as connection:
+            source_type = _source_for(chosen.source)
+            with connect_for(os.environ, _kinds(source_type)) as (_, connection):
                 connection.read_only = True
-                name = chosen_source(os.environ).name
+                name = source_type.name
                 return _show_check("prices", name, check_prices(connection, name))
         if chosen.command == "check-options":
             with open_databases(os.environ) as databases:
                 name = chosen_source(os.environ).name
                 return _show_check("options", name, check_options(databases, name))
         if chosen.command == "simulate":
-            return _simulate(settings, chosen.rule)
+            return _simulate(settings, chosen.rule, _source_for(chosen.source))
         store = open_store(os.environ)
         if chosen.command == "download":
-            source = open_source(os.environ)
-            with connect(os.environ) as connection:
+            source = open_source(_with_source(chosen.source))
+            with connect_for(os.environ, _kinds(source)) as (where, connection):
                 connection.autocommit = True
-                return _download(connection, store, source)
+                return _download(connection, where, store, source)
         if chosen.command == "download-options":
             return _download_options(store, open_source(os.environ))
         with open_databases(os.environ) as databases:
@@ -233,6 +243,19 @@ def main(arguments: Sequence[str] = ()) -> int:
     return 1
 
 
+def _with_source(name: str | None) -> Mapping[str, str]:
+    return os.environ if name is None else {**os.environ, PRICE_SOURCE: name}
+
+
+def _source_for(name: str | None) -> type[PriceSource]:
+    return chosen_source(_with_source(name))
+
+
+def _kinds(source: PriceSource | type[PriceSource]) -> frozenset[type[Instrument]]:
+    """What it has apart from options, which have commands of their own."""
+    return source.offers.instruments - {Option}
+
+
 def _check_costs(settings: Settings) -> int:
     load_account(settings)
     costs = load_costs(settings)
@@ -244,6 +267,9 @@ def _check_costs(settings: Settings) -> int:
     _show_costs(costs, "100 shares at 500.00", share, Decimal(100), Decimal(500), "assumed")
     for size in ("narrow", "wide"):
         _show_costs(costs, "1 option contract at 2.00", option, Decimal(1), Decimal(2), size)
+    if costs.crypto_gap:
+        pair = CryptoPair("TEST", "USDT")
+        _show_costs(costs, "0.5 coins at 3000.00", pair, Decimal("0.5"), Decimal(3000), "assumed")
     return 0
 
 
@@ -260,9 +286,11 @@ def _show_costs(
             _say(f"    {fee.name}: {fee.amount:.4f}")
 
 
-def _download(connection: psycopg.Connection, store: OriginalStore, source: PriceSource) -> int:
+def _download(
+    connection: psycopg.Connection, where: str, store: OriginalStore, source: PriceSource
+) -> int:
     start_downloading(connection, source)
-    _say(f"Downloading from {source.name} into the {place(os.environ).upper()} database.")
+    _say(f"Downloading from {source.name} into the {where.upper()} database.")
     start, end = source.available(datetime.now(UTC))
     instruments = list(source.list_instruments())
     for instrument in instruments:
@@ -350,23 +378,27 @@ def _check_rule(settings: Settings, name: str) -> int:
     return 0
 
 
-def _simulate(settings: Settings, name: str) -> int:
+def _simulate(settings: Settings, name: str, source_type: type[PriceSource]) -> int:
     rule = load_rule(settings, name)
     options = rule.start().trades_options
     account, costs = load_account(settings), load_costs(settings)
     simulator = SIMULATOR()
-    source = chosen_source(os.environ).name
+    source = source_type.name
     _say(f"Testing the rule {name}, version {rule.version}, with {simulator.name}.")
-    _say(f"Prices from {source}. Each share starts with the whole account.")
+    _say(f"Prices from {source}. Each test starts with the whole account.")
     if source == MADE_UP_SOURCE:
         _say("These prices are made up, so the result says nothing about the rule.")
     if settings.private_folder is None:
         _say(f"The account and fees are made-up examples, because {PRIVATE_DIR} isn't set.")
 
-    def test_of(share: Share, prices: Iterable[Price], options: OptionPrices | None = None) -> Test:
+    def test_of(
+        instrument: Share | CryptoPair,
+        prices: Iterable[Price],
+        options: OptionPrices | None = None,
+    ) -> Test:
         return Test(
             rule=rule,
-            instrument=share,
+            instrument=instrument,
             source=source,
             prices=prices,
             account=account,
@@ -378,34 +410,38 @@ def _simulate(settings: Settings, name: str) -> int:
         with open_databases(os.environ) as databases:
             tested = _simulate_options(databases, simulator, source, test_of)
     else:
-        # Options are left out, so the local database needn't be running for hosted prices.
-        with connect(os.environ) as connection:
+        with connect_for(os.environ, _kinds(source_type)) as (_, connection):
             connection.read_only = True
-            tested = _simulate_shares(connection, simulator, source, test_of)
+            tested = _simulate_whole(connection, simulator, source, test_of)
     if not tested:
         return 1
     _say("Every answer was the same when the rule ran again with later prices out of reach.")
     return 0
 
 
-def _simulate_shares(
+def _simulate_whole(
     connection: psycopg.Connection, simulator: Simulator, source: str, test_of: Callable[..., Test]
 ) -> bool:
-    shares = _shares_in(connection, source)
-    if not shares:
-        _say(f"No share prices from {source} are stored. Run `make download` first.")
-    for share in shares:
-        days = UsableDays(checked_days(connection, source, share))
-        result = simulate(simulator, test_of(share, days))
-        _show_days(share, days)
+    """Test a rule that buys shares or coins themselves, and not options on them."""
+    found = [
+        instrument
+        for instrument in instruments_checked(connection, source, options=False)
+        if isinstance(instrument, Share | CryptoPair)
+    ]
+    if not found:
+        _say(f"No share or crypto prices from {source} are stored. Run `make download` first.")
+    for instrument in found:
+        days = UsableDays(checked_days(connection, source, instrument))
+        result = simulate(simulator, test_of(instrument, days))
+        _show_days(instrument, days)
         _show_result(result)
-    return bool(shares)
+    return bool(found)
 
 
 def _simulate_options(
     databases: Databases, simulator: Simulator, source: str, test_of: Callable[..., Test]
 ) -> bool:
-    if databases.options is None:
+    if databases.local is None:
         raise SettingsError("Option prices are in the local database, which isn't set up.")
     for _, connection in databases.each:
         connection.execute("SET default_transaction_read_only = on")
@@ -440,8 +476,8 @@ def _shares_in(connection: psycopg.Connection, source: str) -> list[Share]:
     return [instrument for instrument in found if isinstance(instrument, Share)]
 
 
-def _show_days(share: Share, days: UsableDays) -> None:
-    _say(f"{share.id}, {days.used[0]} to {days.used[-1]}, {len(days.used)} days:")
+def _show_days(instrument: Instrument, days: UsableDays) -> None:
+    _say(f"{instrument.id}, {days.used[0]} to {days.used[-1]}, {len(days.used)} days:")
     for left_out in days.left_out:
         _say(f"  Left out {left_out.day}: {left_out.reason}")
 
@@ -462,7 +498,8 @@ def _show_result(result: Result, indent: str = "  ") -> None:
         )
     lines.append(f"Fees: {sum((fill.fee for fill in fills), Decimal(0)):,.2f}")
     lines.append(f"Gap: {sum((fill.gap_cost for fill in fills), Decimal(0)):,.2f}")
-    held = result.contract.id if result.contract else "shares"
+    whole = "coins" if isinstance(result.instrument, CryptoPair) else "shares"
+    held = result.contract.id if result.contract else whole
     if result.profit is None:
         without = result.cash - result.starting_cash
         lines.append("Profit after both: not known, because of what's still held")
