@@ -42,7 +42,8 @@ beforeEach(() => {
   problem = null;
   sent.length = 0;
   vi.stubEnv("VERCEL", undefined);
-  vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
+    if (address === "/api/exchanges") return Response.json({ accounts: [], possible: ["Fake"] });
     if (problem) return Response.json({ problem }, { status: 503 });
     if (!init?.method) return Response.json(content);
     sent.push([init.method, JSON.parse(String(init.body))]);
@@ -145,6 +146,7 @@ it("opens on the owner's computer with everything it needs", async () => {
   // Without the tests' own providers, so a missing one shows
   render(<MantineProvider>{await WalletForVisitor()}</MantineProvider>);
   expect(await screen.findByRole("table", { name: "Balances" })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "On exchanges" })).toBeInTheDocument();
   vi.mocked(headers).mockResolvedValue(new Headers() as never);
 });
 

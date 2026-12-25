@@ -30,8 +30,8 @@ You can add up to 10 addresses. To compare one with a public explorer, press **C
 - **No price** means that nobody gives one that can be trusted: there's no contract for that token, or its
   price is more than 26 hours old. It's left out of the total, and the page says so.
 
-Coins on other networks, in lending, in pools or on an exchange aren't shown. Bitcoin isn't either, unless
-it's WBTC.
+Coins on other networks, in lending or in pools aren't shown. Bitcoin isn't either, unless
+it's WBTC. For an exchange, see [exchanges.md](exchanges.md).
 
 ## Look for another token
 
