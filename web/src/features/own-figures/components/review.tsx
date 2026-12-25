@@ -15,7 +15,7 @@ import {
   type Texts,
   textsOf,
 } from "../lib/fields";
-import { add, useFigures } from "../lib/figures";
+import { useBook } from "../lib/figures";
 import { NOT_SAVED } from "./entry-form";
 
 export interface Line {
@@ -38,7 +38,8 @@ const restOf = (kind: Kind, value: Kinds[Kind]) => {
 
 /** Shows what was understood before any of it is saved. */
 export function Review({ kind, lines, onDone }: { kind: Kind; lines: Line[]; onDone: () => void }) {
-  const figures = useFigures();
+  const book = useBook();
+  const figures = book.use();
   const settled = orderOf(lines.map(({ texts }) => texts.day ?? ""));
   const [picked, setPicked] = useState<DayOrder | null>(null);
   const [instead, setInstead] = useState("no");
@@ -155,7 +156,7 @@ export function Review({ kind, lines, onDone }: { kind: Kind; lines: Line[]; onD
         <Button
           onClick={() => {
             const values = good.map(({ value }) => value);
-            if (add(kind, values as never[], instead === "yes")) onDone();
+            if (book.add(kind, values as never[], instead === "yes")) onDone();
             else setFailed(true);
           }}
           radius="xl"

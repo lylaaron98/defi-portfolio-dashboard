@@ -16,7 +16,10 @@ export const samplePageData: Omit<PageData, "news" | "results" | "realPools"> = 
   priceData: () => madeUp(samplePriceData()),
   options: () => madeUp(sampleOptions()),
   futures: () => madeUp(sampleFutures()),
-  holdings: () => madeUp(sampleHoldings()),
+  holdings: (shares) =>
+    madeUp(
+      shares ? sampleHoldings(shares, new Date().toISOString().slice(0, 10)) : sampleHoldings(),
+    ),
   loans: () => madeUp(sampleLoans()),
   vaults: () => madeUp(sampleVaults()),
   pools: () => madeUp(samplePools()),

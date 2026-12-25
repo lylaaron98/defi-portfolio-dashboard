@@ -1,5 +1,7 @@
 import { cents } from "@/lib/format";
-import type { Minute } from "./types";
+import type { OwnTrade } from "@/features/own-figures/lib/fields";
+import { minuteEnd } from "./levels";
+import type { Minute, Session } from "./types";
 
 export interface Order {
   /** The last minute that had ended when the order was placed. */
@@ -35,4 +37,36 @@ export function standing(orders: Order[], minutes: Minute[], now: number) {
     waiting: fills.length < orders.length,
     result: cents(cash + holding * minutes[now].close),
   };
+}
+
+type Fill = ReturnType<typeof fillOf>;
+
+/** The simulation in the demo account that practice trades are kept in. */
+export const PRACTICE = "Replay practice";
+
+/** Pairs each order with the earliest one it closed. What's still open is left out. */
+export function tradesFrom(fills: Fill[], { symbol, day }: Pick<Session, "symbol" | "day">) {
+  const open: Fill[] = [];
+  const trades: OwnTrade[] = [];
+  for (const fill of fills) {
+    if (!open.length || open[0].side === fill.side) {
+      open.push(fill);
+      continue;
+    }
+    const first = open.shift()!;
+    const [bought, sold] = fill.side === "sell" ? [first, fill] : [fill, first];
+    trades.push({
+      simulation: PRACTICE,
+      day,
+      boughtAt: minuteEnd(bought.index - 1),
+      soldAt: minuteEnd(sold.index - 1),
+      name: symbol,
+      bought: bought.price,
+      sold: sold.price,
+      shares: SHARES,
+      fees: 2 * FEE,
+      note: "",
+    });
+  }
+  return trades;
 }

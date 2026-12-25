@@ -1,7 +1,7 @@
 # Adding your own figures
 
-Portfolio and Trading show samples until you add your own holdings or simulations. From then on they
-show only yours. The two are never mixed.
+In the Real account, Portfolio and Trading show only the holdings and simulations you add. The Demo account has
+made-up ones, kept apart. See [demo-account.md](demo-account.md).
 
 ## Three ways to add them
 

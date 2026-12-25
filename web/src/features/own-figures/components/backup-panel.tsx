@@ -5,16 +5,7 @@ import { Alert, Button, FileButton, Group, Text } from "@mantine/core";
 import { IconDownload, IconUpload } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { download, textOf } from "../lib/files";
-import {
-  backupOf,
-  type Figures,
-  figuresFrom,
-  removeAll,
-  restore,
-  savedText,
-  today,
-  useFigures,
-} from "../lib/figures";
+import { backupOf, type Figures, figuresFrom, ownBook, today } from "../lib/figures";
 import { NOT_SAVED } from "./entry-form";
 
 const count = ({ holdings, simulations, trades }: Figures) =>
@@ -22,7 +13,7 @@ const count = ({ holdings, simulations, trades }: Figures) =>
 
 /** Saves what's here to a file, brings it back, or clears it. */
 export function BackupPanel({ order = 1 }: { order?: number }) {
-  const figures = useFigures();
+  const figures = ownBook.use();
   const [found, setFound] = useState<Figures | null>(null);
   const [sure, setSure] = useState(false);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -43,7 +34,7 @@ export function BackupPanel({ order = 1 }: { order?: number }) {
     again.current?.();
   };
   const bringBack = (backup: Figures) => {
-    const done = restore(backup);
+    const done = ownBook.restore(backup);
     setFound(null);
     setSaid(done ? { text: "Your backup is back." } : { text: NOT_SAVED, bad: true });
   };
@@ -68,7 +59,7 @@ export function BackupPanel({ order = 1 }: { order?: number }) {
           onClick={() =>
             download(
               `my-figures-${today()}.json`,
-              figures ? backupOf(figures) : (savedText() ?? ""),
+              figures ? backupOf(figures) : (ownBook.savedText() ?? ""),
               "application/json",
             )
           }
@@ -96,7 +87,9 @@ export function BackupPanel({ order = 1 }: { order?: number }) {
               if (!sure) return setSure(true);
               setSure(false);
               setSaid(
-                removeAll() ? { text: "Everything is removed." } : { text: NOT_SAVED, bad: true },
+                ownBook.removeAll()
+                  ? { text: "Everything is removed." }
+                  : { text: NOT_SAVED, bad: true },
               );
             }}
             radius="xl"

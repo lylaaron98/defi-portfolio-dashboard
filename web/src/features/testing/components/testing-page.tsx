@@ -16,10 +16,13 @@ import {
   toneOf,
   wholeDollars,
 } from "@/lib/format";
+import { NothingYet } from "@/features/demo/components/nothing-yet";
+import { ResetDemo } from "@/features/demo/components/reset-demo";
+import { demoTests } from "@/features/demo/lib/demo-books";
 import { AddButton, useFiguresDialog } from "@/features/own-figures/components/add-figures";
 import { Unreadable } from "@/features/own-figures/components/unreadable";
 import { textsOf } from "@/features/own-figures/lib/fields";
-import { useFigures } from "@/features/own-figures/lib/figures";
+import { BookProvider, useFigures } from "@/features/own-figures/lib/figures";
 import { runsFrom } from "@/features/own-figures/lib/own-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { Alert, Anchor, Button, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
@@ -323,30 +326,39 @@ const FINAL_CHECK: Column<TestRun> = {
   show: (run) => (run.own ? null : times(run.finalCheck.uses)),
 };
 
-interface TestingPageProps {
-  runs: RuleTest[];
-  source: string | null;
-  /** On the owner's computer, what the simulator saved. It takes the place of the samples. */
-  saved?: SavedResults;
-}
-
 const SHOWN = [
   { value: "saved", label: "From the simulator" },
   { value: "own", label: "Added by you" },
 ];
 
+/** Made-up test runs, with any simulations added in the demo first. */
+export function DemoTesting({ runs }: { runs: RuleTest[] }) {
+  return (
+    <BookProvider value={demoTests}>
+      <TestingPage demo={runs} />
+    </BookProvider>
+  );
+}
+
+interface TestingPageProps {
+  /** Only in the demo account: the runs it starts with. */
+  demo?: RuleTest[];
+  /** On the owner's computer, what the simulator saved. */
+  saved?: SavedResults | null;
+}
+
 /**
- * The owner's own simulations once they've added any, and samples until then. Never both. On their
- * own computer it's the simulator's results, with a switch to their own.
+ * The owner's own simulations, or a word that there are none. On their own computer it's the
+ * simulator's results, with a switch to their own.
  */
-export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
+export function TestingPage({ demo, saved }: TestingPageProps) {
   const figures = useFigures();
   const { ask, dialog } = useFiguresDialog(["simulations", "trades"]);
   const added = figures ? runsFrom(figures) : [];
   const [shown, setShown] = useState("saved");
-  const showsSaved = saved !== undefined && !(added.length > 0 && shown === "own");
-  const own = added.length > 0 && !showsSaved;
-  const runs: TestRun[] = own ? added : tested;
+  const showsSaved = !!saved && !(added.length > 0 && shown === "own");
+  const own = !demo && !showsSaved;
+  const runs: TestRun[] = [...added, ...(demo ?? [])];
 
   const [asked, setPicked] = useState<string>();
   const picked = runs.some(({ id }) => id === asked) ? asked : runs[0]?.id;
@@ -365,11 +377,13 @@ export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
   const head = (
     <PageHead
       source={
-        showsSaved
-          ? "the results saved on this computer"
-          : own || !figures
-            ? "what you’ve added"
-            : source
+        demo
+          ? null
+          : showsSaved
+            ? "the results saved on this computer"
+            : added.length
+              ? "what you’ve added"
+              : undefined
       }
       title="Trading"
       tools={
@@ -377,13 +391,13 @@ export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
           <AddButton
             onClick={() =>
               ask(
-                own
+                !showsSaved && run?.own
                   ? { kind: "trades", texts: { simulation: run?.rule ?? "" } }
                   : { kind: "simulations" },
               )
             }
           >
-            {own ? "Add trades" : "Add your own"}
+            {!showsSaved && run?.own ? "Add trades" : demo ? "Add a simulation" : "Add your own"}
           </AddButton>
         ) : null
       }
@@ -391,7 +405,7 @@ export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
       How your trading rules would have done on past prices. Nothing here places a real order.
     </PageHead>
   );
-  if (showsSaved) {
+  if (saved && showsSaved) {
     return (
       <Stack gap="xl">
         {head}
@@ -414,7 +428,20 @@ export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
     return (
       <Stack gap="xl">
         {head}
+        {demo ? <ResetDemo /> : null}
         <Unreadable />
+      </Stack>
+    );
+  }
+  if (!runs.length) {
+    return (
+      <Stack gap="xl">
+        {head}
+        <NothingYet title="No simulations yet">
+          Add a simulation and its trades to see how it did. Results from the simulator show here
+          when you run the app on your own computer.
+        </NothingYet>
+        {dialog}
       </Stack>
     );
   }
@@ -422,6 +449,7 @@ export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
   return (
     <Stack gap="xl">
       {head}
+      {demo ? <ResetDemo /> : null}
       {saved ? (
         <SegmentedControl
           aria-label="Which results"
