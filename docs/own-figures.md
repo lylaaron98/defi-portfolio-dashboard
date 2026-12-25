@@ -36,6 +36,10 @@ its name shows US dollars instead. Its tabs are Overview, Holdings, Risk and His
 Nothing about your holdings is sent to get the rates. Prices are the ones you type in, and aren't updated for you
 yet. Your wallet's balances on Wallet aren't in the total yet either.
 
+On your own computer, balances from an exchange you've [connected](exchanges.md) are added too. They're read when the
+page opens and never kept, so they aren't in History. If one can't be read, the page says it isn't in the total. If you
+also typed in the same account, or the same coin with no account, **Worth checking** warns that it may be counted twice.
+
 ## Where they're kept
 
 In the browser you typed them into, and nowhere else. They're never sent to the site, even
