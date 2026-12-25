@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download download-options rebuild live live-sign-in delete-source backup restore web-check
+.PHONY: setup check format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -30,6 +30,12 @@ download: ## Download past prices from the chosen source, or carry on where it s
 download-options: ## The same for options, after the share prices
 	@cd engine && $(RUN) python -m trade_engine download-options
 
+check-prices: ## List every gap and odd price in what's stored, apart from options
+	@cd engine && $(RUN) python -m trade_engine check-prices
+
+check-options: ## The same for options, held up against their share's prices
+	@cd engine && $(RUN) python -m trade_engine check-options
+
 rebuild: ## Make the price table again from the original downloads
 	cd engine && $(RUN) python -m trade_engine rebuild
 
@@ -38,6 +44,12 @@ live: ## Show prices as they change, without storing them: make live NAMES="SPY 
 
 live-sign-in: ## Approve reading live prices, in a browser
 	@cd engine && $(RUN) python -m trade_engine live-sign-in
+
+news: ## Collect official news and send alerts, until stopped
+	@cd engine && $(RUN) python -m trade_engine news
+
+news-test: ## Send a test alert, or say what's left to set up
+	@cd engine && $(RUN) python -m trade_engine news-test
 
 delete-source: ## Delete everything from one source, after asking: make delete-source SOURCE=name
 	@test -n "$(SOURCE)" || { echo "Name the source: make delete-source SOURCE=name"; exit 1; }

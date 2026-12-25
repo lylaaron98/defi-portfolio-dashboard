@@ -63,12 +63,26 @@ this. To add one, see `docs/price-sources.md`.
 Never write opening times anywhere else. VWAP, the previous day's levels and the opening range come from
 `levels.py`, which takes prices one at a time so it can't see a later one. See `docs/price-levels.md`.
 
+## Gaps in the prices
+
+`data_check.py` in `engine/src/trade_engine` gives every missing minute a reason or marks it
+unexplained. A test leaves out each day whose `DayReport.skip` is true. Never fill a gap with another
+price. Its reports hold real prices, so they stay in the data folder. See `docs/data-check.md`.
+
 ## Live prices
 
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
 so no rule or test result uses them. The owner signs in with permission to read prices only, and
 `adapters/moomoo/sign_in.py` refuses anything wider. Never ask for more. The sign-in is saved in
 `sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site, even with sign-in on. See `docs/live-prices.md`.
+
+## News
+
+News sources follow `NewsSource` in `engine/src/trade_engine/news.py`, and alerts follow
+`AlertChannel` in `alerts.py`. The rule against naming a provider outside `adapters` covers them too.
+Each item keeps when it came out and when the engine saw it, and no trading rule may use it before the
+second. The database is only asked when something new arrives, so a hosted one can sleep. The contact
+address only goes to publishers that ask for one. See `docs/news.md`.
 
 ## Real prices in the app
 
@@ -79,7 +93,7 @@ means samples. Every route that gives out real prices must ask it first. See `do
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in
-`web/src/server/page-data`, and only samples exist so far. A page never names a source. Samples are
+`web/src/server/page-data`. News is real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
@@ -108,9 +122,12 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make migrate` | Brings the tables up to date, in every database `.env` has settings for |
 | `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
 | `make download-options` | The same for options, into the local database. Needs the share prices first |
+| `make check-prices`, `make check-options` | Lists every gap and odd price in what's stored |
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
+| `make news` | Collects official news and sends alerts until stopped. `npm run news` in `web/` does the same |
+| `make news-test` | Sends a test alert, or says what's left to set up |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |

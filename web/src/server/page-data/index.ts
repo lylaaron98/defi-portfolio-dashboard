@@ -2,7 +2,7 @@
  * Where every page except Wallet and Markets gets its figures. A page only knows this interface, so
  * a real source can take over one page at a time without the page changing.
  *
- * Only samples exist so far. A real source is for the owner's computer alone: it has to ask
+ * News is real on the owner's computer. The rest are samples so far. A real source is for the owner's computer alone: it has to ask
  * `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show a failure as one.
  * Samples never stand in for real figures.
  */
@@ -17,6 +17,7 @@ import type { Session } from "@/features/replay/lib/types";
 import type { RuleTest } from "@/features/testing/lib/types";
 import type { Loan } from "@/features/loans/lib/loans";
 import type { Vault } from "@/features/vaults/lib/vaults";
+import { news } from "./news";
 import { samplePageData } from "./samples";
 
 export interface Sourced<Data> {
@@ -39,4 +40,4 @@ export interface PageData {
   pools(): Promise<Sourced<Pool[]>>;
 }
 
-export const pageData = (): PageData => samplePageData;
+export const pageData = (): PageData => ({ ...samplePageData, news });

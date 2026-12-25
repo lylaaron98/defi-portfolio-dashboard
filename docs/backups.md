@@ -5,9 +5,10 @@ it into an empty setup.
 
 | In a backup | Not in it |
 | --- | --- |
-| Every price, download record and result, from both databases | Keys and passwords in `.env`. Keep those in a password manager |
-| The original downloads | The live prices sign-in. Run `make live-sign-in` again |
+| Every price, download record, result and piece of news, from both databases | Keys and passwords in `.env`. Keep those in a password manager |
+| The original downloads, for prices and news | The live prices sign-in. Run `make live-sign-in` again |
 | Your private folder | The app's accounts. Run `npm run accounts` again |
+| | Reports on gaps. Run `make check-prices` again |
 | | Figures you added in the browser. See [own-figures.md](own-figures.md) |
 
 ## Your private folder
@@ -65,7 +66,7 @@ a monthly limit on that, so once a week or after a big download is plenty.
 
 ## Restore
 
-A restore never writes over anything. It needs databases with no prices or results in them, and it stops
+A restore never writes over anything. It needs databases with no prices, results or news in them. Stop `make news` first, and it stops
 if a file already here isn't the same as the one in the backup. A file that's the same is left alone.
 
 1. Set up the engine and `.env`, as on a new computer. To replace a damaged local database, make a new one
