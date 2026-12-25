@@ -15,10 +15,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
   useRouter: () => ({ push }),
 }));
-vi.mock("@/features/wallet/hooks/useWallet", () => ({ useWallet: () => ({}) }));
-vi.mock("@/features/wallet/components/ConnectWalletButton", () => ({
-  ConnectWalletButton: () => <button>Connect Wallet</button>,
-}));
 
 const dollars = (text: string | null) => Number(text?.replace(/[$,]/g, ""));
 

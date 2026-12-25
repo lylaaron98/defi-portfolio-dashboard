@@ -14,13 +14,10 @@ import {
   sideOf,
 } from "@/features/dashboard/lib/navigation";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
-import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
-import { useWallet } from "@/features/wallet/hooks/useWallet";
 import { ROUTES } from "@/lib/constants/routes";
 import { useGlide } from "@/lib/motion/use-glide";
 import {
   Avatar,
-  Box,
   Group,
   Popover,
   Select,
@@ -306,19 +303,19 @@ function PageSearch({ menu }: { menu: Menu }) {
   );
 }
 
-function WalletIdentity() {
-  const { address } = useWallet();
+/** Shown in place of the account while sign-in isn't set up. */
+function Guest() {
   return (
     <Group gap="sm" wrap="nowrap">
       <Avatar color="champagne" radius="xl" variant="filled">
-        {address ? address.slice(2, 4).toUpperCase() : "PF"}
+        PF
       </Avatar>
       <Stack gap={0} visibleFrom="sm">
         <Text fw={700} size="sm">
-          {address ? "Connected wallet" : "Guest"}
+          Guest
         </Text>
         <Text c="dimmed" size="xs">
-          {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "No wallet connected"}
+          Sign-in isn’t set up
         </Text>
       </Stack>
     </Group>
@@ -347,10 +344,7 @@ export function DashboardShell({
         <PageSearch menu={menu} />
         <Group className={classes.tools} gap="sm" wrap="nowrap">
           <ThemeSwitch />
-          <Box visibleFrom="sm">
-            <ConnectWalletButton />
-          </Box>
-          {account ? <AccountMenu account={account} /> : <WalletIdentity />}
+          {account ? <AccountMenu account={account} /> : <Guest />}
         </Group>
       </header>
       <Sidebar menu={menu} place={place} side={side} />

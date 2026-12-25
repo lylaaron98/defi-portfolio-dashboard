@@ -6,8 +6,6 @@ import { Dollars } from "@/features/dashboard/components/dollars";
 import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
 import { MarketTickerCard } from "@/features/dashboard/components/market-ticker-card";
 import { CASH, TOKENS } from "@/features/dashboard/lib/sample-wallet";
-import { ConnectWalletButton } from "@/features/wallet/components/ConnectWalletButton";
-import { useWallet } from "@/features/wallet/hooks/useWallet";
 import { Badge, Box, Grid, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { CSSProperties } from "react";
 
@@ -18,7 +16,6 @@ const BALANCES = [
 ];
 
 export function DashboardOverview() {
-  const wallet = useWallet();
   const coins = BALANCES.map(({ token, amount }) => {
     const sample = TOKENS[token];
     // Rounded to the cent first, so the totals add up as shown
@@ -46,11 +43,9 @@ export function DashboardOverview() {
           </Group>
           <Text c="dimmed" maw={620} size="sm">
             A trading-focused home view with balances, quick conversion controls, market snapshots,
-            and payment rails. Every figure is made up, and connecting a wallet doesn’t change them.
+            and payment rails. Every figure is made up.
           </Text>
         </Stack>
-
-        {!wallet.address ? <ConnectWalletButton /> : null}
       </Group>
 
       <Paper

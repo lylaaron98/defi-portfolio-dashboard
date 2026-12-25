@@ -3,7 +3,7 @@ import { ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// Utility to render with all providers (Query, Wallet, etc.)
+// Utility to render with all providers (Query, etc.)
 export function renderWithProviders(ui: ReactNode) {
   const queryClient = new QueryClient();
 
