@@ -33,7 +33,7 @@ from trade_engine.database import HOSTED_URL, connect, open_databases
 from trade_engine.final_check import Part
 from trade_engine.instruments import Option, OptionType, Share
 from trade_engine.originals import Original, open_news_store
-from trade_engine.pools import load_pools
+from trade_engine.pools import load_minutes, load_pools
 from trade_engine.result_store import list_tests, load_test, save_test
 from trade_engine.results import About, Note, NoteKind, Run, RunDay, Trade
 from trade_engine.settings import PRIVATE_DIR, REPOSITORY
@@ -320,12 +320,20 @@ def test_what_pools_charge_comes_back_beside_their_prices(
         " 0.003 FROM engine.instrument WHERE name = %s",
         (f"token:1:{one}", f"token:1:{other}", f"pool:1:{pool}"),
     )
+    local.execute(
+        "INSERT INTO engine.pool_minute SELECT id, 'sample', '2028-01-03', 5, 500, 1.001"
+        " FROM engine.instrument WHERE name = %s",
+        (f"pool:1:{pool}",),
+    )
     before = load_pools(local, 30)
     assert before[0].days
+    held = load_minutes(local, before[0].details)
+    assert held
     path = back_up()
     empty(*pair)
     restore(path)
     assert (load_pools(hosted, 30), load_pools(local, 30)) == ([], before)
+    assert load_minutes(local, before[0].details) == held
     empty(*pair)
     monkeypatch.setenv(HOSTED_URL, "")
     restore(path)

@@ -43,6 +43,10 @@ sell. Shares have one gap, and so does crypto. Options have a narrow and a wide 
 one of them, the file is refused. A crypto fee is usually a percentage, so use `per = "dollar"`: a `rate` of
 0.001 is 0.1%. Prices in USDT are counted as US dollars.
 
+## Swaps and pools
+
+These have their own file, `network.toml`, with a low and a high network fee. See [pool-tests.md](pool-tests.md).
+
 ## What it leaves out
 
 - Today's fees are used for every past date, so a result shows what the rule would cost now.

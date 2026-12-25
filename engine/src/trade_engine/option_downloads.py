@@ -100,7 +100,7 @@ def make_plan(
     start, end = max(_midnight(before), earliest), min(_midnight(last), latest)
     if start >= end or _midnight(first) >= end:
         raise DownloadError(f"{source.name} has no prices for the last full month.")
-    if not_downloaded(shares, source, share, start, end):
+    if not_downloaded(shares, source.name, share, start, end):
         raise DownloadError(
             f"The {share.symbol} share prices for these dates aren't all here, and they decide"
             " which strikes to take. Run `make download` first."
@@ -145,7 +145,7 @@ def download_options(
             chosen = choose(listed, expiry.openings, choice.strikes)
             received = 0
             for option, start in chosen.items():
-                for stretch in not_downloaded(connection, source, option, start, expiry.end):
+                for stretch in not_downloaded(connection, source.name, option, start, expiry.end):
                     received += download(connection, store, source, option, stretch)
             _finish(connection, source, plan.share, expiry.day, choice)
             say(

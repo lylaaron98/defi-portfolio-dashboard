@@ -7,7 +7,7 @@ in use.
 | Name | What it is |
 | --- | --- |
 | `sample` | Made-up prices for SPY and eight of its options, 5 to 7 January 2026. No account or connection needed |
-| `aws_blockchain` | Real prices and trading in four large Uniswap pools on Ethereum. No account needed |
+| `aws_blockchain` | Real prices and trading in six large Uniswap pools on Ethereum. No account needed |
 | `binance` | Real crypto prices by the minute, for ETH and BTC in USDT. No account needed |
 | `massive` | Real US share prices and options by the minute, for QQQ and SPY. Needs your own free account and key |
 
@@ -109,12 +109,17 @@ copy of Ethereum's own records. It's free, needs no account, and nobody can be c
 Its [licence](https://github.com/aws-samples/digital-assets-examples/blob/main/LICENSE) lets anyone keep and
 use the records, with no terms to accept. AWS calls the data experimental, so each day is checked before use.
 
-| Pool, on Uniswap v3 | Fee |
-| --- | --- |
-| ETH and USDC | 0.05% |
-| ETH and USDC | 0.3% |
-| ETH and USDT | 0.05% |
-| WBTC and USDC | 0.3% |
+| Pool | Where | Fee |
+| --- | --- | --- |
+| ETH and USDC | Uniswap v3 | 0.05% |
+| ETH and USDC | Uniswap v3 | 0.3% |
+| ETH and USDT | Uniswap v3 | 0.05% |
+| WBTC and USDC | Uniswap v3 | 0.3% |
+| ETH and USDC | Uniswap v2 | 0.3% |
+| ETH and USDT | Uniswap v2 | 0.3% |
+
+The v3 pools concentrate their money around the current price. The v2 ones spread it across every price, and
+[swaps and positions](pool-tests.md) in those can be simulated.
 
 1. Fill in the `POSTGRES_` settings in `.env`, even if your share prices are hosted. Pool prices are always
    saved in the local database.
@@ -146,7 +151,7 @@ Good to know:
 - The last trades of a minute can take a few seconds to reach everyone, so a price counts as known 12 seconds
   after its minute ends.
 - A minute with no trades is left out. That's normal for a pool, and the check says so.
-- To add a Uniswap v3 pool, add it to `_POOLS` in `engine/src/trade_engine/adapters/aws_blockchain`. Check its
+- To add a Uniswap pool, add it to `_POOLS` in `engine/src/trade_engine/adapters/aws_blockchain`. Check its
   tokens and fee against the record Uniswap left when it was made.
 
 ## Add a source
@@ -159,5 +164,6 @@ Good to know:
 4. If it has options, give their lists through `list_options` and read them with `read_options`. The
    lists are stored with the prices, and `read` gives no prices for them.
 5. Give `Original.request` what was asked for, without the key.
-6. If it has pools, give what each one holds and charges through `describe_pools`. If it wants a credit, or
+6. If it has pools, give their tokens and fee through `describe_pools`, and what a simple one held in each minute
+   through `read_pools`. If it wants a credit, or
    deserves one, put it in `credit`, and the app shows it.

@@ -15,6 +15,8 @@ import pytest
 from aws_blockchain_server import (
     BTC_USDC,
     ETH_USDT,
+    SIMPLE_USDC,
+    SIMPLE_USDT,
     USDC_ETH,
     USDC_ETH_DEAR,
     Row,
@@ -22,6 +24,7 @@ from aws_blockchain_server import (
     data,
     parquet,
     rows,
+    simple_trade,
     trade,
     usual,
 )
@@ -31,6 +34,7 @@ from trade_engine import __main__ as commands
 from trade_engine.adapters.aws_blockchain import AwsBlockchainSource
 from trade_engine.data_check import Kind, check_prices
 from trade_engine.instruments import Pool
+from trade_engine.pools import PoolMinute
 from trade_engine.price_source import SourceError
 from trade_engine.prices import Price, PriceError
 from trade_engine.settings import SettingsError
@@ -40,7 +44,7 @@ type Pair = tuple[psycopg.Connection, psycopg.Connection]
 DAY = timedelta(days=1)
 JAN_1 = datetime(2026, 1, 1, tzinfo=UTC)
 NOON = datetime(2026, 1, 1, 12)  # noqa: DTZ001 (the files' own times have no zone)
-POOLS = {USDC_ETH, USDC_ETH_DEAR, ETH_USDT, BTC_USDC}
+POOLS = {USDC_ETH, USDC_ETH_DEAR, ETH_USDT, BTC_USDC, SIMPLE_USDC, SIMPLE_USDT}
 
 
 def with_only(*trades: tuple[Pool, datetime, int, str]) -> SyntheticBlockchain:
@@ -99,6 +103,83 @@ def test_the_same_trade_twice_is_refused() -> None:
     one = (USDC_ETH, NOON, 1, trade(USDC_ETH, 100, 1))
     with pytest.raises(PriceError, match="twice"):
         fetch(with_only(one, one))
+
+
+SOLD = simple_trade(SIMPLE_USDC, 100, -10)
+
+
+def with_simple(*records: tuple[int, str], at: datetime = NOON) -> SyntheticBlockchain:
+    return with_only(*((SIMPLE_USDC, at, place, content) for place, content in records))
+
+
+def held(server: SyntheticBlockchain, pool: Pool = SIMPLE_USDC) -> list[PoolMinute]:
+    [original] = server.source().fetch(pool, JAN_1, JAN_1 + DAY)
+    return list(AwsBlockchainSource.read_pools(original))
+
+
+@pytest.mark.parametrize("pool", [SIMPLE_USDC, SIMPLE_USDT])
+@pytest.mark.parametrize("coins", [10, -10])
+def test_a_simple_pools_minute_says_what_it_holds(pool: Pool, coins: int) -> None:
+    after, swap = simple_trade(pool, 100, coins)
+    server = with_only((pool, NOON, 5, after), (pool, NOON, 6, swap))
+    [minute], [price] = held(server, pool), fetch(server, pool)
+    assert minute.starts_at == price.starts_at == NOON.replace(tzinfo=UTC)
+    assert minute.base_held == 1000 - coins
+    # Both amounts multiplied only grow by the fee: 0.3% of what came in.
+    if coins < 0:
+        assert minute.quote_held == pytest.approx(Decimal(100_000_000) / Decimal("1009.97"))
+        assert price.volume == 10
+    else:
+        paid = Decimal(100_000 * 10) / 990 / Decimal("0.997")
+        assert minute.quote_held == pytest.approx(100_000 + paid)
+    assert price.close == pytest.approx(minute.price)
+    # These are after Uniswap started to keep a sixth of the growth.
+    whole = (minute.base_held * minute.quote_held / 100_000_000).sqrt()
+    assert float(minute.growth - 1) == pytest.approx(float(whole - 1) * 5 / 6, rel=1e-6)
+
+
+def test_providers_got_every_fee_until_uniswap_kept_a_part() -> None:
+    [original] = (
+        with_simple((5, SOLD[0]), (6, SOLD[1])).source().fetch(SIMPLE_USDC, JAN_1, JAN_1 + DAY)
+    )
+    [after] = AwsBlockchainSource.read_pools(original)
+    content = json.loads(original.body)
+    earlier = 7 * 86400
+    content["trades"] = [[b, place, at - earlier, d] for b, place, at, d in content["trades"]]
+    request = original.request.replace("2026-01-01", "2025-12-25").replace(
+        "2026-01-02", "2025-12-26"
+    )
+    [before] = AwsBlockchainSource.read_pools(
+        replace(original, body=json.dumps(content).encode(), request=request)
+    )
+    assert float(after.growth - 1) == pytest.approx(float(before.growth - 1) * 5 / 6)
+
+
+def test_a_loan_that_is_paid_back_earns_a_fee_and_makes_no_price() -> None:
+    coin, dollars = 10**20, 10**11
+    lent = data(dollars + 300, coin), data(1300, 0, 1000, 0)
+    server = with_simple((5, lent[0]), (6, lent[1]))
+    assert fetch(server, SIMPLE_USDC) == []
+    [minute] = held(server)
+    assert minute.growth > 1
+
+
+@pytest.mark.parametrize(
+    ("records", "problem"),
+    [
+        ([(6, SOLD[1])], "no record of what the pool held"),
+        ([(4, SOLD[0]), (6, SOLD[1])], "no record of what the pool held"),
+        ([(5, data(10**9, 10**9)), (6, data(0, 10, 500, 0))], "more out"),
+        ([(5, data(5, 5)), (6, data(9, 0, 0, 1))], "empty"),
+    ],
+)
+def test_a_simple_pools_records_have_to_agree(records: list[tuple[int, str]], problem: str) -> None:
+    with pytest.raises(PriceError, match=problem):
+        held(with_simple(*records))
+
+
+def test_only_simple_pools_say_what_they_hold() -> None:
+    assert held(SyntheticBlockchain(), USDC_ETH) == []
 
 
 def test_the_original_keeps_each_record_as_published() -> None:
@@ -235,8 +316,13 @@ def test_a_download_goes_a_day_at_a_time_and_carries_on(
         (USDC_ETH_DEAR.id, "ETH", "USDC", Decimal("0.003")),
         (ETH_USDT.id, "ETH", "USDT", Decimal("0.0005")),
         (BTC_USDC.id, "WBTC", "USDC", Decimal("0.003")),
+        (SIMPLE_USDC.id, "ETH", "USDC", Decimal("0.003")),
+        (SIMPLE_USDT.id, "ETH", "USDT", Decimal("0.003")),
     }
-    assert {row[3:5] for row in rows} == {("Uniswap v3", "concentrated liquidity")}
+    assert {row[3:5] for row in rows} == {
+        ("Uniswap v3", "concentrated liquidity"),
+        ("Uniswap v2", "liquidity across all prices"),
+    }
     assert len({row[-1] for row in rows}) == 1
     # Nothing about pools goes in the hosted database.
     assert hosted.execute("SELECT count(*) FROM engine.price").fetchone() == (0,)
@@ -262,15 +348,24 @@ def test_a_rebuild_brings_back_the_details_too(
             " JOIN engine.price USING (instrument_id) ORDER BY name, starts_at"
         ).fetchall()
 
-    before = everything()
+    def held() -> list[tuple[object, ...]]:
+        return local.execute(
+            "SELECT * FROM engine.pool_minute ORDER BY instrument_id, starts_at"
+        ).fetchall()
+
+    before, held_before = everything(), held()
     assert before
+    assert held_before
     local.execute("DELETE FROM engine.pool")
     local.execute("DELETE FROM engine.price")
+    local.execute("DELETE FROM engine.pool_minute")
     assert commands.main(["rebuild"]) == 0
     assert everything() == before
+    assert held() == held_before
     monkeypatch.setattr("builtins.input", lambda _: "aws_blockchain")
     assert commands.main(["delete-source", "aws_blockchain"]) == 0
     assert local.execute("SELECT count(*) FROM engine.pool").fetchone() == (0,)
+    assert held() == []
 
 
 def test_the_app_gets_each_pool_with_its_source(
@@ -290,7 +385,9 @@ def test_the_app_gets_each_pool_with_its_source(
     assert [(pool["tokens"], pool["fee"]) for pool in content["pools"]] == [
         (["ETH", "USDC"], 0.05),
         (["ETH", "USDC"], 0.3),
+        (["ETH", "USDC"], 0.3),
         (["ETH", "USDT"], 0.05),
+        (["ETH", "USDT"], 0.3),
         (["WBTC", "USDC"], 0.3),
     ]
     pool = content["pools"][0]

@@ -13,6 +13,9 @@ import psycopg
 
 from trade_engine.instruments import InstrumentError, Pool, Token, parse_id
 
+ALL_PRICES = "liquidity across all prices"
+"""The `type` of a simple pool, whose money is always spread across every price."""
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PoolDetails:
@@ -37,6 +40,25 @@ class PoolDetails:
             raise InstrumentError("A pool and its tokens are all on one blockchain.")
         if self.base == self.quote:
             raise InstrumentError("A pool holds two different tokens.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PoolMinute:
+    """What a pool that spreads its money across all prices held after a minute with trades."""
+
+    pool: Pool
+    source: str
+    starts_at: datetime
+    base_held: Decimal
+    quote_held: Decimal
+    growth: Decimal
+    """What the minute's fees multiplied each provider's part of the pool by, such as 1.000001.
+    A fee that the exchange keeps isn't in it."""
+
+    @property
+    def price(self) -> Decimal:
+        """What one of the first token is worth in the second."""
+        return self.quote_held / self.base_held
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +110,63 @@ def save_pools(connection: psycopg.Connection, pools: Iterable[PoolDetails]) -> 
                     details.pool.id,
                 ),
             )
+
+
+def save_minutes(connection: psycopg.Connection, minutes: Iterable[PoolMinute]) -> None:
+    """Save what each pool held. Saving a minute again replaces it."""
+    rows = [
+        (each.pool.id, each.source, each.starts_at, each.base_held, each.quote_held, each.growth)
+        for each in minutes
+    ]
+    if not rows:
+        return
+    with connection.transaction():
+        connection.execute(
+            "INSERT INTO engine.instrument (name) SELECT unnest(%s::text[])"
+            " ON CONFLICT (name) DO NOTHING",
+            (sorted({row[0] for row in rows}),),
+        )
+        connection.execute(
+            "INSERT INTO engine.pool_minute"
+            " (instrument_id, source, starts_at, base_held, quote_held, growth)"
+            " SELECT id, source, starts_at, base_held, quote_held, growth"
+            " FROM unnest(%s::text[], %s::text[], %s::timestamptz[], %s::numeric[],"
+            " %s::numeric[], %s::numeric[])"
+            " AS new (name, source, starts_at, base_held, quote_held, growth)"
+            " JOIN engine.instrument USING (name)"
+            " ON CONFLICT (instrument_id, source, starts_at) DO UPDATE"
+            " SET (base_held, quote_held, growth)"
+            " = (excluded.base_held, excluded.quote_held, excluded.growth)",
+            [list(column) for column in zip(*rows, strict=True)],
+        )
+
+
+def load_minutes(
+    connection: psycopg.Connection,
+    details: PoolDetails,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[PoolMinute]:
+    """In order, from `start` up to, but not including, `end`. Without them, everything."""
+    rows = connection.execute(
+        "SELECT starts_at, base_held, quote_held, growth FROM engine.pool_minute"
+        " JOIN engine.instrument ON id = instrument_id"
+        " WHERE name = %(name)s AND source = %(source)s"
+        " AND (%(start)s::timestamptz IS NULL OR starts_at >= %(start)s)"
+        " AND (%(end)s::timestamptz IS NULL OR starts_at < %(end)s) ORDER BY starts_at",
+        {"name": details.pool.id, "source": details.source, "start": start, "end": end},
+    ).fetchall()
+    return [
+        PoolMinute(
+            pool=details.pool,
+            source=details.source,
+            starts_at=starts_at,
+            base_held=base,
+            quote_held=quote,
+            growth=growth,
+        )
+        for starts_at, base, quote, growth in rows
+    ]
 
 
 def load_pools(connection: psycopg.Connection, days: int) -> list[StoredPool]:
