@@ -2,6 +2,8 @@
 import { priceOption, RATE } from "@/features/options/lib/pricing";
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
 import { samplePrice, SESSION } from "@/features/prices/lib/sample-prices";
+import { afterCosts, summarise } from "@/features/testing/lib/results";
+import type { Trust } from "@/features/testing/lib/trust";
 import type { RuleTest } from "@/features/testing/lib/types";
 import { cents } from "@/lib/format";
 import { seeded, tradingDays } from "./made-up";
@@ -23,6 +25,8 @@ interface Plan {
   /** Out of ten trades, how many get the better of two made-up tries, or the worse if below 0. */
   luck: number;
   uses: number;
+  /** Made-up counts. `best` is how lucky the best of that many tries is, in standard deviations. */
+  tried: { tries: number; byRule: number; separate: number; best: number };
 }
 
 const PLANS: Plan[] = [
@@ -36,6 +40,7 @@ const PLANS: Plan[] = [
     seed: 11,
     luck: 4,
     uses: 1,
+    tried: { tries: 14, byRule: 3, separate: 9.2, best: 1.5 },
   },
   {
     id: "a3-qqq",
@@ -47,6 +52,7 @@ const PLANS: Plan[] = [
     seed: 29,
     luck: -5,
     uses: 0,
+    tried: { tries: 5, byRule: 3, separate: 3.8, best: 1.02 },
   },
   {
     id: "b1-qqq",
@@ -58,6 +64,7 @@ const PLANS: Plan[] = [
     seed: 47,
     luck: 6,
     uses: 0,
+    tried: { tries: 1, byRule: 1, separate: 1, best: 0 },
   },
   {
     id: "c2-spy",
@@ -69,6 +76,7 @@ const PLANS: Plan[] = [
     seed: 5,
     luck: 7,
     uses: 0,
+    tried: { tries: 14, byRule: 2, separate: 9.2, best: 1.5 },
   },
 ];
 
@@ -119,6 +127,34 @@ function trade(plan: Plan, dayIndex: number, number: number, random: () => numbe
   };
 }
 
+/** The engine's sums in `trust.py`, but as if the daily results were normally distributed. */
+function trust({ tried: { best, ...counts } }: Plan, trades: Trade[], days: string[]): Trust {
+  const gaps = (["narrow", "wide"] as const).map((gap) => {
+    const { profit, tooFew } = summarise(trades, gap);
+    const made = new Map(days.map((day) => [day, 0]));
+    for (const each of trades) {
+      made.set(each.day, (made.get(each.day) ?? 0) + afterCosts(each, gap));
+    }
+    const middle = profit / days.length;
+    const swing = Math.sqrt([...made.values()].reduce((sum, day) => sum + (day - middle) ** 2, 0));
+    const alone = 1.645 * swing;
+    return { profit, tooFew, bar: { luck: best * swing, alone, needed: alone + best * swing } };
+  });
+  const verdict = gaps.some(({ tooFew }) => tooFew)
+    ? "too little"
+    : gaps.some(({ profit }) => profit <= 0)
+      ? "lost"
+      : gaps.some(({ profit, bar }) => profit < bar.needed)
+        ? "not enough"
+        : "practice";
+  return {
+    ...counts,
+    verdict,
+    days: days.length,
+    bars: gaps.map(({ tooFew, bar }) => (tooFew ? null : bar)),
+  };
+}
+
 export function sampleRuns(): RuleTest[] {
   const usable = DAYS.length - KEPT_APART;
   return PLANS.map((plan) => {
@@ -144,6 +180,7 @@ export function sampleRuns(): RuleTest[] {
       from: DAYS[1],
       to: DAYS[usable - 1],
       finalCheck: { from: DAYS[usable], to: DAYS[DAYS.length - 1], uses: plan.uses },
+      trust: trust(plan, trades, DAYS.slice(1, usable)),
       trades,
     };
   });

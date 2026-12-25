@@ -40,6 +40,14 @@ const shares = {
   to: "2028-01-05",
   final: { from: "2028-01-06", to: "2028-01-06" },
   runs: [run("assumed", 145.76)],
+  trust: {
+    verdict: "not enough",
+    days: 250,
+    tries: 14,
+    byRule: 3,
+    separate: 9.2,
+    bars: [{ luck: 210.4, alone: 230.6, needed: 441 }] as (object | null)[],
+  },
 };
 const options = {
   ...shares,
@@ -47,6 +55,7 @@ const options = {
   rule: "made_up_options",
   options: true,
   runs: [run("narrow", 121.27, 12), run("wide", -116.27, 11)],
+  trust: { ...shares.trust, verdict: "too little", bars: [null, null] },
 };
 
 const trade = {
@@ -148,6 +157,46 @@ it("shows both gaps of an option result side by side, as estimates", async () =>
   expect(screen.getByText("Wide gap: SYNTHETIC reason")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("radio", { name: "Wide gap" }));
   expect(screen.getByRole("table", { name: /^Trades by/ })).toHaveTextContent("−$9.00");
+});
+
+it("says how far to trust a result, and how many tries it took", async () => {
+  await show({ result: "7" });
+  const panel = screen.getByRole("region", { name: "How far to trust it" });
+  expect(panel).toHaveTextContent("Not enough evidenceLuck could explain this result.");
+  expect(panel).toHaveTextContent(
+    "There were 14 tries on these dates, 3 by this rule and 11 by others.",
+  );
+  expect(panel).toHaveTextContent("together they count as about 9.");
+  expect(within(panel).getByText("It needs").nextElementSibling).toHaveTextContent("$441");
+  expect(within(panel).getByText("As the only try").nextElementSibling).toHaveTextContent("$231");
+  const table = screen.getByRole("table", { name: "QQQ, practice, 3 Jan 2028 to 5 Jan 2028" });
+  expect(within(table).getAllByText("Not enough evidence")).toHaveLength(2);
+});
+
+it("shows no bar with too little to go by, and doesn't mark down the only try", async () => {
+  const { unmount } = await show({ result: "8" });
+  let panel = screen.getByRole("region", { name: "How far to trust it" });
+  expect(panel).toHaveTextContent("Too little to judge");
+  expect(panel).toHaveTextContent("the worse of the two gaps");
+  expect(within(panel).queryByText("It needs")).not.toBeInTheDocument();
+  unmount();
+  const trust = { ...shares.trust, tries: 1, byRule: 1, separate: 1, verdict: "held up" };
+  answers.set("/result?number=7", [{ ...shares, trust, ...more, details: [detail("assumed")] }]);
+  await show({ result: "7" });
+  panel = screen.getByRole("region", { name: "How far to trust it" });
+  expect(panel).toHaveTextContent("Held up so far");
+  expect(panel).toHaveTextContent("the only version tried on these dates");
+  expect(within(panel).queryByText("As the only try")).not.toBeInTheDocument();
+});
+
+it("shows both gaps of an option result against what each needs", async () => {
+  const [bar] = shares.trust.bars;
+  const trust = { ...shares.trust, bars: [bar, { luck: 220, alone: 240, needed: 460 }] };
+  const details = [detail("narrow"), detail("wide")];
+  answers.set("/result?number=8", [{ ...options, trust, ...more, details }]);
+  await show({ result: "8" });
+  const table = screen.getByRole("table", { name: "What it takes to stand out from luck" });
+  expect(within(table).getByRole("row", { name: /It needs/ })).toHaveTextContent("$441$460");
 });
 
 it("shows each trade's stored prices in New York time, and counts the final checks", async () => {

@@ -1,6 +1,7 @@
 """Saved results as the app gets them. The numbers are rounded to binary ones, only to be shown."""
 
 from collections.abc import Sequence
+from dataclasses import asdict
 from decimal import Decimal
 from itertools import groupby
 from typing import Any
@@ -17,27 +18,31 @@ from trade_engine.results import (
     positions,
     starting_cash,
 )
+from trade_engine.trust import Trust, overall
 
 TRADES_SHOWN = 500
 """The latest ones. `make result` shows them all."""
 
 
-def tests_content(found: Sequence[Saved]) -> dict[str, Any]:
+def tests_content(found: Sequence[Saved], trusts: Sequence[Trust]) -> dict[str, Any]:
     groups: dict[tuple[object, ...], int] = {}
     tests = []
-    for _, each in groupby(found, lambda saved: saved.number):
-        pair = list(each)
+    for _, each in groupby(zip(found, trusts, strict=True), lambda each: each[0].number):
+        pair, judged = zip(*each, strict=True)
         group = groups.setdefault(alike(pair[0].about), len(groups) + 1)
-        tests.append({**_outline(pair), "group": group})
+        tests.append({**_outline(pair, judged), "group": group})
     return {"tests": tests}
 
 
 def test_content(
-    tested: Sequence[tuple[Saved, Run]], used: Uses, problems: Sequence[str]
+    tested: Sequence[tuple[Saved, Run]],
+    used: Uses,
+    problems: Sequence[str],
+    trusts: Sequence[Trust],
 ) -> dict[str, Any]:
     first = tested[0][1]
     return {
-        **_outline([saved for saved, _ in tested]),
+        **_outline([saved for saved, _ in tested], trusts),
         "uses": {
             "final": used.final,
             "byRule": used.final_by_rule,
@@ -53,7 +58,7 @@ def test_content(
     }
 
 
-def _outline(pair: Sequence[Saved]) -> dict[str, Any]:
+def _outline(pair: Sequence[Saved], trusts: Sequence[Trust]) -> dict[str, Any]:
     about = pair[0].about
     return {
         "number": pair[0].number,
@@ -69,6 +74,20 @@ def _outline(pair: Sequence[Saved]) -> dict[str, Any]:
         "to": f"{about.last - MINUTE:%Y-%m-%d}",
         "final": {"from": about.final[0].isoformat(), "to": about.final[1].isoformat()},
         "runs": [{"gap": saved.about.gap.value, **_totals(saved.totals)} for saved in pair],
+        "trust": _trust(trusts),
+    }
+
+
+def _trust(trusts: Sequence[Trust]) -> dict[str, Any]:
+    worst = overall(trusts)
+    return {
+        "verdict": worst.verdict.value,
+        "days": worst.days,
+        "tries": worst.tries,
+        "byRule": worst.by_rule,
+        "separate": worst.separate,
+        # One for each run, in the same order.
+        "bars": [asdict(trust.bar) if trust.bar else None for trust in trusts],
     }
 
 

@@ -1,5 +1,6 @@
 """Saves results in the main database, reads them back, and finds the prices they used."""
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,6 +20,7 @@ from trade_engine.instruments import Instrument, Share, parse_id
 from trade_engine.price_store import instrument_ids
 from trade_engine.results import MINUTE, About, Note, NoteKind, Run, RunDay, Totals, Trade, totals
 from trade_engine.simulator import Settled
+from trade_engine.trust import Judge, Tried, Trust
 
 # The result's own columns that hold its totals, in the same words.
 _TOTALS = tuple(Totals.__dataclass_fields__)
@@ -34,6 +36,8 @@ class Saved:
     about: About
     totals: Totals
     """As they were worked out when it was saved."""
+    run: int
+    """This run's own number. The first run of a test has the test's."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +117,36 @@ def uses(connection: psycopg.Connection, about: About) -> Uses:
     ).fetchone()
     assert row is not None  # noqa: S101
     return Uses(*row)
+
+
+def trust_in(connection: psycopg.Connection, found: Sequence[Saved]) -> list[Trust]:
+    """How far to trust each of these, going by every try that's saved now, later ones too."""
+    if not found:
+        return []
+    tries = _load_tries(connection, {saved.about.instrument.id for saved in found})
+    judge = Judge(tries.values())
+    return [judge.judge(tries[saved.run], saved.totals, saved.about.part) for saved in found]
+
+
+def _load_tries(connection: psycopg.Connection, names: set[str]) -> dict[int, Tried]:
+    rows = connection.execute(
+        "SELECT run.id, rule, rule_version, settings, name, source, gap,"
+        " array_agg(day ORDER BY day), array_agg(worth::float8 ORDER BY day)"
+        " FROM engine.run JOIN engine.instrument ON instrument.id = instrument_id"
+        " JOIN engine.run_day ON run_id = run.id"
+        " WHERE name = ANY(%s) GROUP BY run.id, name ORDER BY run.id",
+        (list(names),),
+    )
+    tries = {}
+    for number, rule, version, settings, name, source, gap, days, worths in rows:
+        before = [float(settings["account"]["starting_cash"]), *worths]
+        tries[number] = Tried(
+            rule=rule,
+            way=(version, json.dumps(settings, sort_keys=True)),
+            pool=(name, source, gap),
+            days={day: worth - was for day, was, worth in zip(days, before, worths, strict=False)},
+        )
+    return tries
 
 
 type Moment = tuple[Instrument, datetime]
@@ -316,6 +350,7 @@ def _outline(row: Mapping[str, Any]) -> Saved:
         made_at=row["started_at"],
         about=about,
         totals=Totals(**{name: row[name] for name in _TOTALS}),
+        run=row["id"],
     )
 
 

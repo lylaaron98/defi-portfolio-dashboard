@@ -1,5 +1,6 @@
 /** Results the engine saved, as it sends them. Every total was worked out there. */
 import { z } from "zod";
+import { trustSchema } from "./trust";
 
 const moment = z.iso.datetime({ offset: true });
 const day = z.iso.date();
@@ -38,6 +39,7 @@ const outline = z.object({
       }),
     )
     .min(1),
+  trust: trustSchema,
 });
 
 const leg = z.object({ at: moment, lastTrade: z.number(), price: z.number() });

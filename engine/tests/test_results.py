@@ -45,6 +45,7 @@ from trade_engine.result_store import (
     save_test,
     settled_with,
     stored_closes,
+    trust_in,
     uses,
 )
 from trade_engine.results import NoteKind, Run, positions, record, totals
@@ -159,7 +160,13 @@ def option_runs(folder: Path) -> tuple[list[Run], list[Price]]:
 
 def show(connection: psycopg.Connection, number: int) -> str:
     tested = load_test(connection, number)
-    return "\n".join(describe_test(tested, uses(connection, tested[0][0].about)))
+    trusts = trust_in(connection, [saved for saved, _ in tested])
+    return "\n".join(describe_test(tested, uses(connection, tested[0][0].about), trusts))
+
+
+def listed(connection: psycopg.Connection) -> list[str]:
+    found = list_tests(connection)
+    return list(compare(found, trust_in(connection, found)))
 
 
 def test_options_show_both_gaps_side_by_side_as_estimates(
@@ -174,9 +181,9 @@ def test_options_show_both_gaps_side_by_side_as_estimates(
     assert lines["Held to expiry"] == ["1", "1"]
     assert lines["Finished trades"] == ["1", "1"]
     # In the list they're next to each other, under one heading.
-    listed = list(compare(list_tests(database)))
-    assert "Both are estimates, because the real gap isn't known." in listed[2]
-    assert ("narrow" in listed[4], "wide" in listed[5]) == (True, True)
+    lines_listed = listed(database)
+    assert "Both are estimates, because the real gap isn't known." in lines_listed[2]
+    assert ("narrow" in lines_listed[4], "wide" in lines_listed[5]) == (True, True)
 
 
 def test_shares_have_one_gap(tmp_path: Path, database: psycopg.Connection) -> None:
@@ -251,7 +258,7 @@ def test_each_price_a_result_used_is_found_and_a_change_is_noticed(
     (problem,) = check_lines(tested, stored_closes(databases, "sample", wanted))
     assert "aren't stored now" in problem
 
-    wrong = Saved(1, saved.made_at, saved.about, replace(saved.totals, profit=Decimal(1000)))
+    wrong = Saved(1, saved.made_at, saved.about, replace(saved.totals, profit=Decimal(1000)), 1)
     (problem,) = check_lines([(wrong, run)], closes | dict.fromkeys(wanted, Decimal(101)))[:1]
     assert "profit was saved as 1000, but its trades make 145.76" in problem
 
@@ -267,7 +274,7 @@ def test_fewer_than_30_trades_gives_a_warning(
     assert totals(run).trades == trades
     shown = show(database, save_test(database, [run]))
     assert ("WARNING: too few to judge" in shown) == warned
-    assert ("too few to judge" in "\n".join(compare(list_tests(database)))) == warned
+    assert ("too few to judge" in "\n".join(listed(database))) == warned
 
 
 # The final check
@@ -354,16 +361,16 @@ def test_only_results_tested_in_the_same_way_share_a_heading(
     other_settings = record(simulate(PlainSimulator(), dearer), dearer, Part.PRACTICE, LATER)
     for each in (run, other_rule, other_settings):
         save_test(database, [each])
-    listed = list(compare(list_tests(database)))
-    headings = [line for line in listed if line.startswith("QQQ")]
+    lines = listed(database)
+    headings = [line for line in lines if line.startswith("QQQ")]
     assert [heading.split()[-1] for heading in headings] == ["1", "2"]
-    after = listed.index(headings[1])
-    assert "mine" in "".join(listed[after + 2 : after + 4])
-    assert "other" in "".join(listed[after + 2 : after + 4])
-    assert listed[-1].startswith("Different settings")
+    after = lines.index(headings[1])
+    assert "mine" in "".join(lines[after + 2 : after + 4])
+    assert "other" in "".join(lines[after + 2 : after + 4])
+    assert lines[-1].startswith("Different settings")
     assert [saved.about.rule for saved in list_tests(database, "other")] == ["other"]
     # Nothing here shows how much is in the account.
-    assert "10,000" not in "\n".join(listed)
+    assert "10,000" not in "\n".join(lines)
 
 
 # The commands

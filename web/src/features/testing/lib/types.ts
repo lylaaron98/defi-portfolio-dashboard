@@ -1,4 +1,5 @@
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
+import type { Trust } from "./trust";
 
 /** The assumed distance between the price to buy and the price to sell. Every option test uses both. */
 export type Gap = "narrow" | "wide";
@@ -38,6 +39,7 @@ export interface RuleTest extends Run {
   to: string;
   /** The most recent dates, kept apart for a last check. */
   finalCheck: { from: string; to: string; uses: number };
+  trust: Trust;
 }
 
 /** One that the owner added. */

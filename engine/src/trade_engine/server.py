@@ -42,7 +42,7 @@ from trade_engine.pools import StoredPool, load_pools
 from trade_engine.price_source import SourceError
 from trade_engine.result_content import test_content, tests_content
 from trade_engine.result_report import check_lines
-from trade_engine.result_store import list_tests, load_test, stored_now, uses
+from trade_engine.result_store import list_tests, load_test, stored_now, trust_in, uses
 from trade_engine.settings import SettingsError, load_settings
 from trade_engine.simulator import SimulatorError
 from trade_engine.wallets import (
@@ -235,7 +235,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
 
     def _results(self) -> None:
-        self._from_results(lambda connection: tests_content(list_tests(connection)))
+        self._from_results(_all_results)
 
     def _result(self, number: str) -> None:
         if not _NUMBER.fullmatch(number):
@@ -248,7 +248,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return None
             closes = stored_now(self.server.env, connection, tested)
             used = uses(connection, tested[0][0].about)
-            return test_content(tested, used, check_lines(tested, closes))
+            trusts = trust_in(connection, [saved for saved, _ in tested])
+            return test_content(tested, used, check_lines(tested, closes), trusts)
 
         self._from_results(read)
 
@@ -382,6 +383,11 @@ def _quote_content(quote: Quote) -> dict[str, Any]:
         "bid": None if quote.bid is None else float(quote.bid),
         "ask": None if quote.ask is None else float(quote.ask),
     }
+
+
+def _all_results(connection: psycopg.Connection) -> dict[str, Any]:
+    found = list_tests(connection)
+    return tests_content(found, trust_in(connection, found))
 
 
 def _news_content(connection: psycopg.Connection) -> dict[str, Any]:

@@ -103,6 +103,9 @@ Every test of a rule is saved, through `record` in `results.py` and `save_test` 
 latest quarter of the dates is kept for a final check, and each use is counted: never read or show those
 dates another way. Totals are only worked out in `results.py`. See `docs/results.md`.
 
+Every result is shown with how far to trust it, which `trust.py` works out from every try saved so far. Never show it
+as a score or a forecast, and never leave tries out of the count. See `docs/trust.md`.
+
 ## Fees and the gap
 
 Fees and the assumed gap between bid and ask are in `costs.toml` in the private folder, read by `costs.py`. Never
