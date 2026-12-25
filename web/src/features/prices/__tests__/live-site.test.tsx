@@ -174,22 +174,23 @@ describe("shares beyond the two funds", () => {
     show(<PricesPage />);
     await openTab("Watchlist");
     expect(await screen.findByText(/Not allowed\./)).toBeInTheDocument();
+    await openTab("My list");
     expect(screen.getByText(/Nothing here yet/)).toBeInTheDocument();
     await openTab("Chart");
     await user.type(screen.getByRole("combobox", { name: /Look up/ }), "apple");
     await user.click(await screen.findByRole("option", { name: /AAPL/, hidden: true }));
     await user.click(screen.getByRole("button", { name: "Add to my list" }));
-    await openTab("Watchlist");
+    await openTab("My list");
     const table = await screen.findByRole("table", { name: "My list" });
     expect(table).toHaveTextContent("Made-up Apple");
     expect(localStorage.getItem("own-watchlist")).toContain("AAPL");
     await openTab("Chart");
     await user.click(screen.getByRole("button", { name: "Remove from my list" }));
-    await openTab("Watchlist");
+    await openTab("My list");
     expect(screen.getByText(/Nothing here yet/)).toBeVisible();
   });
 
-  it("shows a saved share at once, beside moomoo's own lists", async () => {
+  it("shows a saved share at once on its own tab, apart from moomoo's lists", async () => {
     watchlists = (url) =>
       Response.json(
         url.includes("name=")
@@ -204,7 +205,10 @@ describe("shares beyond the two funds", () => {
     const mine = await screen.findByRole("table", { name: "My list" });
     expect(mine).toBeVisible();
     await waitFor(() => expect(mine).toHaveTextContent(/Made-up Apple.*\$210\.00/));
+    expect(mine).not.toHaveTextContent("MSFT");
+    await openTab("Watchlist");
     expect(await screen.findByRole("table", { name: "Moomoo list" })).toHaveTextContent("MSFT");
+    expect(screen.queryByRole("table", { name: "My list" })).not.toBeInTheDocument();
     // Both lists' prices are asked for, the saved ones first
     await waitFor(() => expect(symbols).toBe("QQQ,SPY,AAPL,MSFT"));
   });

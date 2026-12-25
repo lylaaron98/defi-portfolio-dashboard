@@ -14,6 +14,7 @@ export const TABS = {
     { id: "chart", label: "Chart" },
     { id: "compare", label: "Compare" },
     { id: "history", label: "History" },
+    { id: "mine", label: "My list", sometimes: true },
     { id: "watchlist", label: "Watchlist", sometimes: true },
   ],
   [ROUTES.OPTIONS]: [

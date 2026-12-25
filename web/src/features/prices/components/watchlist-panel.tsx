@@ -57,79 +57,78 @@ function ShareTable({ label, empty, shares, live, picked, onPick }: ShareTablePr
   );
 }
 
-interface WatchlistPanelsProps extends Pick<ShareTableProps, "live" | "picked" | "onPick"> {
+interface PanelProps extends Pick<ShareTableProps, "live" | "picked" | "onPick"> {
   watchlist: FollowedList;
-  /** Where the other lists are kept, as the page names it. */
-  source: string;
 }
 
-/**
- * The list kept here, then the ones at the source. They're apart, so a share added here is never hidden
- * behind another list. Picking one opens its chart.
- */
-export function WatchlistPanels({ watchlist, source, ...table }: WatchlistPanelsProps) {
-  const { name, names, choose, own, shares, lasts, others, loading, problem } = watchlist;
+/** The list kept in this browser. Picking a share opens its chart. */
+export function MyListPanel({ watchlist: { own, lasts }, ...table }: PanelProps) {
   return (
-    <>
-      <Panel
-        note="Shares you added here, saved in this browser only. Pick one to see its chart. The change is since the last 16:00 price from an earlier day."
-        title="My list"
-      >
+    <Panel
+      note="Shares you added here, saved in this browser only. Pick one to see its chart. The change is since the last 16:00 price from an earlier day."
+      title="My list"
+    >
+      <ShareTable
+        {...table}
+        empty="Nothing here yet. Look up a share on the Chart tab, then press “Add to my list”."
+        label="My list"
+        shares={own}
+      />
+      {lasts ? null : (
+        <Text role="alert" size="sm">
+          This browser won’t save your list, so it’s lost when you close the page. Private browsing
+          or blocked site data can cause this.
+        </Text>
+      )}
+    </Panel>
+  );
+}
+
+/** The lists at the source, which is named as the page names it. Picking a share opens its chart. */
+export function WatchlistPanel({ watchlist, source, ...table }: PanelProps & { source: string }) {
+  const { name, names, choose, shares, others, loading, problem } = watchlist;
+  return (
+    <Panel
+      note={`Read from your ${source} account. To change these, use ${source}’s own app. Pick a share to see its chart.`}
+      title={`${source} lists`}
+      tools={
+        name === null ? null : (
+          <Select
+            allowDeselect={false}
+            aria-label={`Which ${source} list`}
+            data={names}
+            onChange={(next) => next && choose(next)}
+            radius="xl"
+            value={name}
+            w={220}
+          />
+        )
+      }
+    >
+      {problem ? (
+        <Text c="dimmed" role="alert" size="sm">
+          {problem}
+        </Text>
+      ) : loading ? (
+        <Skeleton height={180} radius="lg" />
+      ) : (
         <ShareTable
           {...table}
-          empty="Nothing here yet. Look up a share on the Chart tab, then press “Add to my list”."
-          label="My list"
-          shares={own}
-        />
-        {lasts ? null : (
-          <Text role="alert" size="sm">
-            This browser won’t save your list, so it’s lost when you close the page. Private
-            browsing or blocked site data can cause this.
-          </Text>
-        )}
-      </Panel>
-
-      {loading || problem || name !== null ? (
-        <Panel
-          note={`Read from your ${source} account. To change these, use ${source}’s own app.`}
-          order={2}
-          title={`${source} lists`}
-          tools={
-            name === null ? null : (
-              <Select
-                allowDeselect={false}
-                aria-label={`Which ${source} list`}
-                data={names}
-                onChange={(next) => next && choose(next)}
-                radius="xl"
-                value={name}
-                w={220}
-              />
-            )
+          empty={
+            name === null
+              ? `Your ${source} account has no lists.`
+              : "No US shares or funds on this list."
           }
-        >
-          {problem ? (
-            <Text c="dimmed" role="alert" size="sm">
-              {problem}
-            </Text>
-          ) : loading ? (
-            <Skeleton height={180} radius="lg" />
-          ) : (
-            <ShareTable
-              {...table}
-              empty="No US shares or funds on this list."
-              key={name}
-              label={`${source} list`}
-              shares={shares}
-            />
-          )}
-          {others ? (
-            <Text c="dimmed" size="xs">
-              {others} more on this list can’t be shown here. Only US shares and funds are.
-            </Text>
-          ) : null}
-        </Panel>
+          key={name}
+          label={`${source} list`}
+          shares={shares}
+        />
+      )}
+      {others ? (
+        <Text c="dimmed" size="xs">
+          {others} more on this list can’t be shown here. Only US shares and funds are.
+        </Text>
       ) : null}
-    </>
+    </Panel>
   );
 }

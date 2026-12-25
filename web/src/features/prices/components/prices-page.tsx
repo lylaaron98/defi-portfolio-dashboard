@@ -50,7 +50,7 @@ import { HistoryPanels } from "./history-panels";
 import { PriceChart } from "./price-chart";
 import classes from "./prices-page.module.css";
 import { ShareSearch } from "./share-search";
-import { WatchlistPanels } from "./watchlist-panel";
+import { MyListPanel, WatchlistPanel } from "./watchlist-panel";
 
 const RANGE_NAMES: Record<Range, string> = {
   "1d": "1D",
@@ -331,6 +331,11 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const share = { symbol, name: isSample(symbol) ? FULL_NAMES[symbol] : name };
   const kept = watchlist.own.some((each) => each.symbol === symbol);
 
+  const pickFromList = (picked: Share) => {
+    pick(picked);
+    openTab(ROUTES.MARKETS, "chart");
+  };
+
   const search = asks ? <ShareSearch label="Look up a US share or fund" onPick={pick} /> : null;
 
   return (
@@ -423,7 +428,7 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
                       ) : null}
                       {asks && kept ? (
                         <Button
-                          onClick={() => openTab(ROUTES.MARKETS, "watchlist")}
+                          onClick={() => openTab(ROUTES.MARKETS, "mine")}
                           radius="xl"
                           size="xs"
                           variant="subtle"
@@ -484,14 +489,20 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
               <HistoryPanels asks={asks} onPick={setSymbol} symbol={symbol} />
             </>
           ),
+          mine:
+            wanted && asks ? (
+              <MyListPanel
+                live={live}
+                onPick={pickFromList}
+                picked={symbol}
+                watchlist={watchlist}
+              />
+            ) : null,
           watchlist:
             wanted && data.source && asks ? (
-              <WatchlistPanels
+              <WatchlistPanel
                 live={live}
-                onPick={(share) => {
-                  pick(share);
-                  window.history.pushState(null, "", ROUTES.MARKETS);
-                }}
+                onPick={pickFromList}
                 picked={symbol}
                 source={sourceName(data.source)}
                 watchlist={watchlist}
