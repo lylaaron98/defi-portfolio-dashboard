@@ -129,7 +129,7 @@ def comparison(name: str, summary: Summary) -> Iterator[str]:
     """A small table to hold up against another chart's daily candles."""
     for report in summary.recent:
         high, low, close = (f"{value:.2f}" for value in (report.high, report.low, report.close))
-        yield f"  {name:<16}{report.day}  {high:>9}  {low:>9}  {close:>9}"
+        yield f"  {name:<15} {report.day}  {high:>9}  {low:>9}  {close:>9}"
 
 
 def _group(report: DayReport) -> str:

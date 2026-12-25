@@ -9,7 +9,7 @@ from source_cases import CASES, Case
 
 from trade_engine.adapters import READERS, SOURCES
 from trade_engine.database import Databases
-from trade_engine.instruments import Instrument, InstrumentError, Option, Share
+from trade_engine.instruments import Instrument, InstrumentError, Option, Pool, Share
 from trade_engine.originals import Original, open_store
 from trade_engine.price_source import PriceSource
 from trade_engine.price_store import load_prices
@@ -65,6 +65,13 @@ def test_it_lists_what_it_has(case: Case, source: PriceSource) -> None:
             assert instrument in listed_options(source, instrument.underlying, instrument.expiry)
         else:
             assert instrument in listed
+
+
+def test_every_pool_has_its_details(source: PriceSource) -> None:
+    described = list(source.describe_pools())
+    pools = [each for each in source.list_instruments() if isinstance(each, Pool)]
+    assert [details.pool for details in described] == pools
+    assert {details.source for details in described} <= {source.name}
 
 
 def test_it_lists_options_for_one_share_and_day(case: Case, source: PriceSource) -> None:

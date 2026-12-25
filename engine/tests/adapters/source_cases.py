@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from aws_blockchain_server import USDC_ETH, SyntheticBlockchain
 from binance_server import SyntheticBinance
 from massive_server import SyntheticMassive
 
@@ -32,6 +33,15 @@ class Case:
 
 
 CASES = {
+    "aws_blockchain": Case(
+        open=lambda: SyntheticBlockchain().source(),
+        start=datetime(2026, 1, 1, tzinfo=UTC),
+        end=datetime(2026, 1, 3, tzinfo=UTC),
+        middle=datetime(2026, 1, 1, 18, 0, tzinfo=UTC),
+        empty=(datetime(2026, 1, 3, tzinfo=UTC), datetime(2026, 1, 5, tzinfo=UTC)),
+        has_prices=(USDC_ETH,),
+        not_offered=Share("SPY"),
+    ),
     "binance": Case(
         open=lambda: SyntheticBinance().source(),
         start=datetime(2026, 1, 1, tzinfo=UTC),

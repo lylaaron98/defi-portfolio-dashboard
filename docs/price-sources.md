@@ -7,6 +7,7 @@ in use.
 | Name | What it is |
 | --- | --- |
 | `sample` | Made-up prices for SPY and eight of its options, 5 to 7 January 2026. No account or connection needed |
+| `aws_blockchain` | Real prices and trading in four large Uniswap pools on Ethereum. No account needed |
 | `binance` | Real crypto prices by the minute, for ETH and BTC in USDT. No account needed |
 | `massive` | Real US share prices and options by the minute, for QQQ and SPY. Needs your own free account and key |
 
@@ -101,6 +102,53 @@ Good to know:
 - To add a pair, add its coin to `_PAIRS` in `engine/src/trade_engine/adapters/binance`. Prices are rounded to a
   cent when a rule is tested, so a coin worth less than a few dollars would need finer steps first.
 
+## Download pool prices
+
+These come from [AWS's public blockchain data](https://registry.opendata.aws/aws-public-blockchain/), a daily
+copy of Ethereum's own records. It's free, needs no account, and nobody can be charged for downloading.
+Its [licence](https://github.com/aws-samples/digital-assets-examples/blob/main/LICENSE) lets anyone keep and
+use the records, with no terms to accept. AWS calls the data experimental, so each day is checked before use.
+
+| Pool, on Uniswap v3 | Fee |
+| --- | --- |
+| ETH and USDC | 0.05% |
+| ETH and USDC | 0.3% |
+| ETH and USDT | 0.05% |
+| WBTC and USDC | 0.3% |
+
+1. Fill in the `POSTGRES_` settings in `.env`, even if your share prices are hosted. Pool prices are always
+   saved in the local database.
+2. Run `make up`, then `make migrate`.
+3. Run `make download SOURCE=aws_blockchain`. It says how much it has to fetch before it starts. If it stops,
+   run it again and it carries on.
+4. Run `make check-prices SOURCE=aws_blockchain` to list any gaps.
+
+The first download takes the last 30 days. To go further back, put a number of days after `POOL_DAYS=` in
+`.env` and run it again. The records start on 5 May 2021.
+
+| Days | To download | Time at 100 Mbps, at least | Space used |
+| --- | --- | --- | --- |
+| 30 | 7 GB | 10 minutes | 50 MB |
+| 180 | 43 GB | 1 hour | 300 MB |
+| 730 | 175 GB | 4 hours | 1.2 GB |
+
+These are estimates from three days in December 2026. Each day is about 240 MB, because the records of all of
+Ethereum come in one file and only the pools' trades are kept.
+
+Good to know:
+
+- There's no need to run it every week. Ethereum's records are permanent, so the next download fills in
+  every day since the last one, however long the computer was off. If more days than `POOL_DAYS` have passed,
+  raise it first.
+- A day's records come out early the next morning, so the download waits until 06:00 UTC for them.
+- A price is the pool's own after each trade, without its fee. It's in USDC or USDT for one coin, and the
+  engine counts both as one US dollar.
+- The last trades of a minute can take a few seconds to reach everyone, so a price counts as known 12 seconds
+  after its minute ends.
+- A minute with no trades is left out. That's normal for a pool, and the check says so.
+- To add a Uniswap v3 pool, add it to `_POOLS` in `engine/src/trade_engine/adapters/aws_blockchain`. Check its
+  tokens and fee against the record Uniswap left when it was made.
+
 ## Add a source
 
 1. Make a folder in `engine/src/trade_engine/adapters` with a class that follows `PriceSource`.
@@ -111,3 +159,5 @@ Good to know:
 4. If it has options, give their lists through `list_options` and read them with `read_options`. The
    lists are stored with the prices, and `read` gives no prices for them.
 5. Give `Original.request` what was asked for, without the key.
+6. If it has pools, give what each one holds and charges through `describe_pools`. If it wants a credit, or
+   deserves one, put it in `credit`, and the app shows it.

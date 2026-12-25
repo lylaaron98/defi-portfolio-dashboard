@@ -13,9 +13,14 @@ export interface PoolDay {
   dollars: [number, number];
 }
 
-export interface Pool {
+/** What's known about any pool from its trades. */
+export interface PoolTrading {
   id: string;
   tokens: [string, string];
+  days: Pick<PoolDay, "day" | "price" | "volume">[];
+}
+
+export interface Pool extends PoolTrading {
   /** The share of each trade the pool keeps, in percent. */
   fee: number;
   exchange: string;
@@ -29,7 +34,7 @@ export interface Pool {
 export const NETWORK = { low: 0.8, high: 14 };
 export type NetworkFee = keyof typeof NETWORK;
 
-export const pairOf = ({ tokens }: Pool) => tokens.join(" / ");
+export const pairOf = ({ tokens }: Pick<Pool, "tokens">) => tokens.join(" / ");
 export const today = ({ days }: Pool) => days[days.length - 1];
 
 /** What a year of fees would come to at one day's pace, in percent. */

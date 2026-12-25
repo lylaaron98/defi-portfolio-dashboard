@@ -1,8 +1,8 @@
 """Connects to the engine's databases, using the settings in the environment.
 
 The main one holds share prices and results. It's the hosted database when `HOSTED_DATABASE_URL` is
-set, and the local one when it isn't. Option and crypto prices are too big for a free hosted
-database, so they always go in the local one.
+set, and the local one when it isn't. Option, crypto and pool prices are too big for a free
+hosted database, so they always go in the local one.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
@@ -14,7 +14,7 @@ import certifi
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from trade_engine.instruments import CryptoPair, Instrument, Option
+from trade_engine.instruments import CryptoPair, Instrument, Option, Pool
 from trade_engine.settings import SettingsError
 
 # The engine's tables live in their own schema, apart from the web app's.
@@ -23,7 +23,7 @@ SCHEMA = "engine"
 HOSTED_URL = "HOSTED_DATABASE_URL"
 
 # Crypto trades all day and night, so two years of one pair is over twice the size of one share.
-ALWAYS_LOCAL: frozenset[type[Instrument]] = frozenset({Option, CryptoPair})
+ALWAYS_LOCAL: frozenset[type[Instrument]] = frozenset({Option, CryptoPair, Pool})
 
 _LOCAL = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
 
@@ -99,7 +99,7 @@ class Databases:
         if type(instrument) not in ALWAYS_LOCAL:
             return self.main
         if self.local is None:
-            what = "Option" if isinstance(instrument, Option) else "Crypto"
+            what = {Option: "Option", Pool: "Pool"}.get(type(instrument), "Crypto")
             raise SettingsError(
                 f"{what} prices are kept in the local database, which isn't set up."
                 f" Set {', '.join(_LOCAL)} in .env."
