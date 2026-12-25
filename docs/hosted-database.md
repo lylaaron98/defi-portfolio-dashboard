@@ -15,18 +15,21 @@ The engine keeps its tables in the local database until you give it a hosted one
    ```
 
 5. Run `make setup`, then `make migrate`. It should say it's updating the hosted database, then
-   `Done.`
+   `Done.` If the `POSTGRES_` settings are filled in too, it also updates the local one, so run
+   `make up` first.
 
 The string holds your password. It belongs in `.env` only, which git ignores. Never paste it into a
 chat, an issue or a pull request. If it gets out, reset the password in Neon and update `.env`.
 
-To go back to the local database, empty `HOSTED_DATABASE_URL`. Nothing is copied between the two,
-but `make rebuild` fills whichever one is in use from your [original downloads](original-downloads.md).
+To keep everything in the local database again, empty `HOSTED_DATABASE_URL`. Nothing is copied between the two,
+but `make rebuild` fills whichever ones are in use from your [original downloads](original-downloads.md).
 
 ## What to know
 
-- The engine uses one database at a time. Keeping option prices on your computer while share prices
-  are hosted isn't built yet, so don't load option prices while the hosted address is set.
+- Share prices and results go in the hosted database. Option prices are too big for the free plan, so
+  they always go in the local one. For options, fill in the `POSTGRES_` settings too and run
+  `make up` and `make migrate`. Everything else works without them.
+- `make rebuild` and `make delete-source` cover both databases.
 - The connection is always encrypted, and the engine checks the server's certificate. An address
   that asks for less doesn't change that.
 - `make check` never uses the hosted database. It still needs `make up` and the `POSTGRES_` settings.

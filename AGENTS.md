@@ -33,8 +33,9 @@ The engine's tables are in the `engine` schema. The web app's are in `public`, a
 touches them. Change a table by adding a migration in `engine/src/trade_engine/migrations`, never by
 editing one that has been merged. Tests make their own database and remove it afterwards.
 
-The engine uses one database at a time: the hosted one when `HOSTED_DATABASE_URL` is set, otherwise
-the local one. Tests only use the local one. A hosted connection is always encrypted and its
+Share prices and results go in the hosted database when `HOSTED_DATABASE_URL` is set, otherwise the
+local one. Option prices always go in the local one. `Databases` in `database.py` decides, so never
+pick a connection for a price another way. Tests only use the local one. A hosted connection is always encrypted and its
 certificate checked. See `docs/hosted-database.md`.
 
 ## Original downloads
@@ -91,8 +92,9 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make format` | Tidies the engine's code |
 | `make engine` | Checks the settings and shows the mode, price source and database in use |
 | `make up`, `make down` | Starts and stops the local database |
-| `make migrate` | Brings the tables up to date, in the hosted database if `.env` has one |
+| `make migrate` | Brings the tables up to date, in every database `.env` has settings for |
 | `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
+| `make download-options` | The same for options, into the local database. Needs the share prices first |
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |

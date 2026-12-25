@@ -7,7 +7,7 @@ in use.
 | Name | What it is |
 | --- | --- |
 | `sample` | Made-up prices for SPY and eight of its options, 5 to 7 January 2026. No account or connection needed |
-| `massive` | Real US share prices by the minute, for QQQ and SPY. Needs your own free account and key |
+| `massive` | Real US share prices and options by the minute, for QQQ and SPY. Needs your own free account and key |
 
 The sample prices are set near 100, so they're easy to tell from real ones. Every stored price also
 says which source it came from.
@@ -38,6 +38,34 @@ If you change databases, use `make rebuild` to fill the new one from your origin
 next `make download` there asks for everything again, because each database keeps its own record of
 what's finished. That adds no repeats.
 
+## Download option prices
+
+This also needs Massive's free Options Basic plan, on the same account. Download the share prices
+first, because each day's opening price decides which options to take.
+
+1. Fill in the `POSTGRES_` settings in `.env`, even if your share prices are hosted. Options are always
+   saved in the local database.
+2. Run `make up`, then `make migrate`.
+3. Run `make download-options`. It starts by showing how many requests it needs and how long that will
+   take. Expect about three hours for each share. Keep the computer awake.
+
+If it stops, run it again and it carries on. By default, it takes every trading day in the last full
+month. For the contracts expiring that day, it takes the 20 strikes nearest the opening price, calls
+and puts, and downloads each one's last five trading days. You can change that in `.env`:
+
+| Setting | What it changes | Usual value |
+| --- | --- | --- |
+| `OPTION_STRIKES` | Strikes for each day | 20 |
+| `OPTION_SESSIONS` | Trading days for each contract, up to its expiry | 5 |
+| `OPTION_MONTHS` | Full months to go back | 1 |
+
+`OPTION_MONTHS=24` covers everything the free plan has. That takes days to download and much more
+space.
+
+A minute with no trades stays empty. The strikes come from the opening price on the day a contract
+expires. On the days before, nobody could have known which strikes those would be, so a trading rule
+must not read anything into which ones are here.
+
 ## Add a source
 
 1. Make a folder in `engine/src/trade_engine/adapters` with a class that follows `PriceSource`.
@@ -45,4 +73,6 @@ what's finished. That adds no repeats.
 3. Add an entry to `CASES` in `engine/tests/adapters/source_cases.py`. The shared tests then run on
    it, and they fail if a source has no entry. Tests never contact a provider, so use made-up
    responses marked `SYNTHETIC`.
-4. Give `Original.request` what was asked for, without the key.
+4. If it has options, give their lists through `list_options` and read them with `read_options`. The
+   lists are stored with the prices, and `read` gives no prices for them.
+5. Give `Original.request` what was asked for, without the key.

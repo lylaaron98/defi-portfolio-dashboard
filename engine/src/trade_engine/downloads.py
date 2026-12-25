@@ -64,6 +64,18 @@ def still_needed(
     end: datetime,
 ) -> list[Stretch]:
     """The parts from `start` to `end` with no finished download, a month at most in each."""
+    gaps = not_downloaded(connection, source, instrument, start, end)
+    return [part for gap in gaps for part in _months(*gap)]
+
+
+def not_downloaded(
+    connection: psycopg.Connection,
+    source: PriceSource,
+    instrument: Instrument,
+    start: datetime,
+    end: datetime,
+) -> list[Stretch]:
+    """The parts from `start` to `end` with no finished download, each as long as it can be."""
     done = connection.execute(
         "SELECT covers_from, covers_to FROM engine.download"
         " JOIN engine.instrument ON instrument.id = instrument_id"
@@ -71,7 +83,7 @@ def still_needed(
         " ORDER BY covers_from",
         (instrument.id, source.name, _SECONDS),
     ).fetchall()
-    return [part for gap in _gaps(start, end, done) for part in _months(*gap)]
+    return list(_gaps(start, end, done))
 
 
 def download(
