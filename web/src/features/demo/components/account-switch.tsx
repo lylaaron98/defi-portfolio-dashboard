@@ -2,6 +2,7 @@
 
 import { SegmentedControl } from "@mantine/core";
 import type { AccountInUse } from "../lib/account";
+import classes from "./account-switch.module.css";
 import { useKeepAccount, useSwitchAccount } from "../lib/use-account";
 
 const NAMES: { value: AccountInUse; label: string }[] = [
@@ -23,6 +24,7 @@ export function AccountSwitch({
     <SegmentedControl
       aria-label="Account in use"
       className={className}
+      classNames={classes}
       data={NAMES}
       onChange={open}
       radius="xl"

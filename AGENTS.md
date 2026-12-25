@@ -151,6 +151,12 @@ A page with several parts shows them with `SubPages` in `web/src/components/page
 in `web/src/lib/constants/tabs.ts`, which the page search reads too. Each has its own address. Add one only when
 it has something useful to show, and keep the sample mark above the tabs so it's on every one.
 
+## Demo and real accounts
+
+A switch at the top of every page picks Demo or Real, and `accountInUse` in `web/src/server/account-in-use.ts` says which.
+Made-up money, holdings and tests only show in Demo. Real shows the person's own, or `NothingYet`. Prices and news are the same in
+both. The switch is never a permission check, and a demo reset never touches the real figures. See `docs/demo-account.md`.
+
 ## The owner's own figures
 
 What the owner adds on Portfolio and Trading, and their fees on Options, stays in their browser. Never send it to a server, log it

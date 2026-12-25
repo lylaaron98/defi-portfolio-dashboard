@@ -296,6 +296,7 @@ function DemoFigures({
   return (
     <>
       <Panel
+        note="It also moves when you add, change or remove a holding."
         title="Total value"
         tools={
           <SegmentedControl
