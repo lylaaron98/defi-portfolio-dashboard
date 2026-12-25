@@ -187,6 +187,12 @@ only. Each source checks what its key can do first, and refuses one that can tra
 that, and never ask an exchange for anything that isn't a read. The owner makes the key and types it in. Never
 store or log a balance. See `docs/exchanges.md`.
 
+## The installed app
+
+A phone installs the live site from its browser, through `web/src/app/manifest.ts`. Nothing is kept for use offline, so
+an old price never shows as a current one: don't add a service worker that saves pages or prices. See
+`docs/phone-app.md`.
+
 ## Signing in
 
 Roles decide who opens what, in `web/src/features/accounts/lib/access.ts`. Every page starts with
