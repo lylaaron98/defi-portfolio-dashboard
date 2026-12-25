@@ -8,7 +8,7 @@ database's space. They go in `data/originals`, with one folder for each source a
 each response. To keep them somewhere else, such as an external drive, put the folder's full path
 after `DATA_DIR=` in `.env`. Move any files you already have there yourself.
 
-Until backups are built in issue 9, this is the only copy.
+This is the only copy until you [make a backup](backups.md).
 
 ## Rebuild the prices
 
@@ -26,4 +26,5 @@ free space.
 shows what will go and which databases it's in, and waits for you to type the source's name.
 
 It deletes from every database in use, which is both the hosted and the local one if `.env` has
-settings for both. Simulation results stay.
+settings for both. Simulation results stay. So do [backups](backups.md), and it lists the ones that still hold
+the source.

@@ -44,6 +44,13 @@ Every provider response is stored unchanged on the owner's computer before it's 
 `keep_and_save` in `engine/src/trade_engine/sources.py`. Never save provider prices another way, or
 a rebuild will miss them. See `docs/original-downloads.md`.
 
+## Private folder and backups
+
+The owner's real rules, account settings and wallet addresses are in the folder `PRIVATE_DIR` names, outside the
+repository. Find a file there with `private_file` in `engine/src/trade_engine/private.py`, and add a made-up
+example to `engine/private-example`. Never print or copy what's in it. A new engine table goes in `TABLES` in
+`backups.py`, or backups leave it out. See `docs/backups.md`.
+
 ## Price sources
 
 Every price source follows `PriceSource` in `engine/src/trade_engine/price_source.py` and has its
@@ -105,6 +112,8 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
+| `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
+| `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

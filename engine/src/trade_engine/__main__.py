@@ -6,6 +6,7 @@ import sys
 from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
+from pathlib import Path
 
 import psycopg
 
@@ -16,6 +17,19 @@ from trade_engine.adapters import (
     chosen_source,
     open_live_source,
     open_source,
+)
+from trade_engine.backups import (
+    KEPT,
+    Backup,
+    BackupError,
+    Contents,
+    backup_files,
+    backup_folder,
+    backups_with,
+    make_backup,
+    read_contents,
+    remove_old,
+    restore_backup,
 )
 from trade_engine.database import (
     Databases,
@@ -48,7 +62,7 @@ from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
 from trade_engine.server import PriceServer
-from trade_engine.settings import SettingsError, load_settings
+from trade_engine.settings import PRIVATE_DIR, Settings, SettingsError, load_settings
 from trade_engine.sources import (
     RebuildError,
     Rebuilt,
@@ -67,6 +81,9 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
+    commands.add_parser("backup", help="back up the databases, originals and private folder")
+    restore = commands.add_parser("restore", help="put a backup into an empty setup")
+    restore.add_argument("backup", nargs="?", help="its file name, or nothing for the newest")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("serve", help="give prices to the app, on this computer only")
@@ -85,6 +102,11 @@ def main(arguments: Sequence[str] = ()) -> int:
             if uses_hosted(os.environ):
                 ready = "" if has_local(os.environ) else ", which isn't set up yet"
                 _say(f"Option prices are saved in the local database{ready}.")
+            if settings.private_folder is None:
+                _say(f"No private folder is set, so the made-up examples are used. ({PRIVATE_DIR})")
+            else:
+                missing = "" if settings.private_folder.is_dir() else ", which isn't there"
+                _say(f"Your own files come from {settings.private_folder}{missing}.")
             return 0
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
@@ -104,11 +126,16 @@ def main(arguments: Sequence[str] = ()) -> int:
         with open_databases(os.environ) as databases:
             if chosen.command == "rebuild":
                 return _rebuild(databases, store)
-            return _delete(databases, store, chosen.source)
+            if chosen.command == "backup":
+                return _backup(databases, store, settings)
+            if chosen.command == "restore":
+                return _restore(databases, store, settings, chosen.backup)
+            return _delete(databases, store, settings, chosen.source)
     except psycopg.errors.UndefinedTable:
         problem = "A database in use has no tables yet. Run `make migrate` first."
     except (
         SettingsError,
+        BackupError,
         InstrumentError,
         LiveError,
         PriceError,
@@ -243,11 +270,102 @@ def _accept_fewer(results: Sequence[Rebuilt]) -> bool:
     return _ask("Type yes to keep the smaller set. Anything else changes nothing: ") == "yes"
 
 
-def _delete(databases: Databases, store: OriginalStore, source: str) -> int:
+def _backup(databases: Databases, store: OriginalStore, settings: Settings) -> int:
+    folder = backup_folder(os.environ, store, settings.private_folder)
+    earlier = backup_files(folder)
+    _say("Backing up. This can take a few minutes.")
+    made = make_backup(folder, databases, store, settings.private_folder, datetime.now(UTC))
+    _say(f"Saved and checked {made.path} ({made.path.stat().st_size / 1e6:,.1f} MB).")
+    _describe_backup(made.contents)
+    if uses_hosted(os.environ) and not has_local(os.environ):
+        _say("The local database isn't set up, so no option prices were included.")
+    if made.contents.private_files is None:
+        _say(f"No private folder was included, because {PRIVATE_DIR} isn't set.")
+    if earlier:
+        _compare(earlier[-1], made)
+    for path in remove_old(folder):
+        _say(f"Removed {path.name}, to keep the last {KEPT}.")
+    return 0
+
+
+def _compare(earlier: Path, made: Backup) -> None:
+    try:
+        before = read_contents(earlier).prices
+    except (BackupError, OSError):
+        _say(f"Warning: the backup before it, {earlier.name}, can't be read.")
+        return
+    if made.contents.prices < before:
+        _say(
+            f"Warning: this one has fewer prices than the last, {made.contents.prices:,} instead of"
+            f" {before:,}. If you didn't expect that, copy {earlier.name} somewhere safe."
+        )
+
+
+def _describe_backup(contents: Contents) -> None:
+    for part in contents.databases:
+        prices, runs = part.tables["price"].rows, part.tables["run"].rows
+        _say(f"  From the {part.place} database: {prices:,} prices and {runs:,} results")
+    _say(f"  Originals: {contents.originals:,}")
+    _say(f"  Private files: {contents.private_files or 0:,}")
+
+
+def _restore(
+    databases: Databases, store: OriginalStore, settings: Settings, name: str | None
+) -> int:
+    folder = backup_folder(os.environ, store, settings.private_folder)
+    found = backup_files(folder)
+    if name is None and not found:
+        raise BackupError(f"There are no backups in {folder}.")
+    path = folder / name if name else found[-1]
+    contents = read_contents(path)
+    _say(f"This restores {path.name}, made {contents.made_at:%Y-%m-%d %H:%M} UTC:")
+    _describe_backup(contents)
+    _say("It goes into:")
+    for where, connection in databases.each:
+        _say(f"  the {where.upper()} database, {connection.info.dbname}")
+    _say(f"  {store.root}")
+    if settings.private_folder:
+        _say(f"  {settings.private_folder}")
+    if _ask("Type yes to go ahead. Anything else changes nothing: ") != "yes":
+        _say("Nothing was restored.")
+        return 1
+    restored = restore_backup(path, databases, store, settings.private_folder)
+    _say(f"Restored {restored.prices:,} prices, and added {restored.files:,} files.")
+    if restored.skipped:
+        _say(
+            f"Left out {restored.skipped:,} old copies of prices, from a database that wasn't in"
+            " use for them."
+        )
+    return 0
+
+
+def _show_backups_with(store: OriginalStore, settings: Settings, source: str) -> None:
+    """Deleting a source leaves its backups, which the source's terms can cover too."""
+    try:
+        folder = backup_folder(os.environ, store, settings.private_folder)
+        holding, unreadable = backups_with(folder, source)
+    except (SettingsError, BackupError, OSError) as error:
+        _say(f"Backups weren't checked, and may still hold prices from {source}. {error}")
+        return
+    if holding:
+        _say(f"These backups still hold data from {source}. Delete them yourself if it has to go:")
+        for path in holding:
+            _say(f"  {path}")
+        _say("If that folder syncs online, empty its trash there too.")
+    else:
+        _say(f"No backup in {folder} holds anything from {source}.")
+    if unreadable:
+        _say("These can't be read, so they may hold some:")
+        for path in unreadable:
+            _say(f"  {path}")
+
+
+def _delete(databases: Databases, store: OriginalStore, settings: Settings, source: str) -> int:
     found = holdings(databases, store, source)
     if found.empty:
         places = " or ".join(held.place for held in found.databases)
         _say(f"Nothing from {source} is stored here or in the {places} database.")
+        _show_backups_with(store, settings, source)
         return 1
     _say(f"This deletes everything from {source}:")
     _say(f"  Originals: {found.originals.files:,} ({found.originals.bytes / 1e6:,.1f} MB)")
@@ -257,13 +375,14 @@ def _delete(databases: Databases, store: OriginalStore, source: str) -> int:
         _say(f"  Prices: {held.prices:,}{dates}")
         _say(f"    in the {held.place.upper()} database")
         _say(f"  Download records: {held.downloads:,}, also in the {held.place} database")
-    _say("Other sources, simulation results and any other database aren't touched.")
+    _say("Other sources, simulation results, backups and any other database aren't touched.")
     _say("It can't be undone.")
     if _ask(f"Type {source} to delete it. Anything else changes nothing: ") != source:
         _say("Nothing was deleted.")
         return 1
     delete_source(databases, store, source)
-    _say(f"Deleted everything from {source}.")
+    _say(f"Deleted everything from {source}, apart from any backups.")
+    _show_backups_with(store, settings, source)
     return 0
 
 
