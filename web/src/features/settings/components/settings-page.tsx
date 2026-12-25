@@ -36,8 +36,8 @@ const SOURCES = [
   },
   {
     name: "Holdings read from the blockchain",
-    feeds: "Wallet, Portfolio, Loans, Vaults",
-    state: "Not built yet",
+    feeds: "Wallet",
+    state: "Shows when the app runs on your own computer, once you’ve added a public address",
   },
   {
     name: "Pool prices",

@@ -1,12 +1,14 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers six addresses, and all of them only read:
+It answers seven addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
 - `/pools` gives what each liquidity pool charges and its latest days, as JSON.
 - `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
+- `/wallets` gives what the owner's public wallet addresses hold, as JSON. POST adds an address to
+  the private folder, and DELETE removes one.
 
 Providers don't allow their prices to be shown to others, so nothing outside this computer can
 reach it.
@@ -27,7 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 
-from trade_engine.adapters import SOURCES, chosen_source, open_live_source
+from trade_engine.adapters import SOURCES, WALLETS, chosen_source, open_live_source
 from trade_engine.charts import RANGES, Chart, load_chart
 from trade_engine.database import connect, connect_for, place
 from trade_engine.instruments import Pool, Share
@@ -37,11 +39,20 @@ from trade_engine.news import TOPICS, Kind
 from trade_engine.news_status import Status, read_status
 from trade_engine.news_store import latest, speeds
 from trade_engine.pools import StoredPool, load_pools
+from trade_engine.price_source import SourceError
 from trade_engine.result_content import test_content, tests_content
 from trade_engine.result_report import check_lines
 from trade_engine.result_store import list_tests, load_test, stored_now, uses
-from trade_engine.settings import SettingsError
+from trade_engine.settings import SettingsError, load_settings
 from trade_engine.simulator import SimulatorError
+from trade_engine.wallets import (
+    WalletError,
+    WalletSource,
+    add_wallet,
+    read_book,
+    remove_wallet,
+    wallet_content,
+)
 
 PORT = "ENGINE_PORT"
 _USUAL_PORT = 8765
@@ -57,6 +68,8 @@ QUIET_SECONDS = 5.0
 _NUMBER = re.compile(r"[1-9]\d{0,8}", re.ASCII)
 
 _POOL_DAYS = 30
+_LONGEST_CHANGE = 2000
+
 _NEWS_SHOWN = 100
 # An open News page asks again and again. The database is only read when the collector has stored
 # something, or after this long, so that a hosted one can sleep.
@@ -72,6 +85,7 @@ class PriceServer(ThreadingHTTPServer):
     def __init__(self, env: Mapping[str, str], port: int | None = None) -> None:
         self.env = env
         self.feed = LiveFeed(lambda: open_live_source(env), list(SHOWN.values()))
+        self.wallet_source: Callable[[], WalletSource] = WALLETS
         self.news_lock = threading.Lock()
         self.news_kept: tuple[str | None, float, dict[str, Any]] | None = None
         super().__init__((_HOST, _port(env) if port is None else port), _Handler)
@@ -81,8 +95,7 @@ class _Handler(BaseHTTPRequestHandler):
     server: PriceServer
 
     def do_GET(self) -> None:
-        if urlsplit(f"//{self.headers.get('Host', '')}").hostname not in _OWN_NAMES:
-            self._problem(HTTPStatus.FORBIDDEN, "Prices are only for this computer.")
+        if not self._from_here():
             return
         address = urlsplit(self.path)
         if address.path == "/chart":
@@ -98,8 +111,68 @@ class _Handler(BaseHTTPRequestHandler):
             self._results()
         elif address.path == "/result":
             self._result(parse_qs(address.query).get("number", [""])[0])
+        elif address.path == "/wallets":
+            self._wallets()
         else:
             self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
+
+    def do_POST(self) -> None:
+        self._change_wallets(
+            lambda asked: add_wallet(
+                load_settings(self.server.env), asked["name"], asked["address"]
+            )
+        )
+
+    def do_DELETE(self) -> None:
+        self._change_wallets(
+            lambda asked: remove_wallet(load_settings(self.server.env), asked["address"])
+        )
+
+    def _from_here(self) -> bool:
+        if urlsplit(f"//{self.headers.get('Host', '')}").hostname in _OWN_NAMES:
+            return True
+        self._problem(HTTPStatus.FORBIDDEN, "This is only for the owner's computer.")
+        return False
+
+    def _wallets(self) -> None:
+        try:
+            book = read_book(load_settings(self.server.env))
+            content = wallet_content(book, self.server.wallet_source())
+        except (SettingsError, SourceError) as error:
+            self._problem(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
+        else:
+            self._json(HTTPStatus.OK, content)
+
+    def _change_wallets(self, change: Callable[[Mapping[str, str]], None]) -> None:
+        if not self._from_here():
+            return
+        # A browser says which page is asking. Only the app may, and it asks from its own server.
+        # A page also can't send this type without asking first, which is never answered.
+        if self.headers.get("Origin") or self.headers.get("Content-Type") != "application/json":
+            self._problem(HTTPStatus.FORBIDDEN, "Only the app can change this.")
+            return
+        if self.path != "/wallets":
+            self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
+            return
+        length = self.headers.get("Content-Length", "")
+        if not (length.isascii() and length.isdigit() and int(length) <= _LONGEST_CHANGE):
+            self._problem(HTTPStatus.BAD_REQUEST, "That's too long.")
+            return
+        try:
+            asked = json.loads(self.rfile.read(int(length)))
+            if not (
+                isinstance(asked, dict) and all(isinstance(each, str) for each in asked.values())
+            ):
+                raise TypeError
+            change(asked)
+        except WalletError as error:
+            self._problem(HTTPStatus.BAD_REQUEST, str(error))
+        except SettingsError as error:
+            self._problem(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
+        except (ValueError, TypeError, KeyError):
+            self._problem(HTTPStatus.BAD_REQUEST, "That can't be read.")
+        else:
+            self._json(HTTPStatus.OK, {"saved": True})
 
     def _chart(self, symbol: str, range_: str) -> None:
         if symbol not in SHOWN or range_ not in RANGES:

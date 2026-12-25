@@ -143,6 +143,13 @@ What the owner adds on Portfolio and Trading stays in their browser. Never send 
 or put it in a test. The one exception is text they paste for AI to read, which works on their own
 computer alone. See `docs/own-figures.md`.
 
+## The owner's wallet
+
+Balances of the owner's public addresses follow `WalletSource` in `engine/src/trade_engine/wallets.py`. Addresses
+are only kept in `wallets.toml` in the private folder, and only used on the owner's computer. Never store, log or
+print one, or put a real one in a test or on the public site. Only ever read with a public address: nothing may
+connect, sign or send. See `docs/wallet.md`.
+
 ## Signing in
 
 Roles decide who opens what, in `web/src/features/accounts/lib/access.ts`. Every page starts with

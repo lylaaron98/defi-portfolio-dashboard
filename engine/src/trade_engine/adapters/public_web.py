@@ -47,11 +47,17 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 class PublicWeb:
-    def __init__(self, source: str, publisher: str, contact: str | None = None) -> None:
+    def __init__(
+        self,
+        source: str,
+        publisher: str,
+        contact: str | None = None,
+        agent: str = "personal-news-reader",
+    ) -> None:
         self._source = source
         self._publisher = publisher
         # Only sent where it's asked for.
-        self._agent = f"personal-news-reader {contact}" if contact else "personal-news-reader"
+        self._agent = f"{agent} {contact}" if contact else agent
         self._opener = urllib.request.build_opener(
             urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())),
             _NoRedirects,
@@ -59,9 +65,18 @@ class PublicWeb:
 
     def get(self, address: str) -> Original:
         """The page as it is now. Raises SourceError."""
+        return self._ask(address, None)
+
+    def post(self, address: str, question: bytes) -> Original:
+        """The answer to a question written in JSON. Raises SourceError."""
+        return self._ask(address, question)
+
+    def _ask(self, address: str, question: bytes | None) -> Original:
         headers = {"User-Agent": self._agent, "Accept-Encoding": "gzip"}
+        if question is not None:
+            headers["Content-Type"] = "application/json"
         request = urllib.request.Request(  # noqa: S310
-            address, headers=headers
+            address, data=question, headers=headers
         )
         try:
             with self._opener.open(request, timeout=20) as answer:

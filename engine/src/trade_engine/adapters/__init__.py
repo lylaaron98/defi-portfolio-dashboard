@@ -10,6 +10,7 @@ from trade_engine.adapters.labor_statistics import LaborStatistics
 from trade_engine.adapters.massive import MassiveSource
 from trade_engine.adapters.moomoo import MoomooLive
 from trade_engine.adapters.nautilus import NautilusSimulator
+from trade_engine.adapters.publicnode import PublicNode
 from trade_engine.adapters.sample import SampleSource
 from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
@@ -18,6 +19,7 @@ from trade_engine.news import NewsSource
 from trade_engine.price_source import PoolReader, PriceSource, Reader
 from trade_engine.settings import SettingsError
 from trade_engine.simulator import Simulator
+from trade_engine.wallets import WalletSource
 
 PRICE_SOURCE = "PRICE_SOURCE"
 LIVE_SOURCE = "LIVE_SOURCE"
@@ -38,6 +40,9 @@ LIVE_SOURCES: Mapping[str, type[LiveSource]] = {source.name: source for source i
 NEWS_SOURCES: tuple[type[NewsSource], ...] = (FederalReserve, LaborStatistics, Edgar)
 
 ALERTS: type[AlertChannel] = Telegram
+
+# What reads the balances of a public wallet address. Another one can take its place here.
+WALLETS: type[WalletSource] = PublicNode
 
 # What tests trading rules. Another one that follows `Simulator` can take its place here.
 SIMULATOR: type[Simulator] = NautilusSimulator
