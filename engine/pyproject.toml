@@ -17,6 +17,11 @@ dependencies = [
 simulator = ["nautilus_trader==1.231.0; python_version < '3.15'"]
 dev = ["hypothesis>=6.140", "mypy>=1.18", "pytest>=8.4", "ruff>=0.14"]
 
+[tool.uv]
+# The simulator asks for exactly fsspec 2026.2.0, which has a known flaw (CVE-2026-104851). Remove this
+# once a newer simulator asks for a fixed one.
+override-dependencies = ["fsspec>=2026.6.0"]
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
