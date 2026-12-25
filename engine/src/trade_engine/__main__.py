@@ -14,6 +14,7 @@ import psycopg
 
 from trade_engine.adapters import (
     ALERTS,
+    MADE_UP_SOURCE,
     NEWS_SOURCES,
     PRICE_SOURCE,
     READERS,
@@ -88,6 +89,8 @@ from trade_engine.option_downloads import (
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
+from trade_engine.rule import Action
+from trade_engine.rule_files import RuleError, decisions, load_rule
 from trade_engine.server import PriceServer
 from trade_engine.settings import PRIVATE_DIR, Settings, SettingsError, load_settings
 from trade_engine.sources import (
@@ -113,6 +116,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands.add_parser("backup", help="back up the databases, originals and private folder")
     restore = commands.add_parser("restore", help="put a backup into an empty setup")
     restore.add_argument("backup", nargs="?", help="its file name, or nothing for the newest")
+    rule = commands.add_parser("check-rule", help="see if a trading rule can be used")
+    rule.add_argument("rule", help="its file name in your private folder's rules, without .py")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("check-costs", help="check your fee settings, with example trades")
@@ -142,6 +147,8 @@ def main(arguments: Sequence[str] = ()) -> int:
             return 0
         if chosen.command == "check-costs":
             return _check_costs(settings)
+        if chosen.command == "check-rule":
+            return _check_rule(settings, chosen.rule)
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
         if chosen.command == "serve":
@@ -185,6 +192,7 @@ def main(arguments: Sequence[str] = ()) -> int:
     except (
         SettingsError,
         BackupError,
+        RuleError,
         InstrumentError,
         LiveError,
         PriceError,
@@ -303,6 +311,23 @@ def _summary(found: Stored) -> str:
     return (
         f"{found.prices:,} prices, from {found.first:%Y-%m-%d %H:%M} to {found.last:%Y-%m-%d %H:%M}"
     )
+
+
+def _check_rule(settings: Settings, name: str) -> int:
+    rule = load_rule(settings, name)
+    source = open_source({PRICE_SOURCE: MADE_UP_SOURCE})
+    share = next(iter(source.list_instruments()))
+    originals = source.fetch(share, *source.available(datetime.now(UTC)))
+    prices = [price for original in originals for price in source.read(original)]
+    asked = list(decisions(rule, prices))
+    if asked != list(decisions(rule, prices)):
+        raise RuleError(f"The rule {name} gave two different answers to the same prices.")
+    buys = sum(decision.action is Action.BUY for decision in asked)
+    _say(f"The rule {name} can be used. Its version is {rule.version}.")
+    _say(f"  {rule.path}")
+    _say(f"Its answers on {len(prices):,} made-up prices: BUY {buys}, SELL {len(asked) - buys}.")
+    _say("That shows it runs, not whether it's any good.")
+    return 0
 
 
 def _show_check(what: str, source: str, reports: Iterable[DayReport]) -> int:

@@ -18,6 +18,9 @@ from trade_engine.settings import SettingsError
 PRICE_SOURCE = "PRICE_SOURCE"
 LIVE_SOURCE = "LIVE_SOURCE"
 
+MADE_UP_SOURCE = SampleSource.name
+"""Always there, for trying something that has to run without real prices."""
+
 # A new source is added here, and nowhere else outside its own folder.
 SOURCES: Mapping[str, type[PriceSource]] = {
     source.name: source for source in (MassiveSource, SampleSource)

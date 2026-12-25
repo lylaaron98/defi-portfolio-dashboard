@@ -24,7 +24,7 @@ def provider_names() -> set[str]:
 
 def mentions(root: Path, names: Iterable[str]) -> list[str]:
     found = []
-    for folder in (root / "src", root / "tests"):
+    for folder in (root / "src", root / "tests", root / "private-example"):
         for path in sorted(folder.rglob("*.py")):
             place = path.relative_to(root)
             if "adapters" in place.parts:
@@ -46,6 +46,7 @@ def test_only_the_adapters_mention_a_provider() -> None:
         ("src/engine/download.py", "from engine.adapters.acme import x", True),
         ("src/engine/download.py", 'URL = "https://api.ACME.example"', True),
         ("src/engine/acme_client.py", "", True),
+        ("private-example/rules/mine.py", "from engine.adapters.acme import x", True),
         ("tests/test_download.py", "# Acme sends these", True),
         ("src/engine/download.py", "from engine.adapters import open_source", False),
         ("src/engine/adapters/acme/codes.py", "acme = 1", False),
