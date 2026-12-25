@@ -5,23 +5,26 @@ import type { Figures, Kept } from "./figures";
 
 /** A loan is what's owed, so it counts against the total. */
 export const holdingsFrom = (own: Kept<"holdings">[]): Holding[] =>
-  own.map(({ id, name, place, amount, price, note }) => ({
+  own.map(({ id, name, place, amount, price, currency, account, asOf, note }) => ({
     id,
     name,
     place,
-    detail: note || place,
+    detail: [account, note].filter(Boolean).join(". ") || place,
+    currency,
+    account,
+    asOf,
     amount: place === "Loans" ? -amount : amount,
     price,
     change: null,
   }));
 
-/** What a holding has made since it was bought, or null when a price is missing. */
+/** What a holding has made since it was bought, in its own currency, or null when a price is missing. */
 export const gainOn = ({ place, amount, price, paid }: Kept<"holdings">) =>
   place === "Loans" || price === null || paid === null ? null : cents((price - paid) * amount);
 
 export const historyOf = ({ totals }: Figures) =>
   Object.entries(totals)
-    .map(([day, total]) => ({ day, total }))
+    .map(([day, amounts]) => ({ day, amounts }))
     .sort((a, b) => a.day.localeCompare(b.day));
 
 const minutesOf = (time: string) => {

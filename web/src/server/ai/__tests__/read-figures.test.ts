@@ -3,7 +3,17 @@
 import { GET, POST } from "@/app/api/read-figures/route";
 
 const KEY = "not-a-real-key";
-const ROW = { name: "TEST", place: "Coins", amount: "2", price: "", paid: "", note: "" };
+const ROW = {
+  name: "TEST",
+  place: "Coins",
+  amount: "2",
+  currency: "",
+  price: "",
+  paid: "",
+  asOf: "",
+  account: "",
+  note: "",
+};
 const anthropic = vi.fn<typeof fetch>();
 const reply = (content: object, more = {}) =>
   Response.json({
