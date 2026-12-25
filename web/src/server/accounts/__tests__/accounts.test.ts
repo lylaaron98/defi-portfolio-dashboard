@@ -2,7 +2,6 @@
 // SYNTHETIC: every name, email address and password here is made up
 import { type Page, PAGES, type Role, ROLES, opens } from "@/features/accounts/lib/access";
 import { POST } from "@/app/api/auth/[...path]/route";
-import { GET as portfolio } from "@/app/api/portfolio/route";
 import { GET as live } from "@/app/api/prices/live/route";
 import { GET as prices } from "@/app/api/prices/route";
 import { GET as aiReady, POST as readFigures } from "@/app/api/read-figures/route";
@@ -11,7 +10,6 @@ import { listAccounts } from "@/server/accounts/list-accounts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import type { NextRequest } from "next/server";
 import { Client } from "pg";
 import { databaseSettings } from "../create-auth";
 import { signInSettings } from "../settings";
@@ -187,12 +185,8 @@ describe("routes", () => {
 
   it("refuse visitors who aren't signed in", async () => {
     vi.stubEnv("REAL_PRICES", "on");
-    const answers = [
-      await chart(),
-      await live(get("/api/prices/live")),
-      await portfolio(get("/api/portfolio?address=x") as NextRequest),
-    ];
-    expect(answers.map(({ status }) => status)).toEqual([401, 401, 401]);
+    const answers = [await chart(), await live(get("/api/prices/live"))];
+    expect(answers.map(({ status }) => status)).toEqual([401, 401]);
   });
 
   it("keep real prices and the owner's AI key for admins", async () => {

@@ -21,7 +21,6 @@ export const ROUTES = {
   SETTINGS: "/dashboard/settings",
   ACCOUNTS: "/dashboard/accounts",
   LOGIN: "/login",
-  API: "/api",
   // Add more as needed
 } as const;
 
