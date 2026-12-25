@@ -7,6 +7,8 @@ import { convert, type Currency, type RatesAnswer } from "@/features/money/lib/c
 import { signedMoney } from "@/features/money/lib/show";
 import { SHOWN, shownIn } from "@/features/money/lib/shown-in";
 import { type Line, linesOf } from "@/features/money/lib/total";
+import { holdingsAt } from "@/features/exchanges/lib/counted";
+import { useExchanges } from "@/features/exchanges/lib/use-exchanges";
 import { NothingYet } from "@/features/demo/components/nothing-yet";
 import { ResetDemo } from "@/features/demo/components/reset-demo";
 import { demoHoldings } from "@/features/demo/lib/demo-books";
@@ -27,12 +29,14 @@ import {
 import { gainOn, historyOf, holdingsFrom } from "@/features/own-figures/lib/own-pages";
 import { dayAndYear } from "@/features/prices/lib/chart-data";
 import { sourceName } from "@/features/prices/lib/connection";
+import { QueryProvider } from "@/lib/query/QueryProvider";
 import { ROUTES } from "@/lib/constants/routes";
 import { cents, toneOf } from "@/lib/format";
 import { Alert, Group, SegmentedControl, Stack } from "@mantine/core";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { amountsOf, type Holding, type Holdings } from "../lib/holdings";
 import { atGenuine, type SharePrices } from "../lib/share-prices";
+import { FromExchanges } from "./from-exchanges";
 import { History } from "./history";
 import { HoldingsTable } from "./holdings-table";
 import { Overview } from "./overview";
@@ -52,15 +56,60 @@ export interface Shared extends Holdings {
 
 const ABOUT = "Everything you hold in one total, whichever account or currency it’s in.";
 
+interface RealPortfolioProps {
+  rates: RatesAnswer;
+  /** True only on the owner's own computer, where their exchanges can be asked. */
+  exchanges?: boolean;
+}
+
 /** The owner's own holdings, or a word that there are none. Samples never show here. */
-export function RealPortfolio({ rates }: { rates: RatesAnswer }) {
+export function RealPortfolio({ rates, exchanges = false }: RealPortfolioProps) {
+  if (!exchanges) return <OwnHoldings rates={rates} />;
+  return (
+    <QueryProvider>
+      <WithExchanges rates={rates} />
+    </QueryProvider>
+  );
+}
+
+function WithExchanges({ rates }: { rates: RatesAnswer }) {
+  const asked = useExchanges();
+  // An older answer isn't counted after a failure, because it would look like today's
+  const read = asked.data && !asked.error ? holdingsAt(asked.data) : NOTHING_READ;
+  return (
+    <OwnHoldings
+      rates={rates}
+      read={read}
+      reading={asked.isPending}
+      word={<FromExchanges {...asked} />}
+    />
+  );
+}
+
+const NOTHING_READ: Holding[] = [];
+
+interface OwnHoldingsProps {
+  rates: RatesAnswer;
+  /** What the owner's accounts say they hold, on top of what's typed in. */
+  read?: Holding[];
+  /** True until they first answer. */
+  reading?: boolean;
+  /** Says which accounts are in the total. */
+  word?: ReactNode;
+}
+
+function OwnHoldings({ rates, read = NOTHING_READ, reading, word }: OwnHoldingsProps) {
   const figures = useFigures();
   const currency = shownIn.use();
   const { ask, dialog } = useFiguresDialog(["holdings"]);
   return (
     <Stack gap="xl">
       <PageHead
-        source={figures?.holdings.length ? "what you’ve added" : undefined}
+        source={
+          [figures?.holdings.length ? "what you’ve added" : "", read.length ? "your exchanges" : ""]
+            .filter(Boolean)
+            .join(" and ") || undefined
+        }
         title="Portfolio"
         tools={
           figures ? (
@@ -72,18 +121,19 @@ export function RealPortfolio({ rates }: { rates: RatesAnswer }) {
       >
         {ABOUT}
       </PageHead>
+      {figures ? word : null}
       {!figures ? (
         <Unreadable />
-      ) : figures.holdings.length ? (
+      ) : figures.holdings.length || read.length ? (
         <Parts
           {...gainsOf(figures, currency, rates)}
           answer={rates}
           history={historyOf(figures)}
-          holdings={holdingsFrom(figures.holdings)}
+          holdings={[...holdingsFrom(figures.holdings), ...read]}
           onChange={(id) => ask(changing(figures, id))}
           today={today()}
         />
-      ) : (
+      ) : reading ? null : (
         <NothingYet title="No holdings yet">
           Add what you hold by typing it in or uploading a file, and your total shows here.
         </NothingYet>
@@ -235,13 +285,15 @@ function gainsOf(
   const gain = cents(known.reduce((sum, each) => sum + each, 0));
   return {
     gains,
-    gain: {
-      label: "Gain on what you paid",
-      value: known.length ? signedMoney(gain, currency) : "Unknown",
-      tone: known.length ? toneOf(gain) : undefined,
-      note: known.length
-        ? `From ${known.length} of ${holdings.length} holdings, without exchange rate changes`
-        : "Add what you paid to see it",
-    },
+    gain: holdings.length
+      ? {
+          label: "Gain on what you paid",
+          value: known.length ? signedMoney(gain, currency) : "Unknown",
+          tone: known.length ? toneOf(gain) : undefined,
+          note: known.length
+            ? `From ${known.length} of ${holdings.length} holdings you added, without exchange rate changes`
+            : "Add what you paid to see it",
+        }
+      : undefined,
   };
 }

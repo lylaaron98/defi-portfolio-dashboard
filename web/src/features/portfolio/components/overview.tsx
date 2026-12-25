@@ -119,25 +119,27 @@ function Warnings({
   if (!warnings.length) {
     return <Text size="sm">Every holding has a price and a recent date.</Text>;
   }
-  const words = ({ kind, holding, days }: Warning): ReactNode =>
-    kind === "no price"
-      ? "No price, so it isn’t in the total"
-      : kind === "no date"
-        ? "In the total, but nothing says how old its price is"
-        : `In the total, but from ${fullDay(holding.asOf)}, ${days} days ago`;
+  const words = ({ kind, holding, days, also }: Warning): ReactNode =>
+    kind === "twice"
+      ? `Typed in, and also read from your ${also}, so it may be counted twice. If it is, remove the one you typed.`
+      : kind === "no price"
+        ? "No price, so it isn’t in the total"
+        : kind === "no date"
+          ? "In the total, but nothing says how old its price is"
+          : `In the total, but from ${fullDay(holding.asOf)}, ${days} days ago`;
   return (
     <Stack gap="md">
       {(all ? warnings : warnings.slice(0, FIRST_WARNINGS)).map((warning) => {
-        const { id, name } = warning.holding;
+        const { id, name, read } = warning.holding;
         return (
-          <Group gap="sm" justify="space-between" key={id} wrap="nowrap">
+          <Group gap="sm" justify="space-between" key={`${id} ${warning.kind}`} wrap="nowrap">
             <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <Text fw={600}>{name}</Text>
               <Text c="dimmed" size="sm">
                 {words(warning)}
               </Text>
             </div>
-            {onChange ? (
+            {onChange && !read ? (
               <Button
                 aria-label={`Update ${name}`}
                 onClick={() => onChange(id)}

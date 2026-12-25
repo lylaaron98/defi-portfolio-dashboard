@@ -20,6 +20,8 @@ export interface Holding {
   asOf: string;
   /** Change since the day before, in percent. */
   change: number | null;
+  /** True when an account was asked for it, so it can't be changed by hand. */
+  read?: boolean;
 }
 
 /** How much there is in each currency. */

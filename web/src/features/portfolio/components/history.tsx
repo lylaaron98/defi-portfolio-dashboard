@@ -17,7 +17,7 @@ const RANGES = [
   { value: "all", label: "All" },
 ];
 
-export function History({ history, currency, answer }: Shared) {
+export function History({ history, currency, answer, holdings }: Shared) {
   const [range, setRange] = useState("183");
   // Back from the last point, which can be a while ago
   const end = history[history.length - 1]?.day ?? "";
@@ -37,7 +37,11 @@ export function History({ history, currency, answer }: Shared) {
 
   return (
     <Panel
-      note="Every day uses the latest exchange rate, so rate changes don’t move the line. Adding, changing or removing a holding does."
+      note={`Every day uses the latest exchange rate, so rate changes don’t move the line. Adding, changing or removing a holding does.${
+        holdings.some(({ read }) => read)
+          ? " Exchange balances aren’t kept, so they aren’t in this line."
+          : ""
+      }`}
       title="Total over time"
       tools={
         <SegmentedControl
