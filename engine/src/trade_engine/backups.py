@@ -37,7 +37,16 @@ KEPT = 7
 # Every engine table, with the ones others point to first. A test fails if one is missing.
 # What belongs to a result, after the result itself.
 _RUN_PARTS = ("run_trade", "run_settlement", "run_day", "run_note")
-TABLES = ("instrument", "pool", "price", "download", "run", *_RUN_PARTS, "news_item")
+TABLES = (
+    "instrument",
+    "pool",
+    "pool_minute",
+    "price",
+    "download",
+    "run",
+    *_RUN_PARTS,
+    "news_item",
+)
 # Nothing points to these rows, so they get new numbers when they're restored, in the same order.
 _RENUMBERED = ("download", *_RUN_PARTS)
 # The columns that hold a result's number, which changes if it's restored after others.
@@ -269,7 +278,7 @@ def _dump(
     query = sql.SQL("COPY (SELECT {} FROM {} {}) TO STDOUT").format(
         sql.SQL(", ").join(map(sql.Identifier, columns)),
         sql.Identifier(SCHEMA, table),
-        sql.SQL("" if table in ("pool", "price") else "ORDER BY id"),
+        sql.SQL("" if table in ("pool", "pool_minute", "price") else "ORDER BY id"),
     )
     rows = 0
     with (
@@ -350,12 +359,12 @@ def _check(path: Path) -> None:
 
 def _require_empty(place: str, connection: psycopg.Connection) -> None:
     connection.execute(
-        "LOCK TABLE engine.pool, engine.price, engine.download, engine.run, engine.news_item"
-        " IN SHARE ROW EXCLUSIVE MODE"
+        "LOCK TABLE engine.pool, engine.pool_minute, engine.price, engine.download, engine.run,"
+        " engine.news_item IN SHARE ROW EXCLUSIVE MODE"
     )
     row = connection.execute(
         "SELECT EXISTS (SELECT FROM engine.price) OR EXISTS (SELECT FROM engine.download)"
-        " OR EXISTS (SELECT FROM engine.pool)"
+        " OR EXISTS (SELECT FROM engine.pool) OR EXISTS (SELECT FROM engine.pool_minute)"
         " OR EXISTS (SELECT FROM engine.run) OR EXISTS (SELECT FROM engine.news_item)"
     ).fetchone()
     if row != (False,):
@@ -383,8 +392,9 @@ def _load(archive: zipfile.ZipFile, contents: Contents, databases: Databases) ->
         stays = _always(home)
         goes_to = stays if same else _holder(databases, names, second=number == 1, of=len(parts))
 
-        if "pool" in part.tables:  # Backups from before there were pools don't have it.
-            _copy_in(archive, number, part, "pool", ids, goes_to)
+        for table in ("pool", "pool_minute"):
+            if table in part.tables:  # Backups from before there were pools don't have them.
+                _copy_in(archive, number, part, table, ids, goes_to)
         skipped += _copy_in(archive, number, part, "price", ids, goes_to)
         _copy_in(archive, number, part, "download", ids, goes_to)
         # A second database's results follow on from the first's.

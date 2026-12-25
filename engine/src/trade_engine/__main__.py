@@ -6,8 +6,8 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import closing
-from datetime import UTC, date, datetime
-from decimal import Decimal
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import psycopg
@@ -16,6 +16,7 @@ from trade_engine.adapters import (
     ALERTS,
     MADE_UP_SOURCE,
     NEWS_SOURCES,
+    POOL_READERS,
     PRICE_SOURCE,
     READERS,
     SIMULATOR,
@@ -47,6 +48,7 @@ from trade_engine.costs import (
     Side,
     load_account,
     load_costs,
+    load_network_fees,
     total,
     units,
 )
@@ -81,6 +83,7 @@ from trade_engine.downloads import (
     DownloadError,
     Stored,
     download,
+    not_downloaded,
     start_downloading,
     still_needed,
     stored,
@@ -92,6 +95,7 @@ from trade_engine.instruments import (
     InstrumentError,
     Option,
     OptionType,
+    Pool,
     Share,
 )
 from trade_engine.live import LiveError
@@ -108,7 +112,13 @@ from trade_engine.option_downloads import (
 from trade_engine.option_prices import OptionPrices, StoredOptions
 from trade_engine.option_simulator import simulate_options
 from trade_engine.originals import OriginalError, OriginalStore, open_store
-from trade_engine.pools import save_pools
+from trade_engine.pool_report import position_lines, swap_lines
+from trade_engine.pool_simulator import (
+    PoolError,
+    simulate_position,
+    simulate_swap,
+)
+from trade_engine.pools import ALL_PRICES, PoolDetails, load_minutes, load_pools, save_pools
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import Price, PriceError
 from trade_engine.result_report import check_lines, compare, describe_test, trade_lines
@@ -164,6 +174,17 @@ def main(arguments: Sequence[str] = ()) -> int:
     result.add_argument("--trades", action="store_true", help="show every trade and its prices")
     for command in (fetch, check, test):
         command.add_argument("--source", help=f"use this one instead of {PRICE_SOURCE}, once")
+    position = commands.add_parser("simulate-position", help="see what a pool would have earned")
+    position.add_argument("--from", dest="first", type=_day, help="its first day, as 2026-01-31")
+    position.add_argument("--to", dest="last", type=_day, help="its last day")
+    swap = commands.add_parser("simulate-swap", help="see what a swap would have cost")
+    swap.add_argument("--sell", action="store_true", help="sell the coin, and don't buy it")
+    swap.add_argument("--at", type=_day, help="the day it's at the start of, or the latest minute")
+    for command, usual in ((position, "1000"), (swap, "100 1000 10000 100000")):
+        command.add_argument("--pool", help="such as ETH/USDC, or every simple pool")
+        command.add_argument(
+            "--dollars", type=_dollars, nargs="+", default=[Decimal(each) for each in usual.split()]
+        )
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("check-costs", help="check your fee settings, with example trades")
@@ -224,6 +245,10 @@ def main(arguments: Sequence[str] = ()) -> int:
                 _source_for(chosen.source),
                 Part.FINAL if chosen.final else Part.PRACTICE,
             )
+        if chosen.command == "simulate-position":
+            return _positions(settings, chosen.pool, chosen.dollars, chosen.first, chosen.last)
+        if chosen.command == "simulate-swap":
+            return _swaps(settings, chosen.pool, chosen.dollars, chosen.at, selling=chosen.sell)
         if chosen.command == "results":
             return _results(chosen.rule)
         if chosen.command == "result":
@@ -253,6 +278,7 @@ def main(arguments: Sequence[str] = ()) -> int:
         BackupError,
         RuleError,
         CostError,
+        PoolError,
         SimulatorError,
         InstrumentError,
         LiveError,
@@ -315,6 +341,95 @@ def _show_costs(
         _say(f"  Fees to {side}: {total(fees)}")
         for fee in fees:
             _say(f"    {fee.name}: {fee.amount:.4f}")
+
+
+def _day(text: str) -> datetime:
+    return datetime.combine(date.fromisoformat(text), time(), UTC)
+
+
+def _dollars(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError("write an amount such as 1000") from None
+
+
+def _simple_pools(connection: psycopg.Connection, pair: str | None) -> list[PoolDetails]:
+    simple = [pool.details for pool in load_pools(connection, 1) if pool.details.type == ALL_PRICES]
+    if not simple:
+        raise PoolError("No simple pools are stored. docs/pool-tests.md says how to add them.")
+    found = [each for each in simple if pair in (None, f"{each.base_name}/{each.quote_name}")]
+    if not found:
+        names = ", ".join(f"{each.base_name}/{each.quote_name}" for each in simple)
+        raise PoolError(f"There's no simple pool with that name. Choose from {names}.")
+    return found
+
+
+def _positions(
+    settings: Settings,
+    pair: str | None,
+    amounts: Sequence[Decimal],
+    first: datetime | None,
+    last: datetime | None,
+) -> int:
+    fees = load_network_fees(settings)
+    end = last + timedelta(days=1) if last else None
+    with connect_for(os.environ, {Pool}) as (_, connection):
+        connection.read_only = True
+        for details in _simple_pools(connection, pair):
+            minutes = load_minutes(connection, details, first, end)
+            if minutes:
+                # A day that's missing would leave out its fees without a word.
+                gaps = not_downloaded(
+                    connection,
+                    details.source,
+                    details.pool,
+                    first or minutes[0].starts_at,
+                    end or minutes[-1].starts_at,
+                )
+                if gaps:
+                    raise PoolError(
+                        f"{gaps[0][0]:%Y-%m-%d} isn't downloaded for {details.base_name}/"
+                        f"{details.quote_name}, so its fees would be missing. Download it, or"
+                        " choose other dates."
+                    )
+            for dollars in amounts:
+                _say_all(position_lines(simulate_position(details, minutes, dollars, fees)))
+    return 0
+
+
+def _swaps(
+    settings: Settings,
+    pair: str | None,
+    amounts: Sequence[Decimal],
+    at: datetime | None,
+    *,
+    selling: bool,
+) -> int:
+    fees = load_network_fees(settings)
+    with connect_for(os.environ, {Pool}) as (_, connection):
+        connection.read_only = True
+        for details in _simple_pools(connection, pair):
+            minutes = load_minutes(connection, details, at)
+            if not minutes:
+                raise PoolError(
+                    f"No {details.base_name}/{details.quote_name} trades are stored then."
+                )
+            after = minutes[0] if at else minutes[-1]
+            _say_all(
+                swap_lines(
+                    [
+                        simulate_swap(details, after, dollars, fees, selling=selling)
+                        for dollars in amounts
+                    ]
+                )
+            )
+    return 0
+
+
+def _say_all(lines: Iterable[str]) -> None:
+    for line in lines:
+        _say(line)
 
 
 def _download(
@@ -654,7 +769,7 @@ def _serve() -> int:
 def _rebuild(databases: Databases, store: OriginalStore) -> int:
     for where, _ in databases.each:
         _say(f"Rebuilding prices in the {where} database.")
-    results = rebuild(databases, store, READERS, _accept_fewer)
+    results = rebuild(databases, store, READERS, _accept_fewer, POOL_READERS)
     for result in results:
         _say(f"{result.source}: {result.after:,} prices from {result.originals:,} originals.")
         for refused in result.refused:

@@ -65,14 +65,14 @@ def still_needed(
 ) -> list[Stretch]:
     """The parts from `start` to `end` with no finished download, a month at most in each. From a
     source with a big file for each day, it's a day at most."""
-    gaps = not_downloaded(connection, source, instrument, start, end)
+    gaps = not_downloaded(connection, source.name, instrument, start, end)
     split = _days if source.offers.megabytes_a_day else _months
     return [part for gap in gaps for part in split(*gap)]
 
 
 def not_downloaded(
     connection: psycopg.Connection,
-    source: PriceSource,
+    source: str,
     instrument: Instrument,
     start: datetime,
     end: datetime,
@@ -83,7 +83,7 @@ def not_downloaded(
         " JOIN engine.instrument ON instrument.id = instrument_id"
         " WHERE name = %s AND source = %s AND seconds = %s AND status = 'done'"
         " ORDER BY covers_from",
-        (instrument.id, source.name, _SECONDS),
+        (instrument.id, source, _SECONDS),
     ).fetchall()
     return list(_gaps(start, end, done))
 
@@ -107,7 +107,7 @@ def download(
     number = _begin(connection, source, instrument, stretch)
     try:
         for original in source.fetch(instrument, *stretch):
-            keep_and_save(connection, store, read, original)
+            keep_and_save(connection, store, read, original, source.read_pools)
     except (SourceError, PriceError) as error:
         _finish(connection, number, "failed", received, str(error))
         raise

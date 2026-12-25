@@ -12,11 +12,14 @@ from typing import ClassVar, Self
 
 from trade_engine.instruments import Instrument, InstrumentError, Option, Share
 from trade_engine.originals import Original
-from trade_engine.pools import PoolDetails
+from trade_engine.pools import PoolDetails, PoolMinute
 from trade_engine.prices import Price, PriceError, PriceKind
 
 type Reader = Callable[[Original], Iterable[Price]]
 """Turns one stored response into prices. See `PriceSource.read`."""
+
+type PoolReader = Callable[[Original], Iterable[PoolMinute]]
+"""Turns one stored response into what a pool held. See `PriceSource.read_pools`."""
 
 
 class SourceError(Exception):
@@ -62,6 +65,12 @@ class PriceSource(ABC):
     @classmethod
     def describe_pools(cls) -> Iterable[PoolDetails]:
         """What each pool in `list_instruments` holds and charges."""
+        return ()
+
+    @staticmethod
+    def read_pools(original: Original) -> Iterable[PoolMinute]:
+        """What a simple pool held in each minute of one stored response, if it says. The promises
+        of `read` hold here too."""
         return ()
 
     @abstractmethod

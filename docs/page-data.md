@@ -14,7 +14,7 @@ real source is built. News, Trading and Liquidity pools have real ones, on the o
 | Portfolio | `holdings` | Issue 18 |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools | `realPools`, or `pools` for samples | Built, for the owner's computer. It shows prices, trading and fees. See `price-sources.md` |
-| Swap | `pools` | Issue 20 |
+| Swap | `pools` | Not connected yet. The engine estimates real swaps in the terminal. See `pool-tests.md` |
 
 Portfolio and Trading show your own figures instead once you add some. See `own-figures.md`.
 

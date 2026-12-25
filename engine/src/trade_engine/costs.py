@@ -19,6 +19,7 @@ from trade_engine.settings import Settings, SettingsError
 
 ACCOUNT = "account.toml"
 COSTS = "costs.toml"
+NETWORK = "network.toml"
 
 SHARES_IN_A_CONTRACT = 100
 CENT = Decimal("0.01")
@@ -62,6 +63,17 @@ class Gap:
 
     def around(self, price: Decimal) -> Decimal:
         return max(self.amount, price * self.percent / 100)
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkFees:
+    """What Ethereum charges for one unit of work, in gwei, which are billionths of an ETH.
+
+    It changes from one minute to the next, so every simulation runs with both.
+    """
+
+    low: Decimal
+    high: Decimal
 
 
 type Per = Literal["share", "contract", "order", "dollar"]
@@ -215,6 +227,15 @@ def load_costs(settings: Settings) -> Costs:
     if narrow.amount > wide.amount or narrow.percent > wide.percent:
         raise SettingsError(f"In {COSTS}, the narrow option gap is wider than the wide one.")
     return costs
+
+
+def load_network_fees(settings: Settings) -> NetworkFees:
+    table = _read(settings, NETWORK)
+    fees = NetworkFees(low=table.above_zero("low_gwei"), high=table.above_zero("high_gwei"))
+    table.finish()
+    if fees.low > fees.high:
+        raise SettingsError(f"In {NETWORK}, the low network fee is above the high one.")
+    return fees
 
 
 def _gap(table: "_Table") -> Gap:
