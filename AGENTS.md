@@ -73,6 +73,10 @@ through `safety_gate.py`, which uses no AI: never add a way around it. An order 
 after its decision. Never turn off `SecondRun`, which catches a rule that reads ahead. Results are private,
 so they never go in the repository. See `docs/simulator.md`.
 
+A rule that buys calls and puts sets `trades_options` and is tested by `simulate_options` in `option_simulator.py`.
+A contract can only be picked once it has traded, and an option is never valued at an old price in a result. See
+`docs/option-tests.md`.
+
 ## Market hours and price levels
 
 `engine/src/trade_engine/market_hours.py` says when each market is open, with US holidays and early closes.
@@ -155,7 +159,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
-| `make simulate RULE=name` | Tests a trading rule on the stored share prices, in a container |
+| `make simulate RULE=name` | Tests a trading rule on the stored prices, in a container |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

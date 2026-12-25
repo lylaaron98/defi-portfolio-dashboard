@@ -195,8 +195,11 @@ def checked_days(
     *,
     share_prices: Callable[[date], SharePrices] = lambda _: {},
     days_answered: frozenset[date] | None = None,
+    only: tuple[date, date] | None = None,
 ) -> Iterator[tuple[DayReport, Sequence[Price]]]:
     """Every day with its prices, oldest first, so that using them needn't read them again.
+
+    `only` is the first and last day to go through, when not every day is needed.
 
     `days_answered` are the days the source gave a price for any option on the same share. On any
     other day, silence says nothing about whether this one traded.
@@ -205,6 +208,13 @@ def checked_days(
     if downloads is None:
         return
     zone = time_zone(instrument)
+    if only:
+        # Overnight trading that belongs to the first day begins the evening before.
+        start = max(downloads.start, _midnight(only[0] - _DAY, zone))
+        end = min(downloads.end, _midnight(only[1] + _DAY, zone))
+        if start >= end:
+            return
+        downloads = replace(downloads, start=start, end=end)
     prices = _by_day(instrument, _load(connection, source, instrument, downloads), zone)
     waiting = next(prices, None)
     previous: Price | None = None
@@ -225,7 +235,7 @@ def checked_days(
             share_prices=share_prices(day) if found else {},
             answered=days_answered is None or day in days_answered,
         )
-        if found or report.expected:
+        if (found or report.expected) and (only is None or only[0] <= day <= only[1]):
             yield report, found
         previous = found[-1] if found else previous
         day += _DAY

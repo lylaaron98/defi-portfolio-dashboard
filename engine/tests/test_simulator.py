@@ -217,7 +217,7 @@ def test_a_simulator_that_is_a_cent_out_is_refused(wrong: PlainSimulator, proble
 def test_only_shares_with_prices_can_be_tested() -> None:
     with pytest.raises(SimulatorError, match="no usable prices"):
         run(a_test([]))
-    with pytest.raises(SimulatorError, match="Only shares"):
+    with pytest.raises(SimulatorError, match="watch a share"):
         run(replace(a_test([]), instrument=CryptoPair("ETH", "USDT")))
     with pytest.raises(SimulatorError, match="can't be used"):
         run(a_test([bar(OPENS - MINUTE, 100)]))

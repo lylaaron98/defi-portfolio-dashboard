@@ -19,6 +19,7 @@ from trade_engine.private import EXAMPLES
 from trade_engine.rule import Action
 from trade_engine.rule_check import ENGINE_PARTS, PYTHON_PARTS
 from trade_engine.rule_files import (
+    OPTIONS_TEST_RULE,
     TEST_RULE,
     Decision,
     RuleError,
@@ -228,7 +229,7 @@ def test_a_rule_that_uses_anything_else_is_refused(tmp_path: Path, line: str) ->
 
 def test_every_rule_in_the_repository_passes_the_same_check() -> None:
     files = sorted((EXAMPLES / "rules").glob("*.py"))
-    assert [path.stem for path in files] == [TEST_RULE]
+    assert [path.stem for path in files] == [TEST_RULE, OPTIONS_TEST_RULE]
     for path in files:
         read_rule(path).start()
 

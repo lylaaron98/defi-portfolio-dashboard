@@ -57,11 +57,11 @@ _MERGE = sql.SQL("""
     new=_columns(_VALUES, "excluded"),
 )
 _LOAD = sql.SQL("""
-    SELECT starts_at, {values}
+    SELECT name, starts_at, {values}
     FROM engine.price JOIN engine.instrument ON instrument.id = instrument_id
-    WHERE name = %s AND source = %s AND kind = %s AND seconds = %s
+    WHERE name = ANY(%s) AND source = %s AND kind = %s AND seconds = %s
         AND starts_at >= %s AND starts_at < %s
-    ORDER BY starts_at
+    ORDER BY name, starts_at
 """).format(values=_columns(_VALUES))
 
 
@@ -106,22 +106,41 @@ def load_prices(
     seconds: int = 60,
 ) -> list[Price]:
     """Prices from one source that start from `start` up to, but not including, `end`."""
+    found = load_many(
+        connection, [instrument], source=source, start=start, end=end, kind=kind, seconds=seconds
+    )
+    return found.get(instrument, [])
+
+
+def load_many(
+    connection: psycopg.Connection,
+    instruments: Iterable[Instrument],
+    *,
+    source: str,
+    start: datetime,
+    end: datetime,
+    kind: PriceKind = PriceKind.TRADE,
+    seconds: int = 60,
+) -> dict[Instrument, list[Price]]:
+    """The same for several at once. One with no prices is left out."""
     if start.utcoffset() is None or end.utcoffset() is None:
         raise PriceError("The start and end both need a time zone.")
+    by_name = {instrument.id: instrument for instrument in instruments}
     rows = connection.execute(
-        _LOAD, (instrument.id, source, kind.value, seconds, start, end)
+        _LOAD, (list(by_name), source, kind.value, seconds, start, end)
     ).fetchall()
-    return [
-        Price(
-            instrument=instrument,
+    found: dict[Instrument, list[Price]] = {}
+    for name, starts_at, *values in rows:
+        price = Price(
+            instrument=by_name[name],
             source=source,
             kind=kind,
             seconds=seconds,
             starts_at=starts_at,
             **dict(zip(_VALUES, values, strict=True)),
         )
-        for starts_at, *values in rows
-    ]
+        found.setdefault(price.instrument, []).append(price)
+    return found
 
 
 def _without_repeats(prices: Iterable[Price]) -> list[Price]:
