@@ -51,6 +51,14 @@ repository. Find a file there with `private_file` in `engine/src/trade_engine/pr
 example to `engine/private-example`. Never print or copy what's in it. A new engine table goes in `TABLES` in
 `backups.py`, or backups leave it out. See `docs/backups.md`.
 
+## Trading rules
+
+Every rule follows `Rule` in `engine/src/trade_engine/rule.py` and is one file. It answers BUY, SELL or WAIT
+for each finished minute, and never decides size, price or fees. Load one with `load_rule` in
+`rule_files.py`, which checks it with `rule_check.py` first. Only the test rule,
+`engine/private-example/rules/example.py`, goes in this repository. Never copy, print or describe the
+owner's own. See `docs/trading-rules.md`.
+
 ## Price sources
 
 Every price source follows `PriceSource` in `engine/src/trade_engine/price_source.py` and has its
@@ -131,6 +139,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
+| `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |
