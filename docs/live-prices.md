@@ -51,7 +51,32 @@ uv run --locked --env-file ../.env python -m trade_engine live QQQ SPY
   both Nasdaq TotalView and NYSE Arca switched on, moomoo sends each exchange's separately without
   saying which is which, so they can jump between the two.
 - **Quiet options** may show no last trade, or one from long ago. Look at the bid and ask.
-- moomoo's prices are for your own use, so they stay off the public site.
+- moomoo's prices are for your own use. On the live site only you see them, as below.
+
+## On your phone, from the live site
+
+The live site can ask moomoo itself, so your computer can stay off. Sign-in has to be on, and you have to
+be an admin. Before the first time, check that moomoo's terms allow showing its prices on a private page
+of your own.
+
+1. On the site, open **Settings**, then **Live prices**, and press **Connect Moomoo**.
+2. Sign in on moomoo's page. **Tick only `quote:read`.** The site refuses anything wider.
+3. moomoo brings you back, and **Markets** shows real QQQ and SPY prices.
+
+If moomoo doesn't bring you back, press **Moomoo didn't bring me back** and follow the steps there. You'll
+copy an address from one page to the other.
+
+- **Only you see them.** Each admin connects their own account. Everyone else keeps seeing samples, and so
+  does any preview of the site.
+- **They're asked for every 3 seconds** while the page is open and in view, and every 30 seconds once
+  nothing has changed for 5 minutes. Charts come from moomoo as well. No price is stored.
+- **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes
+  from `SIGN_IN_SECRET`, so changing that secret means connecting again. **Disconnect** deletes it here.
+  To end it at moomoo too, remove it in moomoo's own settings.
+- **moomoo asks again after about 14 days.** The page says so when it happens.
+- **Your moomoo app** may lose its best prices while the site is using them. moomoo doesn't say if its
+  online service does this. Close the Markets page to stop asking.
+- **On days the market closes early,** prices between the close and 16:00 stay at the closing price.
 
 ## Add another source
 

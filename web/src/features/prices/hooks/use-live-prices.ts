@@ -21,7 +21,7 @@ export interface LivePrices {
   prices: Prices;
 }
 
-const STARTING: LivePrices = { status: "starting", prices: {} };
+export const STARTING: LivePrices = { status: "starting", prices: {} };
 
 /** Adds a quote, keeping the last price of each minute for the chart. */
 export function addQuote(prices: Prices, quote: Quote): Prices {

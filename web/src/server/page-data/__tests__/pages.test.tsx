@@ -185,7 +185,7 @@ it("filters the news and the calendar together", async () => {
 });
 
 it("moves the menu from Settings", async () => {
-  await show(SettingsRoute());
+  await show(SettingsRoute({ searchParams: Promise.resolve({}) }));
   await userEvent.click(screen.getByRole("radio", { name: "Bottom" }));
   expect(document.documentElement.dataset.menu).toBe("dock");
   await userEvent.click(screen.getByRole("radio", { name: "Side" }));
