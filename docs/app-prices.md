@@ -1,8 +1,8 @@
 # Real prices in the app
 
 The Markets page shows QQQ and SPY over one day, one week, one month, six months, one year or two
-years. The public site shows made-up sample prices there. Run the app on your own computer to see
-real ones.
+years. The public site shows made-up sample prices there, unless you're an admin who has connected
+moomoo. [live-prices.md](live-prices.md) says how. To see your stored prices, run the app on your own computer.
 
 ## See real prices
 
@@ -48,7 +48,7 @@ the `engine` folder instead:
 
 ## How real prices stay private
 
-The price providers don't allow their prices to be shown to others. Real prices need all of these, and
+The price providers don't allow their prices to be shown to others. Stored prices need all of these, and
 anything missing means sample prices:
 
 - `REAL_PRICES` is `on`. Only `npm run local` sets it. Never set it on a hosting service.

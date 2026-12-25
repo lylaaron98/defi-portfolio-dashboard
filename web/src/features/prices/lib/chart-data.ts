@@ -13,6 +13,8 @@ export type Bar = z.infer<typeof barSchema>;
 export const chartSchema = z.object({
   /** Where the prices came from, or null when they're made up for the public site. */
   source: z.string().nullable(),
+  /** True when live prices are asked for every few seconds, instead of sent as they change. */
+  asked: z.boolean().optional(),
   /** How long each bar covers. Null means a day. */
   minutes: z.number().nullable(),
   bars: z.array(barSchema).min(1),

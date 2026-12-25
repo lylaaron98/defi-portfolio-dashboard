@@ -1,5 +1,6 @@
 "use client";
 
+import { ROUTES } from "@/lib/constants/routes";
 import {
   Badge,
   Button,
@@ -14,7 +15,9 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
+import Link from "next/link";
 import { type CSSProperties, useState } from "react";
+import { useAskedPrices } from "../hooks/use-asked-prices";
 import { useChart } from "../hooks/use-chart";
 import { type LivePrices, useLivePrices } from "../hooks/use-live-prices";
 import {
@@ -32,6 +35,7 @@ import {
   SYMBOLS,
   time,
 } from "../lib/chart-data";
+import { sourceName } from "../lib/connection";
 import { pathThrough, scaleFor } from "../lib/scale";
 import { PriceChart } from "./price-chart";
 import classes from "./prices-page.module.css";
@@ -240,18 +244,22 @@ function origin(data: ChartData | undefined) {
   if (data.source === "sample") {
     return `The engine is using its made-up sample prices, up to ${dayAndYear(last)}.`;
   }
-  const name = data.source[0].toUpperCase() + data.source.slice(1);
-  return `Past prices from ${name}, up to ${dayAndYear(last)}. Only you can see these.`;
+  return `Past prices from ${sourceName(data.source)}, up to ${dayAndYear(last)}. Only you can see these.`;
 }
 
-export function PricesPage() {
+/** `connect` is a source this visitor could see real prices from, and hasn't connected yet. */
+export function PricesPage({ connect = null }: { connect?: string | null }) {
   const [symbol, setSymbol] = useState<PriceSymbol>("QQQ");
   const [range, setRange] = useState<Range>("1d");
   const charts = { QQQ: useChart("QQQ", "1d"), SPY: useChart("SPY", "1d") };
   const data = charts[symbol].data ?? charts.QQQ.data ?? charts.SPY.data;
   const madeUp = data !== undefined && (data.source === null || data.source === "sample");
   // Live prices need stored ones beside them, and made-up ones would make nonsense of both.
-  const { live, tryAgain } = useLivePrices(data !== undefined && !madeUp);
+  const wanted = data !== undefined && !madeUp;
+  const asks = data?.asked === true;
+  const sent = useLivePrices(wanted && !asks);
+  const asked = useAskedPrices(wanted && asks);
+  const { live, tryAgain } = asks ? asked : sent;
 
   return (
     <Stack gap="xl">
@@ -268,6 +276,16 @@ export function PricesPage() {
         <Text c="dimmed" className={classes.origin} maw={620} size="sm">
           {origin(data)}
         </Text>
+        {connect ? (
+          <Group gap="sm" mt="xs">
+            <Button component={Link} href={ROUTES.SETTINGS} radius="xl" size="xs" variant="light">
+              Connect {sourceName(connect)}
+            </Button>
+            <Text c="dimmed" size="sm">
+              for real prices that only you can see
+            </Text>
+          </Group>
+        ) : null}
         {live.problem ? (
           <Group gap="sm">
             <Text c="dimmed" size="sm">

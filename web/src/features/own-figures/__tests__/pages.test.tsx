@@ -124,7 +124,7 @@ it("shows neither samples nor a guess when saved figures can't be read", async (
 });
 
 it("brings a backup back from Settings, and removes everything only when sure", async () => {
-  show(await SettingsRoute());
+  show(await SettingsRoute({ searchParams: Promise.resolve({}) }));
   await upload(
     "backup.json",
     JSON.stringify({

@@ -5,6 +5,8 @@ import { Panel } from "@/components/page/panel";
 import { PasswordPanel } from "@/features/accounts/components/password-panel";
 import { type MenuPlace, setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { BackupPanel } from "@/features/own-figures/components/backup-panel";
+import { ConnectPanel } from "@/features/prices/components/connect-panel";
+import type { Connection, Outcome } from "@/features/prices/lib/connection";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { Group, SegmentedControl, Stack, Text, Title } from "@mantine/core";
 
@@ -18,12 +20,13 @@ const SOURCES = [
   {
     name: "Past share prices",
     feeds: "Markets",
-    state: "Shows when the app runs on your own computer with npm run local",
+    state:
+      "Shows on your own computer with npm run local, or on the live site once you connect a source",
   },
   {
     name: "Live share prices",
     feeds: "Markets",
-    state: "Shows there too, once you’ve signed in to read prices",
+    state: "Shows in both places, once you’ve signed in to read prices",
   },
   { name: "Option prices", feeds: "Options, Trading", state: "Not built yet" },
   { name: "Futures prices", feeds: "Futures", state: "Not built yet" },
@@ -51,7 +54,18 @@ const SOURCES = [
   },
 ];
 
-export function SettingsPage({ signedIn = false }: { signedIn?: boolean }) {
+interface SettingsProps {
+  signedIn?: boolean;
+  /** Null for anyone who can't connect a price source here. */
+  connection?: Connection | null;
+  outcome?: Outcome | null;
+}
+
+export function SettingsPage({
+  signedIn = false,
+  connection = null,
+  outcome = null,
+}: SettingsProps) {
   const place = useMenuPlace();
   return (
     <Stack gap="xl">
@@ -87,6 +101,7 @@ export function SettingsPage({ signedIn = false }: { signedIn?: boolean }) {
           />
         </Group>
       </Panel>
+      {connection ? <ConnectPanel connection={connection} order={2} outcome={outcome} /> : null}
       {signedIn ? <PasswordPanel order={2} /> : null}
       <BackupPanel order={signedIn ? 3 : 2} />
       <Panel

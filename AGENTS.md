@@ -114,7 +114,11 @@ put a broker's real rates or name in the engine or its example. Every made-up tr
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
 so no rule or test result uses them. The owner signs in with permission to read prices only, and
 `adapters/moomoo/sign_in.py` refuses anything wider. Never ask for more. The sign-in is saved in
-`sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site, even with sign-in on. See `docs/live-prices.md`.
+`sign-ins` in the data folder: never read it, copy it or print it. See `docs/live-prices.md`.
+
+On the live site, an admin can connect their own source, and only that admin sees its prices. That's in
+`web/src/server/site-prices`, which also refuses anything wider than reading prices, keeps the approval encrypted
+and stores no price. Never show one person's prices to another, or read `price_sign_in`.
 
 ## News
 
@@ -126,9 +130,10 @@ address only goes to publishers that ask for one. See `docs/news.md`.
 
 ## Real prices in the app
 
-Real prices only show when the app runs on the owner's computer, with `npm run local`. Everywhere else
-the Markets page shows samples. `web/src/server/real-prices.ts` decides, and a missing setting always
-means samples. Every route that gives out real prices must ask it first. See `docs/app-prices.md`.
+Stored prices only show when the app runs on the owner's computer, with `npm run local`. On the live site
+an admin who has connected a source sees its prices on Markets, and everyone else sees samples.
+`web/src/server/real-prices.ts` and `web/src/server/site-prices` decide, and a missing setting always
+means samples. Every route that gives out real prices must ask one of them first. See `docs/app-prices.md`.
 
 ## Figures on the other pages
 

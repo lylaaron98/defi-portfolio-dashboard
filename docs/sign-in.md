@@ -5,7 +5,7 @@ can sign up. An admin adds each account on the **Accounts** page.
 
 | Role | Opens |
 | --- | --- |
-| Admin | Everything, including Accounts. Real prices and reading with AI too, on the owner's computer |
+| Admin | Everything, including Accounts. Reading with AI on the owner's computer, and real prices there or from their own source |
 | Member | Every page except Accounts, with sample prices |
 | Viewer | Markets, Options, Futures, News and Settings |
 
@@ -48,8 +48,9 @@ password, makes it an admin and unblocks it.
 - Changing your password signs you out on your other devices.
 - An admin can't change their own account on the Accounts page, so there's always one left.
 
-Signing in doesn't make real prices fine to share. They still show only on the owner's computer. See
-[app-prices.md](app-prices.md).
+Signing in doesn't make real prices fine to share. Stored ones show only on the owner's computer, and on
+the live site an admin sees only their own source's. See [app-prices.md](app-prices.md) and
+[live-prices.md](live-prices.md).
 
 Figures you add yourself stay in the browser, not in your account. Anyone who signs in with the same
 browser sees them. See [own-figures.md](own-figures.md).
