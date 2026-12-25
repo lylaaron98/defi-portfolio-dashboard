@@ -145,7 +145,7 @@ def test_a_result_that_doesnt_add_up_is_refused(tmp_path: Path) -> None:
 
 
 def option_runs(folder: Path) -> tuple[list[Run], list[Price]]:
-    """One contract that expires worth 3.25, as worked out in test_nautilus_options.py."""
+    """One contract that expires worth 3.25, as worked out in the simulator's own option tests."""
     contract = Option(QQQ, TODAY, Decimal(500), OptionType.CALL)
     shares = [*bars([500, 500]), bar(OPENS + 389 * MINUTE, "503.25")]
     options = [bar(OPENS + n * MINUTE, 2, contract) for n in range(2)]
