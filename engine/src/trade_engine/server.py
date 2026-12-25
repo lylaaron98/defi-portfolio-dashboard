@@ -1,11 +1,12 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers eight addresses, and only the last one can change anything:
+It answers nine addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
 - `/pools` gives what each liquidity pool charges and its latest days, as JSON.
+- `/stored` gives what's stored, what's missing from it and what looks odd, as JSON.
 - `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
 - `/exchanges` gives what the owner holds at each exchange that has a key, as JSON.
 - `/wallets` gives what the owner's public wallet addresses hold, as JSON. POST adds an address to
@@ -32,11 +33,12 @@ import psycopg
 
 from trade_engine.adapters import EXCHANGES, SOURCES, WALLETS, chosen_source, open_live_source
 from trade_engine.charts import RANGES, Chart, load_chart
-from trade_engine.database import connect, connect_for, place
+from trade_engine.database import connect, connect_for, open_databases, place
 from trade_engine.exchanges import ExchangeSource, exchanges_content
 from trade_engine.instruments import Pool, Share
 from trade_engine.live import LiveError, Quote
 from trade_engine.live_feed import LiveFeed
+from trade_engine.market_hours import MarketHoursError
 from trade_engine.news import TOPICS, Kind
 from trade_engine.news_status import Status, read_status
 from trade_engine.news_store import latest, speeds
@@ -47,6 +49,7 @@ from trade_engine.result_report import check_lines
 from trade_engine.result_store import list_tests, load_test, stored_now, trust_in, uses
 from trade_engine.settings import SettingsError, load_settings
 from trade_engine.simulator import SimulatorError
+from trade_engine.stored_content import stored_content, stored_mark
 from trade_engine.wallets import (
     WalletError,
     WalletSource,
@@ -72,6 +75,10 @@ _NUMBER = re.compile(r"[1-9]\d{0,8}", re.ASCII)
 _POOL_DAYS = 30
 _LONGEST_CHANGE = 2000
 
+# Going through the latest days takes a few seconds, so it's only done again after a download, or
+# after this long.
+_STORED_KEPT = 600.0
+
 _NEWS_SHOWN = 100
 # An open News page asks again and again. The database is only read when the collector has stored
 # something, or after this long, so that a hosted one can sleep.
@@ -91,6 +98,8 @@ class PriceServer(ThreadingHTTPServer):
         self.exchanges: Sequence[type[ExchangeSource]] = EXCHANGES
         self.news_lock = threading.Lock()
         self.news_kept: tuple[str | None, float, dict[str, Any]] | None = None
+        self.stored_lock = threading.Lock()
+        self.stored_kept: tuple[tuple[object, ...], float, dict[str, Any]] | None = None
         super().__init__((_HOST, _port(env) if port is None else port), _Handler)
 
 
@@ -110,6 +119,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._news()
         elif address.path == "/pools":
             self._pools()
+        elif address.path == "/stored":
+            self._stored()
         elif address.path == "/results":
             self._results()
         elif address.path == "/result":
@@ -237,6 +248,29 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, _pools_content(pools))
                 return
             problem = "No pool prices are stored yet. docs/price-sources.md says how to add them."
+        self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
+    def _stored(self) -> None:
+        credits = {name: source.credit for name, source in SOURCES.items()}
+        try:
+            with open_databases(self.server.env) as databases:
+                for _, connection in databases.each:
+                    connection.read_only = True
+                with self.server.stored_lock:
+                    mark, kept = stored_mark(databases), self.server.stored_kept
+                    if kept is None or kept[0] != mark or monotonic() - kept[1] > _STORED_KEPT:
+                        found = stored_content(databases, credits)
+                        kept = self.server.stored_kept = (mark, monotonic(), found)
+                content = kept[2]
+        except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+            problem = "A database in use has older tables. Run `make migrate` first."
+        except psycopg.Error:
+            problem = "Can't read from a database this needs. Check that each one is running."
+        except (SettingsError, MarketHoursError) as error:
+            problem = str(error)
+        else:
+            self._json(HTTPStatus.OK, content)
+            return
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
 
     def _results(self) -> None:
