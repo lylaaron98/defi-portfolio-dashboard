@@ -26,8 +26,10 @@ import { Alert, Anchor, Button, SegmentedControl, SimpleGrid, Stack, Text } from
 import { IconAlertTriangle } from "@tabler/icons-react";
 import Link from "next/link";
 import { useState } from "react";
+import { SavedResults as SavedResultsPanels } from "./saved-results";
 import { minuteEnd } from "@/features/replay/lib/levels";
 import { afterCosts, beforeCosts, ENOUGH_TRADES, runningTotal, summarise } from "../lib/results";
+import type { SavedResults } from "../lib/saved-results";
 import type { Gap, OwnRun, RuleTest, TestRun, Trade } from "../lib/types";
 
 const GAPS: { value: Gap; label: string }[] = [
@@ -313,14 +315,26 @@ const FINAL_CHECK: Column<TestRun> = {
 interface TestingPageProps {
   runs: RuleTest[];
   source: string | null;
+  /** On the owner's computer, what the simulator saved. It takes the place of the samples. */
+  saved?: SavedResults;
 }
 
-/** The owner's own simulations once they've added any, and samples until then. Never both. */
-export function TestingPage({ runs: tested, source }: TestingPageProps) {
+const SHOWN = [
+  { value: "saved", label: "From the simulator" },
+  { value: "own", label: "Added by you" },
+];
+
+/**
+ * The owner's own simulations once they've added any, and samples until then. Never both. On their
+ * own computer it's the simulator's results, with a switch to their own.
+ */
+export function TestingPage({ runs: tested, source, saved }: TestingPageProps) {
   const figures = useFigures();
   const { ask, dialog } = useFiguresDialog(["simulations", "trades"]);
   const added = figures ? runsFrom(figures) : [];
-  const own = added.length > 0;
+  const [shown, setShown] = useState("saved");
+  const showsSaved = saved !== undefined && !(added.length > 0 && shown === "own");
+  const own = added.length > 0 && !showsSaved;
   const runs: TestRun[] = own ? added : tested;
 
   const [asked, setPicked] = useState<string>();
@@ -339,7 +353,13 @@ export function TestingPage({ runs: tested, source }: TestingPageProps) {
 
   const head = (
     <PageHead
-      source={own || !figures ? "what you’ve added" : source}
+      source={
+        showsSaved
+          ? "the results saved on this computer"
+          : own || !figures
+            ? "what you’ve added"
+            : source
+      }
       title="Trading"
       tools={
         figures ? (
@@ -360,6 +380,25 @@ export function TestingPage({ runs: tested, source }: TestingPageProps) {
       How your trading rules would have done on past prices. Nothing here places a real order.
     </PageHead>
   );
+  if (showsSaved) {
+    return (
+      <Stack gap="xl">
+        {head}
+        {added.length ? (
+          <SegmentedControl
+            aria-label="Which results"
+            data={SHOWN}
+            onChange={setShown}
+            radius="xl"
+            style={{ alignSelf: "start" }}
+            value="saved"
+          />
+        ) : null}
+        <SavedResultsPanels results={saved} />
+        {dialog}
+      </Stack>
+    );
+  }
   if (!figures) {
     return (
       <Stack gap="xl">
@@ -372,6 +411,16 @@ export function TestingPage({ runs: tested, source }: TestingPageProps) {
   return (
     <Stack gap="xl">
       {head}
+      {saved ? (
+        <SegmentedControl
+          aria-label="Which results"
+          data={SHOWN}
+          onChange={setShown}
+          radius="xl"
+          style={{ alignSelf: "start" }}
+          value="own"
+        />
+      ) : null}
 
       <Panel
         note={

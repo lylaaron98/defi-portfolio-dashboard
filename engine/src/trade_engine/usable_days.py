@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from trade_engine.data_check import DayReport
 from trade_engine.prices import Price
@@ -11,6 +11,7 @@ from trade_engine.prices import Price
 @dataclass(frozen=True, slots=True)
 class LeftOut:
     day: date
+    opens: datetime
     reason: str
 
 
@@ -28,10 +29,12 @@ class UsableDays:
     def __iter__(self) -> Iterator[Price]:
         for report, prices in self._days:
             session = report.session
-            if report.skip:
-                self.left_out.append(LeftOut(report.day, "The data check found a gap or mistake."))
-                continue
             if session is None:
+                continue
+            if report.skip:
+                self.left_out.append(
+                    LeftOut(report.day, session.opens, "The data check found a gap or mistake.")
+                )
                 continue
             main = [price for price in prices if session.opens <= price.starts_at < session.closes]
             # The download can begin or end in the middle of a day.
@@ -40,7 +43,9 @@ class UsableDays:
                 and main[-1].starts_at + timedelta(seconds=main[-1].seconds) == session.closes
             )
             if not whole:
-                self.left_out.append(LeftOut(report.day, "The whole session isn't stored."))
+                self.left_out.append(
+                    LeftOut(report.day, session.opens, "The whole session isn't stored.")
+                )
                 continue
             self.used.append(report.day)
             yield from main

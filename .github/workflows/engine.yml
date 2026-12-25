@@ -53,6 +53,11 @@ jobs:
           make simulate RULE=example | tee second.txt
           grep Fingerprint first.txt
           diff <(grep Fingerprint first.txt) <(grep Fingerprint second.txt)
+      - name: Compare the saved results, and check one against its prices
+        run: |
+          make simulate RULE=example FINAL=yes | grep "Used so far: once"
+          make results
+          make result NUMBER=1 TRADES=yes
 
   # The owner's computer may run Windows. These tests need no database.
   live-prices-on-windows:

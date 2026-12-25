@@ -5,8 +5,15 @@ import { guardPage } from "@/server/accounts";
 
 export const metadata = { title: "Trading" };
 
-export default async function TradingRoute() {
+interface TradingRouteProps {
+  searchParams: Promise<{ result?: string | string[] }>;
+}
+
+export default async function TradingRoute({ searchParams }: TradingRouteProps) {
   await guardPage(ROUTES.TRADING);
+  const { result } = await searchParams;
+  const saved = await pageData().results(Number(result));
+  if (saved) return <TestingPage runs={[]} saved={saved} source={null} />;
   const { source, data } = await pageData().testRuns();
   return <TestingPage runs={data} source={source} />;
 }
