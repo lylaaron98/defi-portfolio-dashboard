@@ -8,7 +8,7 @@ from alembic.config import Config
 from trade_engine.database import connect, connection_string
 from trade_engine.settings import SettingsError
 
-TABLES = ["download", "instrument", "price", "run", "run_trade"]
+TABLES = ["download", "instrument", "news_item", "price", "run", "run_trade"]
 
 
 def _engine_tables() -> list[str]:

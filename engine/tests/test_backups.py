@@ -21,13 +21,14 @@ from trade_engine.backups import (
     TABLES,
     BackupError,
     backup_files,
+    kept_stores,
     make_backup,
     read_contents,
     remove_old,
     restore_backup,
 )
 from trade_engine.database import HOSTED_URL, connect, open_databases
-from trade_engine.originals import open_store
+from trade_engine.originals import Original, open_news_store
 from trade_engine.settings import PRIVATE_DIR, REPOSITORY
 
 type Pair = tuple[psycopg.Connection, psycopg.Connection]
@@ -41,6 +42,7 @@ EVERYTHING = {
     "downloads": "SELECT name, (to_jsonb(d) - 'instrument_id' - 'id')::text FROM engine.download d"
     " JOIN engine.instrument i ON i.id = instrument_id ORDER BY d.id",
     "results": "SELECT to_jsonb(run) FROM engine.run ORDER BY id",
+    "news": "SELECT to_jsonb(n)::text FROM engine.news_item n ORDER BY source, id",
     "trades": "SELECT name, (to_jsonb(t) - 'instrument_id' - 'id')::text FROM engine.run_trade t"
     " JOIN engine.instrument i ON i.id = instrument_id ORDER BY t.id",
 }
@@ -78,9 +80,22 @@ def add_result(connection: psycopg.Connection, rule: str) -> None:
     )
 
 
+def add_news(connection: psycopg.Connection, *ids: str, title: str = "SYNTHETIC") -> None:
+    for id_ in ids:
+        connection.execute(
+            "INSERT INTO engine.news_item (source, id, feed, kind, title, summary, link,"
+            " published_at, seen_at) VALUES ('agency', %s, 'feed', 'rates', %s, %s,"
+            " 'https://example.com', '2026-01-05Z', '2026-01-05Z')",
+            (id_, title, "tab\t line\n slash\\"),
+        )
+    open_news_store(os.environ).save(
+        Original(source="agency", request="/feed", received_at=NOW, body=b"SYNTHETIC")
+    )
+
+
 def empty(*connections: psycopg.Connection) -> None:
     for connection in connections:
-        connection.execute("TRUNCATE engine.instrument, engine.run CASCADE")
+        connection.execute("TRUNCATE engine.instrument, engine.run, engine.news_item CASCADE")
 
 
 @pytest.fixture
@@ -116,6 +131,7 @@ def single(empty_database: str, alembic_config: Config) -> Iterator[psycopg.Conn
 def filled(single: psycopg.Connection) -> psycopg.Connection:
     fill()
     add_result(single, "first")
+    add_news(single, "one")
     return single
 
 
@@ -124,6 +140,7 @@ def pair(hosted_and_local: Pair) -> Iterator[Pair]:
     """Shares in one database and options in another, with results in the hosted one."""
     fill()
     add_result(hosted_and_local[0], "first")
+    add_news(hosted_and_local[0], "one", "two")
     yield hosted_and_local
     empty(*hosted_and_local)
 
@@ -136,12 +153,12 @@ def yes(monkeypatch: pytest.MonkeyPatch) -> None:
 def back_up(now: datetime = NOW, private: Path | None = None) -> Path:
     with open_databases(os.environ) as databases:
         folder = Path(os.environ[BACKUP_DIR])
-        return make_backup(folder, databases, open_store(os.environ), private, now).path
+        return make_backup(folder, databases, kept_stores(os.environ), private, now).path
 
 
 def restore(path: Path, private: Path | None = None) -> backups.Restored:
     with open_databases(os.environ) as databases:
-        return restore_backup(path, databases, open_store(os.environ), private)
+        return restore_backup(path, databases, kept_stores(os.environ), private)
 
 
 @pytest.mark.usefixtures("folder", "yes")
@@ -191,6 +208,7 @@ def test_two_databases_can_be_restored_into_one(
         " '2026-01-05T15:01Z', 1, 1, 1, 1 FROM engine.instrument WHERE name = 'share:US:SPY'"
     )
     add_result(local, "older")
+    add_news(local, "two", "three", title="SYNTHETIC older copy")
     path = back_up()
     empty(*pair)
     monkeypatch.setenv(HOSTED_URL, "")
@@ -199,6 +217,8 @@ def test_two_databases_can_be_restored_into_one(
     together = everything(local)
     assert together["prices"] == options["prices"] + shares["prices"]
     assert [row[0]["rule"] for row in together["results"]] == ["first", "older"]  # type: ignore[index]
+    news = local.execute("SELECT id, title FROM engine.news_item ORDER BY seen_at, id").fetchall()
+    assert news == [("one", "SYNTHETIC"), ("three", "SYNTHETIC older copy"), ("two", "SYNTHETIC")]
     trades = local.execute("SELECT rule FROM engine.run_trade JOIN engine.run ON run.id = run_id")
     assert sorted(rule for (rule,) in trades) == ["first", "first", "older", "older"]
 
@@ -235,11 +255,12 @@ def test_one_database_can_be_restored_into_two(
 def test_a_restore_never_writes_over_prices_or_results(filled: psycopg.Connection) -> None:
     path = back_up()
     before = everything(filled)
-    with pytest.raises(BackupError, match="already has prices or results"):
+    with pytest.raises(BackupError, match="already has prices, results or news"):
         restore(path)
     filled.execute("DELETE FROM engine.price")
     filled.execute("DELETE FROM engine.download")
-    with pytest.raises(BackupError, match="already has prices or results"):
+    filled.execute("DELETE FROM engine.news_item")
+    with pytest.raises(BackupError, match="already has prices, results or news"):
         restore(path)
     assert everything(filled)["results"] == before["results"]
 
@@ -452,7 +473,7 @@ def test_deleting_a_source_lists_the_backups_that_hold_it(
     folder: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = back_up()
-    assert read_contents(path).sources == ("sample",)
+    assert read_contents(path).sources == ("agency", "sample")
     damaged = folder / "trade-backup-20270101-000000.zip"
     damaged.write_text("SYNTHETIC")
     monkeypatch.setattr("builtins.input", lambda _: "sample")

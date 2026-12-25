@@ -31,6 +31,7 @@ the `engine` folder instead:
 | --- | --- |
 | `make migrate` | `uv run --locked --env-file ../.env alembic upgrade head` |
 | `make download` | `uv run --locked --env-file ../.env python -m trade_engine download` |
+| `make news` | `npm run news`, in the `web` folder |
 | `make up` | `docker compose up -d --wait`, in the main folder |
 
 ## What you'll see

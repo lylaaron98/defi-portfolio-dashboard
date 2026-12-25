@@ -104,6 +104,11 @@ def open_store(env: Mapping[str, str]) -> OriginalStore:
     return OriginalStore(data_folder(env) / "originals")
 
 
+def open_news_store(env: Mapping[str, str]) -> OriginalStore:
+    """News pages are kept apart, because a rebuild reads every price original."""
+    return OriginalStore(data_folder(env) / "news-originals")
+
+
 def data_folder(env: Mapping[str, str]) -> Path:
     """`DATA_DIR`, or the repository's own `data` folder, which git ignores."""
     ignored = REPOSITORY / "data"

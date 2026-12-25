@@ -26,7 +26,7 @@ from psycopg import sql
 
 from trade_engine.database import SCHEMA, Databases
 from trade_engine.instruments import Option, parse_id
-from trade_engine.originals import OriginalStore
+from trade_engine.originals import OriginalStore, open_news_store, open_store
 from trade_engine.prices import check_source
 from trade_engine.settings import PRIVATE_DIR, SettingsError, folder_setting, outside_repository
 from trade_engine.sources import together
@@ -35,13 +35,13 @@ BACKUP_DIR = "BACKUP_DIR"
 KEPT = 7
 
 # Every engine table, with the ones others point to first. A test fails if one is missing.
-TABLES = ("instrument", "price", "download", "run", "run_trade")
+TABLES = ("instrument", "price", "download", "run", "run_trade", "news_item")
 # Nothing points to these rows, so they get new numbers when they're restored, in the same order.
 _RENUMBERED = ("download", "run_trade")
 
 _FORMAT = 1
 _NAME = re.compile(r"trade-backup-\d{8}-\d{6}\.zip")
-_ORIGINAL = re.compile(r"originals/([^/]+)/\d+\.zip")
+_ORIGINAL = re.compile(r"([^/]+)/\d+\.zip")
 _CHUNK = 1024 * 1024
 
 
@@ -67,7 +67,7 @@ class Part:
 class Contents:
     made_at: datetime
     sources: tuple[str, ...]
-    """Every price source with anything in this backup."""
+    """Every price and news source with anything in this backup."""
     databases: tuple[Part, ...]
     originals: int
     private_files: int | None
@@ -96,14 +96,20 @@ class Restored:
     """Files added. Ones that were already here and the same aren't counted."""
 
 
-def backup_folder(env: Mapping[str, str], store: OriginalStore, private: Path | None) -> Path:
+def kept_stores(env: Mapping[str, str]) -> dict[str, OriginalStore]:
+    """Every kind of original download, under the name of its folder in a backup."""
+    return {"originals": open_store(env), "news-originals": open_news_store(env)}
+
+
+def backup_folder(env: Mapping[str, str], private: Path | None) -> Path:
     """The folder `BACKUP_DIR` names. It has to exist, because a missing one may be an unplugged
     drive or a cloud folder that isn't running."""
     folder = folder_setting(env, BACKUP_DIR)
     if folder is None:
         raise SettingsError(f"Set {BACKUP_DIR} in .env to the folder for backups.")
     outside_repository(folder, BACKUP_DIR)
-    if any(folder.is_relative_to(held) for held in (store.root, private) if held):
+    backed_up = [store.root for store in kept_stores(env).values()]
+    if any(folder.is_relative_to(held) for held in (*backed_up, private) if held):
         raise SettingsError(f"{BACKUP_DIR} in .env is inside a folder that gets backed up.")
     if not folder.is_dir():
         raise BackupError(
@@ -116,7 +122,7 @@ def backup_folder(env: Mapping[str, str], store: OriginalStore, private: Path | 
 def make_backup(
     folder: Path,
     databases: Databases,
-    store: OriginalStore,
+    stores: Mapping[str, OriginalStore],
     private: Path | None,
     now: datetime,
 ) -> Backup:
@@ -126,7 +132,7 @@ def make_backup(
             raise BackupError(
                 f"The private folder {private} isn't there, so nothing was backed up."
             )
-        if store.root.parent.is_relative_to(private):
+        if any(store.root.parent.is_relative_to(private) for store in stores.values()):
             # The data folder also holds sign-ins, which never go in a backup.
             raise SettingsError(f"The data folder is inside the one {PRIVATE_DIR} names.")
     final = folder / f"trade-backup-{now.astimezone(UTC):%Y%m%d-%H%M%S}.zip"
@@ -139,12 +145,12 @@ def make_backup(
         # It only gets its real name once it's complete, so half a backup never looks like one.
         with partial.open("xb") as file:
             with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as new:
-                contents = _write(new, databases, store, private, now)
+                contents = _write(new, databases, stores, private, now)
             file.flush()
             os.fsync(file.fileno())
-        if not (contents.prices or contents.rows("run") or contents.originals):
-            if not contents.private_files:
-                raise BackupError("There's nothing to back up yet.")
+        stored = any(contents.rows(table) for table in ("price", "run", "news_item"))
+        if not (stored or contents.originals or contents.private_files):
+            raise BackupError("There's nothing to back up yet.")
         _check(partial)
         partial.rename(final)
     finally:
@@ -188,7 +194,7 @@ def backups_with(folder: Path, source: str) -> tuple[list[Path], list[Path]]:
 
 
 def restore_backup(
-    path: Path, databases: Databases, store: OriginalStore, private: Path | None
+    path: Path, databases: Databases, stores: Mapping[str, OriginalStore], private: Path | None
 ) -> Restored:
     """Put a backup back, or change nothing in the databases if any of it can't be."""
     contents = read_contents(path)
@@ -200,7 +206,7 @@ def restore_backup(
             connection.execute("SET LOCAL idle_in_transaction_session_timeout = 0")
             connection.execute("SET LOCAL client_encoding = 'UTF8'")
             _require_empty(place, connection)
-        files = _missing_files(archive, store.root, private)
+        files = _missing_files(archive, stores, private)
         prices, skipped = _load(archive, contents, databases)
         # Last, so that a problem with the tables leaves the folders as they were.
         for name, target in files:
@@ -211,7 +217,7 @@ def restore_backup(
 def _write(
     archive: zipfile.ZipFile,
     databases: Databases,
-    store: OriginalStore,
+    stores: Mapping[str, OriginalStore],
     private: Path | None,
     now: datetime,
 ) -> Contents:
@@ -225,17 +231,19 @@ def _write(
             tables = {table: _dump(archive, connection, number, table) for table in TABLES}
             found = connection.execute(
                 "SELECT source FROM engine.price UNION SELECT source FROM engine.download"
+                " UNION SELECT source FROM engine.news_item"
             )
             sources.update(name for (name,) in found)
         parts.append(Part(place, tables))
     # The originals come after the prices made from them, so none of those can be missing.
     originals = 0
-    for source in store.sources():
-        sources.add(source)
-        for path in sorted(store.folder(source).glob("*.zip")):
-            # They're already compressed.
-            archive.write(path, f"originals/{source}/{path.name}", zipfile.ZIP_STORED)
-            originals += 1
+    for kind, store in stores.items():
+        for source in store.sources():
+            sources.add(source)
+            for path in sorted(store.folder(source).glob("*.zip")):
+                # They're already compressed.
+                archive.write(path, f"{kind}/{source}/{path.name}", zipfile.ZIP_STORED)
+                originals += 1
     private_files = None
     if private is not None:
         found_files = sorted(path for path in private.rglob("*") if path.is_file())
@@ -337,16 +345,17 @@ def _check(path: Path) -> None:
 
 def _require_empty(place: str, connection: psycopg.Connection) -> None:
     connection.execute(
-        "LOCK TABLE engine.price, engine.download, engine.run IN SHARE ROW EXCLUSIVE MODE"
+        "LOCK TABLE engine.price, engine.download, engine.run, engine.news_item"
+        " IN SHARE ROW EXCLUSIVE MODE"
     )
     row = connection.execute(
         "SELECT EXISTS (SELECT FROM engine.price) OR EXISTS (SELECT FROM engine.download)"
-        " OR EXISTS (SELECT FROM engine.run)"
+        " OR EXISTS (SELECT FROM engine.run) OR EXISTS (SELECT FROM engine.news_item)"
     ).fetchone()
     if row != (False,):
         raise BackupError(
-            f"The {place} database already has prices or results. A restore never writes over them,"
-            " so it needs an empty database. See docs/backups.md."
+            f"The {place} database already has prices, results or news. A restore never"
+            " writes over them, so it needs an empty database. See docs/backups.md."
         )
 
 
@@ -378,6 +387,8 @@ def _load(archive: zipfile.ZipFile, contents: Contents, databases: Databases) ->
             "SELECT setval(pg_get_serial_sequence('engine.run', 'id'), max(id))"
             " FROM engine.run HAVING count(*) > 0"
         )
+        if "news_item" in part.tables:  # Backups from before there was news don't have it.
+            _add_news(archive, number, part, home)
         before += part.tables["price"].rows
     after = 0
     for connection in each:
@@ -488,18 +499,35 @@ def _copy_in(
     return skipped
 
 
+def _add_news(
+    archive: zipfile.ZipFile, number: int, part: Part, connection: psycopg.Connection
+) -> None:
+    """Add news, leaving out any that the main database's part already brought."""
+    columns = sql.SQL(", ").join(map(sql.Identifier, part.tables["news_item"].columns))
+    connection.execute("CREATE TEMP TABLE arriving (LIKE engine.news_item) ON COMMIT DROP")
+    with connection.cursor().copy(sql.SQL("COPY arriving ({}) FROM STDIN").format(columns)) as copy:
+        for row in _rows(archive, number, "news_item"):
+            copy.write(b"\t".join(row) + b"\n")
+    connection.execute(
+        sql.SQL(
+            "INSERT INTO engine.news_item ({0}) SELECT {0} FROM arriving ON CONFLICT DO NOTHING"
+        ).format(columns)
+    )
+    connection.execute("DROP TABLE arriving")
+
+
 def _missing_files(
-    archive: zipfile.ZipFile, originals: Path, private: Path | None
+    archive: zipfile.ZipFile, stores: Mapping[str, OriginalStore], private: Path | None
 ) -> list[tuple[str, Path]]:
     """The backup's files that aren't here yet. One that's here and different stops the restore."""
     missing, different = [], []
     for info in archive.infolist():
         kind, _, rest = info.filename.partition("/")
-        if kind == "originals":
-            if not (match := _ORIGINAL.fullmatch(info.filename)):
+        if kind in stores:
+            if not (match := _ORIGINAL.fullmatch(rest)):
                 raise BackupError(f"The backup has a file with an unsafe name, {info.filename!r}.")
             check_source(match[1])
-            target = originals / rest
+            target = stores[kind].root / rest
         elif kind == "private":
             if private is None:
                 raise BackupError(

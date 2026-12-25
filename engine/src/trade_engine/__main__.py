@@ -3,7 +3,8 @@
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+import threading
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,7 +12,9 @@ from pathlib import Path
 import psycopg
 
 from trade_engine.adapters import (
+    ALERTS,
     MADE_UP_SOURCE,
+    NEWS_SOURCES,
     PRICE_SOURCE,
     READERS,
     chosen_live_source,
@@ -19,6 +22,7 @@ from trade_engine.adapters import (
     open_live_source,
     open_source,
 )
+from trade_engine.alerts import AlertError
 from trade_engine.backups import (
     KEPT,
     Backup,
@@ -27,10 +31,21 @@ from trade_engine.backups import (
     backup_files,
     backup_folder,
     backups_with,
+    kept_stores,
     make_backup,
     read_contents,
     remove_old,
     restore_backup,
+)
+from trade_engine.data_check import DayReport, check_options, check_prices
+from trade_engine.data_report import (
+    Summary,
+    comparison,
+    delete_reports,
+    describe,
+    report_files,
+    report_folder,
+    write_report,
 )
 from trade_engine.database import (
     Databases,
@@ -52,6 +67,8 @@ from trade_engine.downloads import (
 from trade_engine.instruments import Instrument, InstrumentError, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
+from trade_engine.market_hours import MarketHoursError
+from trade_engine.news_watch import watch
 from trade_engine.option_downloads import (
     Plan,
     download_options,
@@ -81,6 +98,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("download", help="download past prices, or carry on where it stopped")
     commands.add_parser("download-options", help="the same for options, after the share prices")
+    commands.add_parser("check-prices", help="list gaps and odd prices, apart from options")
+    commands.add_parser("check-options", help="the same for options")
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
@@ -93,6 +112,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("serve", help="give prices to the app, on this computer only")
     commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
+    commands.add_parser("news", help="collect official news and send alerts, until stopped")
+    commands.add_parser("news-test", help="send a test alert, or say what's left to set up")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -122,6 +143,21 @@ def main(arguments: Sequence[str] = ()) -> int:
         if chosen.command == "live-sign-in":
             chosen_live_source(os.environ).sign_in(os.environ, _say)
             return 0
+        if chosen.command == "news":
+            return _news()
+        if chosen.command == "news-test":
+            _say(ALERTS.check(os.environ))
+            return 0
+        if chosen.command == "check-prices":
+            # Options are left out, so the local database needn't be running for hosted prices.
+            with connect(os.environ) as connection:
+                connection.read_only = True
+                name = chosen_source(os.environ).name
+                return _show_check("prices", name, check_prices(connection, name))
+        if chosen.command == "check-options":
+            with open_databases(os.environ) as databases:
+                name = chosen_source(os.environ).name
+                return _show_check("options", name, check_options(databases, name))
         store = open_store(os.environ)
         if chosen.command == "download":
             source = open_source(os.environ)
@@ -134,9 +170,9 @@ def main(arguments: Sequence[str] = ()) -> int:
             if chosen.command == "rebuild":
                 return _rebuild(databases, store)
             if chosen.command == "backup":
-                return _backup(databases, store, settings)
+                return _backup(databases, settings)
             if chosen.command == "restore":
-                return _restore(databases, store, settings, chosen.backup)
+                return _restore(databases, settings, chosen.backup)
             return _delete(databases, store, settings, chosen.source)
     except psycopg.errors.UndefinedTable:
         problem = "A database in use has no tables yet. Run `make migrate` first."
@@ -150,6 +186,8 @@ def main(arguments: Sequence[str] = ()) -> int:
         OriginalError,
         RebuildError,
         DownloadError,
+        AlertError,
+        MarketHoursError,
     ) as error:
         problem = str(error)
     except SourceError as error:
@@ -252,12 +290,50 @@ def _check_rule(settings: Settings, name: str) -> int:
     return 0
 
 
+def _show_check(what: str, source: str, reports: Iterable[DayReport]) -> int:
+    folder = report_folder(os.environ, source)
+    _say(f"Checking the {what} stored from {source}.")
+    summaries = write_report(folder, what, reports)
+    if not summaries:
+        _say(f"No {what} from {source} are stored, and no download was started.")
+        return 1
+    for name, summary in summaries.items():
+        for line in describe(name, summary):
+            _say(line)
+    _show_comparison(summaries)
+    _say("Every gap and problem, with its reason:")
+    for file in report_files(folder, what):
+        _say(f"  {file}")
+    return 0
+
+
+def _show_comparison(summaries: Mapping[str, Summary]) -> None:
+    rows = [line for name, summary in summaries.items() for line in comparison(name, summary)]
+    if rows:
+        _say("To compare with another chart's daily candles, main session only and unadjusted:")
+        _say(f"  {'':<16}{'day':<10}  {'high':>9}  {'low':>9}  {'close':>9}")
+        for row in rows:
+            _say(row)
+        _say("  The close is the last minute's, so an official close can differ by a few cents.")
+
+
 def _live(wanted: Sequence[Instrument]) -> int:
     try:
         with closing(open_live_source(os.environ).watch(wanted)) as quotes:
             show(quotes, wanted, sys.stdout)
     except KeyboardInterrupt:
         _say("")
+    return 0
+
+
+def _news() -> int:
+    stop = threading.Event()
+    try:
+        watch(os.environ, NEWS_SOURCES, ALERTS.from_settings(os.environ), _say, stop)
+    except KeyboardInterrupt:
+        _say("")
+    finally:
+        stop.set()
     return 0
 
 
@@ -295,11 +371,12 @@ def _accept_fewer(results: Sequence[Rebuilt]) -> bool:
     return _ask("Type yes to keep the smaller set. Anything else changes nothing: ") == "yes"
 
 
-def _backup(databases: Databases, store: OriginalStore, settings: Settings) -> int:
-    folder = backup_folder(os.environ, store, settings.private_folder)
+def _backup(databases: Databases, settings: Settings) -> int:
+    stores = kept_stores(os.environ)
+    folder = backup_folder(os.environ, settings.private_folder)
     earlier = backup_files(folder)
     _say("Backing up. This can take a few minutes.")
-    made = make_backup(folder, databases, store, settings.private_folder, datetime.now(UTC))
+    made = make_backup(folder, databases, stores, settings.private_folder, datetime.now(UTC))
     _say(f"Saved and checked {made.path} ({made.path.stat().st_size / 1e6:,.1f} MB).")
     _describe_backup(made.contents)
     if uses_hosted(os.environ) and not has_local(os.environ):
@@ -330,14 +407,14 @@ def _describe_backup(contents: Contents) -> None:
     for part in contents.databases:
         prices, runs = part.tables["price"].rows, part.tables["run"].rows
         _say(f"  From the {part.place} database: {prices:,} prices and {runs:,} results")
-    _say(f"  Originals: {contents.originals:,}")
+    _say(f"  News: {contents.rows('news_item'):,}")
+    _say(f"  Original downloads: {contents.originals:,}")
     _say(f"  Private files: {contents.private_files or 0:,}")
 
 
-def _restore(
-    databases: Databases, store: OriginalStore, settings: Settings, name: str | None
-) -> int:
-    folder = backup_folder(os.environ, store, settings.private_folder)
+def _restore(databases: Databases, settings: Settings, name: str | None) -> int:
+    stores = kept_stores(os.environ)
+    folder = backup_folder(os.environ, settings.private_folder)
     found = backup_files(folder)
     if name is None and not found:
         raise BackupError(f"There are no backups in {folder}.")
@@ -348,13 +425,14 @@ def _restore(
     _say("It goes into:")
     for where, connection in databases.each:
         _say(f"  the {where.upper()} database, {connection.info.dbname}")
-    _say(f"  {store.root}")
+    for store in stores.values():
+        _say(f"  {store.root}")
     if settings.private_folder:
         _say(f"  {settings.private_folder}")
     if _ask("Type yes to go ahead. Anything else changes nothing: ") != "yes":
         _say("Nothing was restored.")
         return 1
-    restored = restore_backup(path, databases, store, settings.private_folder)
+    restored = restore_backup(path, databases, stores, settings.private_folder)
     _say(f"Restored {restored.prices:,} prices, and added {restored.files:,} files.")
     if restored.skipped:
         _say(
@@ -364,10 +442,10 @@ def _restore(
     return 0
 
 
-def _show_backups_with(store: OriginalStore, settings: Settings, source: str) -> None:
+def _show_backups_with(settings: Settings, source: str) -> None:
     """Deleting a source leaves its backups, which the source's terms can cover too."""
     try:
-        folder = backup_folder(os.environ, store, settings.private_folder)
+        folder = backup_folder(os.environ, settings.private_folder)
         holding, unreadable = backups_with(folder, source)
     except (SettingsError, BackupError, OSError) as error:
         _say(f"Backups weren't checked, and may still hold prices from {source}. {error}")
@@ -390,7 +468,7 @@ def _delete(databases: Databases, store: OriginalStore, settings: Settings, sour
     if found.empty:
         places = " or ".join(held.place for held in found.databases)
         _say(f"Nothing from {source} is stored here or in the {places} database.")
-        _show_backups_with(store, settings, source)
+        _show_backups_with(settings, source)
         return 1
     _say(f"This deletes everything from {source}:")
     _say(f"  Originals: {found.originals.files:,} ({found.originals.bytes / 1e6:,.1f} MB)")
@@ -400,14 +478,16 @@ def _delete(databases: Databases, store: OriginalStore, settings: Settings, sour
         _say(f"  Prices: {held.prices:,}{dates}")
         _say(f"    in the {held.place.upper()} database")
         _say(f"  Download records: {held.downloads:,}, also in the {held.place} database")
+    _say("  Reports on its gaps and odd prices, if there are any")
     _say("Other sources, simulation results, backups and any other database aren't touched.")
     _say("It can't be undone.")
     if _ask(f"Type {source} to delete it. Anything else changes nothing: ") != source:
         _say("Nothing was deleted.")
         return 1
     delete_source(databases, store, source)
+    delete_reports(os.environ, source)
     _say(f"Deleted everything from {source}, apart from any backups.")
-    _show_backups_with(store, settings, source)
+    _show_backups_with(settings, source)
     return 0
 
 

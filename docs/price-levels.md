@@ -30,7 +30,7 @@ known at that moment, so a test on past prices can't peek ahead.
 `engine/src/trade_engine/market_hours.py` holds the US holidays and early closes for 2024 to 2028, from
 the [New York Stock Exchange](https://www.nyse.com/trade/hours-calendars). A year that isn't listed is
 refused. Add new years there once the exchange publishes them, and any day it closes at short notice.
-Options and shares from other countries aren't covered yet.
+Shares from other countries aren't covered yet.
 
 ## Using them
 

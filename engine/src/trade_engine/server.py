@@ -1,9 +1,10 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers two addresses, and both only read:
+It answers three addresses, and all of them only read:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
+- `/news` gives stored news, what's due and how the collector is doing, as JSON.
 
 Providers don't allow their prices to be shown to others, so nothing outside this computer can
 reach it.
@@ -11,10 +12,13 @@ reach it.
 
 import json
 import os
+import threading
 from collections.abc import Mapping
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from time import monotonic
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -26,6 +30,9 @@ from trade_engine.database import connect, place
 from trade_engine.instruments import Share
 from trade_engine.live import LiveError, Quote
 from trade_engine.live_feed import LiveFeed
+from trade_engine.news import TOPICS, Kind
+from trade_engine.news_status import Status, read_status
+from trade_engine.news_store import latest, speeds
 from trade_engine.settings import SettingsError
 
 PORT = "ENGINE_PORT"
@@ -39,6 +46,12 @@ SHOWN = {share.symbol: share for share in (Share("QQQ"), Share("SPY"))}
 # The app counts live prices as stopped if it hears nothing for a few of these.
 QUIET_SECONDS = 5.0
 
+_NEWS_SHOWN = 100
+# An open News page asks again and again. The database is only read when the collector has stored
+# something, or after this long, so that a hosted one can sleep.
+_NEWS_KEPT = 3600.0
+_DUE_SOON = timedelta(days=100)
+
 
 class PriceServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -48,6 +61,8 @@ class PriceServer(ThreadingHTTPServer):
     def __init__(self, env: Mapping[str, str], port: int | None = None) -> None:
         self.env = env
         self.feed = LiveFeed(lambda: open_live_source(env), list(SHOWN.values()))
+        self.news_lock = threading.Lock()
+        self.news_kept: tuple[str | None, float, dict[str, Any]] | None = None
         super().__init__((_HOST, _port(env) if port is None else port), _Handler)
 
 
@@ -64,6 +79,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._chart(asked.get("symbol", [""])[0], asked.get("range", [""])[0])
         elif address.path == "/live":
             self._live()
+        elif address.path == "/news":
+            self._news()
         else:
             self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
 
@@ -92,6 +109,32 @@ class _Handler(BaseHTTPRequestHandler):
                 " Run `make download` first."
             )
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
+    def _news(self) -> None:
+        env = self.server.env
+        try:
+            status = read_status(env)
+            stored = self._stored_news(status.saved_at if status else None)
+        except psycopg.errors.UndefinedTable:
+            problem = f"The {place(env)} database has no news table yet. Run `make migrate` first."
+        except psycopg.Error:
+            problem = f"Can't read from the {place(env)} database. Check that it's running."
+        except SettingsError as error:
+            problem = str(error)
+        else:
+            self._json(HTTPStatus.OK, {**stored, **_status_content(status, datetime.now(UTC))})
+            return
+        self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
+    def _stored_news(self, saved_at: str | None) -> dict[str, Any]:
+        server = self.server
+        with server.news_lock:
+            kept = server.news_kept
+            if kept is None or kept[0] != saved_at or monotonic() - kept[1] > _NEWS_KEPT:
+                with connect(server.env) as connection:
+                    content = _news_content(connection)
+                kept = server.news_kept = (saved_at, monotonic(), content)
+            return kept[2]
 
     def _live(self) -> None:
         self.send_response(HTTPStatus.OK)
@@ -164,6 +207,62 @@ def _quote_content(quote: Quote) -> dict[str, Any]:
         "lastAt": None if quote.last_at is None else quote.last_at.timestamp(),
         "bid": None if quote.bid is None else float(quote.bid),
         "ask": None if quote.ask is None else float(quote.ask),
+    }
+
+
+def _news_content(connection: psycopg.Connection) -> dict[str, Any]:
+    return {
+        "items": [
+            {
+                "id": f"{seen.item.source}/{seen.item.id}",
+                "source": seen.item.source,
+                "topic": TOPICS[seen.item.kind],
+                "title": seen.item.title,
+                "summary": seen.item.summary,
+                "link": seen.item.link,
+                "publishedAt": seen.item.published_at.isoformat(),
+                "seenAt": seen.seen_at.isoformat(),
+                "steady": seen.steady,
+            }
+            for seen in latest(connection, _NEWS_SHOWN)
+        ],
+        "speeds": [
+            {
+                "source": speed.source,
+                "items": speed.items,
+                "medianSeconds": speed.median_seconds,
+                "slowestSeconds": speed.slowest_seconds,
+            }
+            for speed in speeds(connection)
+        ],
+    }
+
+
+def _status_content(status: Status | None, now: datetime) -> dict[str, Any]:
+    if status is None:
+        return {"running": False, "sources": [], "alerts": "off", "events": []}
+    return {
+        "running": status.running(now),
+        "sources": [
+            {
+                "name": source.name,
+                "publisher": source.publisher,
+                "checkedAt": source.checked_at,
+                "problem": source.problem,
+            }
+            for source in status.sources
+        ],
+        "alerts": status.alerts,
+        "events": [
+            {
+                "id": event["id"],
+                "title": event["title"],
+                "topic": TOPICS[Kind(event["kind"])],
+                "at": event["at"],
+            }
+            for event in status.events
+            if now <= datetime.fromisoformat(event["at"]) <= now + _DUE_SOON
+        ],
     }
 
 
