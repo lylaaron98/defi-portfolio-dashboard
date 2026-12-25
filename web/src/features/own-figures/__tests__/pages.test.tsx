@@ -88,6 +88,7 @@ it("shows an uploaded file's lines and problems before saving any of them", asyn
   expect(localStorage.getItem(KEY)).toBeNull();
   await click("Add 1 trade, leave out 1");
 
+  await userEvent.click(screen.getByRole("link", { name: "Trades" }));
   expect(await screen.findByRole("table", { name: "Trades by Mine" })).toHaveTextContent("+$10.00");
   expect(screen.getByText("Too few trades to judge")).toBeInTheDocument();
   expect(screen.queryByText("Sample data")).not.toBeInTheDocument();

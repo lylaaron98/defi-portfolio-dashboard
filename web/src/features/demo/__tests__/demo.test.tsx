@@ -121,9 +121,14 @@ it("keeps closed practice trades in the demo only, and only once", async () => {
   next();
   const result = figure("Result so far");
   fireEvent.click(keep);
-  expect(screen.getByText(/^Kept on Trading in the demo/)).toBeInTheDocument();
+  expect(screen.getByText(/^Kept in your practice record/)).toBeInTheDocument();
   expect(keep).toBeDisabled();
+  await userEvent.click(screen.getByRole("link", { name: "Practice record" }));
+  expect(figure("Result so far")).toBe(result);
+  expect(figure("Days practised")).toBe("1");
+  expect(screen.getByRole("table", { name: "Days you practised" })).toHaveTextContent(result!);
   unmount();
+  window.history.replaceState(null, "", "/dashboard/trading?tab=trades");
   await show(TradingRoute(none));
   // The same trade costs the same on both pages
   expect(await screen.findByRole("table", { name: "Trades by Replay practice" })).toHaveTextContent(
@@ -136,6 +141,8 @@ it("doesn't offer to keep made-up trades in the real account", async () => {
   use("real");
   await show(ReplayRoute(none));
   expect(screen.queryByRole("button", { name: "Keep in demo" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "Practice record" }));
+  expect(screen.getByText("Practice is kept in the demo")).toBeInTheDocument();
 });
 
 it.each([

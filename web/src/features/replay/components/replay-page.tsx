@@ -5,6 +5,7 @@ import { DataTable } from "@/components/page/data-table";
 import { Figures } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
+import { SubPages } from "@/components/page/sub-pages";
 import { demoTests } from "@/features/demo/lib/demo-books";
 import { NOT_SAVED } from "@/features/own-figures/components/entry-form";
 import { type PriceSymbol, SYMBOLS } from "@/features/prices/lib/chart-data";
@@ -26,6 +27,7 @@ import { useEffect, useState, useTransition } from "react";
 import { minuteEnd, OPENING_MINUTES, openingRange, volumeByPrice, vwap } from "../lib/levels";
 import { type Order, PRACTICE, SHARES, standing, tradesFrom } from "../lib/practice";
 import type { Session } from "../lib/types";
+import { PracticeRecord } from "./practice-record";
 import classes from "./replay-page.module.css";
 
 const SPEEDS = [
@@ -113,7 +115,7 @@ function Replay({ session, demo }: { session: Session; demo: boolean }) {
   const keep = () => {
     if (!demoTests.add("trades", tradesFrom(practice.fills, session))) return setKept(NOT_SAVED);
     setOrders([]);
-    setKept(`Kept on Trading in the demo, under ${PRACTICE}.`);
+    setKept(`Kept in your practice record, and on Trading in the demo under ${PRACTICE}.`);
   };
 
   return (
@@ -319,34 +321,45 @@ export function ReplayPage({ session, source, demo = false }: ReplayPageProps) {
       <PageHead source={source} title="Replay">
         Watch a past day unfold a minute at a time, and try your own trades on it.
       </PageHead>
-      <Group align="flex-end" className="arrive" gap="md">
-        <SegmentedControl
-          aria-label="Share"
-          data={[...SYMBOLS]}
-          onChange={(next) => open(next, day)}
-          radius="xl"
-          size="md"
-          value={symbol}
-        />
-        <Select
-          allowDeselect={false}
-          aria-label="Day"
-          data={days.map((each) => ({
-            value: each,
-            label: `${weekday(each)} ${each.slice(0, 4)}`,
-          }))}
-          onChange={(next) => next && open(symbol, next)}
-          radius="xl"
-          searchable
-          size="md"
-          value={day}
-          w={210}
-        />
-        <Text c="dimmed" role="status" size="sm">
-          {loading ? "Opening that day" : ""}
-        </Text>
-      </Group>
-      <Replay demo={demo} key={`${symbol} ${day}`} session={session} />
+      <SubPages
+        label="Replay"
+        page={ROUTES.REPLAY}
+        parts={{
+          replay: (
+            <>
+              <Group align="flex-end" className="arrive" gap="md">
+                <SegmentedControl
+                  aria-label="Share"
+                  data={[...SYMBOLS]}
+                  onChange={(next) => open(next, day)}
+                  radius="xl"
+                  size="md"
+                  value={symbol}
+                />
+                <Select
+                  allowDeselect={false}
+                  aria-label="Day"
+                  data={days.map((each) => ({
+                    value: each,
+                    label: `${weekday(each)} ${each.slice(0, 4)}`,
+                  }))}
+                  onChange={(next) => next && open(symbol, next)}
+                  radius="xl"
+                  searchable
+                  size="md"
+                  value={day}
+                  w={210}
+                />
+                <Text c="dimmed" role="status" size="sm">
+                  {loading ? "Opening that day" : ""}
+                </Text>
+              </Group>
+              <Replay demo={demo} key={`${symbol} ${day}`} session={session} />
+            </>
+          ),
+          record: <PracticeRecord demo={demo} />,
+        }}
+      />
     </Stack>
   );
 }
