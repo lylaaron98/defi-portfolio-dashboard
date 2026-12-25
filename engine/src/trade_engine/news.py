@@ -4,6 +4,7 @@ News comes straight from the publisher, so nobody else decides what it says or w
 source has a folder in `adapters`, and nothing outside it knows which source is in use.
 """
 
+import html
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
@@ -57,6 +58,8 @@ class NewsItem:
     def __post_init__(self) -> None:
         for name in ("title", "summary"):
             object.__setattr__(self, name, _tidy(getattr(self, name)))
+        if self.summary == self.title:
+            object.__setattr__(self, "summary", "")
         if not (self.id and self.title):
             raise NewsError("A piece of news has no name or title.")
         if urlsplit(self.link).scheme != "https":
@@ -114,6 +117,7 @@ class NewsSource(ABC):
 
 def _tidy(text: str) -> str:
     """One line of plain text. Feeds can hold web code, line breaks and odd control characters."""
-    plain = re.sub(r"<[^>]*>", " ", text)
+    # Some publishers encode their punctuation twice, so it's undone once more here.
+    plain = re.sub(r"<[^>]*>", " ", html.unescape(text))
     plain = " ".join("".join(c if c.isprintable() else " " for c in plain).split())
     return plain if len(plain) <= _LONGEST else plain[: _LONGEST - 1].rstrip() + "…"

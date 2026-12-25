@@ -54,6 +54,8 @@ def news(**changes: str) -> NewsItem:
 def test_text_from_a_feed_becomes_one_plain_line() -> None:
     title = news(title="A <b>big</b>\n\x07 change\u202e").title
     assert title == "A big change"
+    twice = news(title="SYNTHETIC board&#39;s", summary="SYNTHETIC board&#39;s")
+    assert (twice.title, twice.summary) == ("SYNTHETIC board's", "")
     assert len(news(summary="long " * 999).summary) <= 600
 
 

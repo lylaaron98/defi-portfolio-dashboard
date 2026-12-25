@@ -64,8 +64,7 @@ class FederalReserve(NewsSource):
                 id=entry.id,
                 kind=_KINDS[feed],
                 title=entry.title,
-                # The rate feed only repeats the title here.
-                summary="" if entry.summary == entry.title else entry.summary,
+                summary=entry.summary,
                 link=entry.link,
                 published_at=entry.published_at,
             )

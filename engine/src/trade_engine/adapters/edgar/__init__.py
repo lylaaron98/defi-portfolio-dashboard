@@ -40,7 +40,8 @@ _FORMS = {
     "SC 13D": "a holder with over 5% that may seek influence",
     "SCHEDULE 13D": "a holder with over 5% that may seek influence",
     "DEF 14A": "shareholder meeting papers",
-    "25-NSE": "removal from an exchange",
+    # Usually an old bond, so it mustn't read as if the company itself is leaving.
+    "25-NSE": "one of its shares or bonds leaves an exchange",
 }
 _EVENTS = {
     "1.01": "a major agreement",
