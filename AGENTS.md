@@ -54,9 +54,9 @@ example to `engine/private-example`. Never print or copy what's in it. A new eng
 ## Trading rules
 
 Every rule follows `Rule` in `engine/src/trade_engine/rule.py` and is one file. It answers BUY, SELL or WAIT
-for each finished minute, and never decides size, price or fees. Load one with `load_rule` in
-`rule_files.py`, which checks it with `rule_check.py` first. Only the test rule,
-`engine/private-example/rules/example.py`, goes in this repository. Never copy, print or describe the
+for each finished minute, or `BuyOption` in a rule for options, and never decides size, price or fees. Load one with `load_rule` in
+`rule_files.py`, which checks it with `rule_check.py` first. Only the test rules,
+`example.py` and `example_options.py` in `engine/private-example/rules`, go in this repository. Never copy, print or describe the
 owner's own. See `docs/trading-rules.md`.
 
 ## Price sources
