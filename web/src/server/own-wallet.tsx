@@ -1,6 +1,7 @@
 import { PageHead } from "@/components/page/page-head";
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
 import { NothingYet } from "@/features/demo/components/nothing-yet";
+import { ExchangeAccounts } from "@/features/exchanges/components/exchange-accounts";
 import { OwnWallet } from "@/features/wallet/components/own-wallet";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 import { accountInUse } from "@/server/account-in-use";
@@ -15,7 +16,10 @@ export async function WalletForVisitor() {
   if (onOwnComputer({ headers: await headers() }) && !(await refusal("owner"))) {
     return (
       <QueryProvider>
-        <OwnWallet />
+        <Stack gap="xl">
+          <OwnWallet />
+          <ExchangeAccounts />
+        </Stack>
       </QueryProvider>
     );
   }

@@ -39,8 +39,16 @@ def contact(env: Mapping[str, str], publisher: str) -> str:
     return given
 
 
+class AnsweredWithError(SourceError):
+    """It answered, but with an error."""
+
+    def __init__(self, message: str, code: int) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
-    """A redirect could send the contact address somewhere it wasn't meant for."""
+    """A redirect could send a contact address or a key somewhere it wasn't meant for."""
 
     def redirect_request(self, *_: Any) -> None:
         return None
@@ -63,16 +71,18 @@ class PublicWeb:
             _NoRedirects,
         )
 
-    def get(self, address: str) -> Original:
+    def get(self, address: str, headers: Mapping[str, str] | None = None) -> Original:
         """The page as it is now. Raises SourceError."""
-        return self._ask(address, None)
+        return self._ask(address, None, headers)
 
     def post(self, address: str, question: bytes) -> Original:
         """The answer to a question written in JSON. Raises SourceError."""
         return self._ask(address, question)
 
-    def _ask(self, address: str, question: bytes | None) -> Original:
-        headers = {"User-Agent": self._agent, "Accept-Encoding": "gzip"}
+    def _ask(
+        self, address: str, question: bytes | None, extra: Mapping[str, str] | None = None
+    ) -> Original:
+        headers = {"User-Agent": self._agent, "Accept-Encoding": "gzip", **(extra or {})}
         if question is not None:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(  # noqa: S310
@@ -87,7 +97,8 @@ class PublicWeb:
                         body = file.read(_BIGGEST + 1)
         except urllib.error.HTTPError as error:
             error.close()
-            raise SourceError(_refusal(self._publisher, error.code)) from None
+            message = _refusal(self._publisher, error.code)
+            raise AnsweredWithError(message, error.code) from None
         except (OSError, EOFError, zlib.error, http.client.HTTPException) as error:
             raise SourceError(
                 f"The connection to {self._publisher} failed ({type(error).__name__})."

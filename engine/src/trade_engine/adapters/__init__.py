@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from trade_engine.adapters.aws_blockchain import AwsBlockchainSource
 from trade_engine.adapters.binance import BinanceSource
+from trade_engine.adapters.crypto_com_app import CryptoComApp
 from trade_engine.adapters.edgar import Edgar
 from trade_engine.adapters.federal_reserve import FederalReserve
 from trade_engine.adapters.labor_statistics import LaborStatistics
@@ -14,6 +15,7 @@ from trade_engine.adapters.publicnode import PublicNode
 from trade_engine.adapters.sample import SampleSource
 from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
+from trade_engine.exchanges import ExchangeSource
 from trade_engine.live import LiveSource
 from trade_engine.news import NewsSource
 from trade_engine.price_source import PoolReader, PriceSource, Reader
@@ -43,6 +45,9 @@ ALERTS: type[AlertChannel] = Telegram
 
 # What reads the balances of a public wallet address. Another one can take its place here.
 WALLETS: type[WalletSource] = PublicNode
+
+# Exchanges the owner can show balances from. Each one is used if its key is there.
+EXCHANGES: tuple[type[ExchangeSource], ...] = (CryptoComApp,)
 
 # What tests trading rules. Another one that follows `Simulator` can take its place here.
 SIMULATOR: type[Simulator] = NautilusSimulator
