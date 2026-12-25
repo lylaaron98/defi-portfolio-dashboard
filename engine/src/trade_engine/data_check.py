@@ -426,7 +426,7 @@ def _check_price(
     if not isinstance(price.instrument, Option) and price.average is not None:
         out = max(price.low - price.average, price.average - price.high)
         if out > price.close * _AVERAGE_OUT:
-            reason = f"Its average is {out / price.close:.1%} outside, so VWAP could be off."
+            reason = f"Its average is {out / price.close:.1%} outside, so it may include other trades."
             yield Finding(Kind.AVERAGE, price.starts_at, 1, reason)
     was = previous.close if previous and previous.close else None
     same_day = not previous or _date(previous, zone) == _date(price, zone)

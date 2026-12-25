@@ -32,7 +32,7 @@ One quiet option is normal, but all of them at once isn't.
 | impossible price | A price of 0, a price with nothing traded, one minute over 10% away from the minutes on both sides, a call above its share's price or a put above its strike | Yes |
 | price while the market is closed | It's outside all trading hours, so the source's clock may be wrong | Yes |
 | worth a look | A share moved over 1% in a minute or 10% between days, or an option moved in a way its share doesn't explain. Real markets do this too. It also covers a single price in the minute trading ended, which may be a trade that was reported late | No |
-| average outside its high and low | The source's average for that minute is over 0.1% outside. Its price is fine, but anything built on the average, such as VWAP, could be off | No |
+| average outside its high and low | The source's average for that minute is over 0.1% outside. VWAP uses the middle of the minute's high, low and close instead. See [VWAP and price levels](price-levels.md) | No |
 
 A price that can't even be read, such as a high below its low, is refused when it's downloaded. It
 then shows as not downloaded, with the reason.
