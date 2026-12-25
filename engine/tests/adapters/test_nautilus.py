@@ -31,7 +31,7 @@ from trade_engine.adapters.nautilus import NautilusSimulator
 from trade_engine.costs import load_account
 from trade_engine.database import connect
 from trade_engine.fills import Missed
-from trade_engine.instruments import Share
+from trade_engine.instruments import CryptoPair, Share
 from trade_engine.rule_files import RuleError
 from trade_engine.second_run import PeekingError
 from trade_engine.settings import load_settings
@@ -98,6 +98,21 @@ def test_another_simulator_gives_the_same_trades() -> None:
     plain = simulate(PlainSimulator(), a_test(prices))
     assert first.fills
     assert first.stopped_days
+    assert (
+        replace(plain, simulator=first.simulator, simulator_version=first.simulator_version)
+        == first
+    )
+
+
+def test_another_simulator_gives_the_same_crypto_trades() -> None:
+    pair = CryptoPair("ETH", "USDT")
+    prices = list(made_up_years(pair, date(2025, 1, 4), date(2025, 1, 12), 3))
+    assert len(prices) == 9 * 1440  # Weekends too.
+    test = replace(two_year_test(QQQ, 1), instrument=pair, prices=prices)
+    first = simulate(NautilusSimulator(), test)
+    plain = simulate(PlainSimulator(), test)
+    assert first.fills
+    assert any(fill.order.quantity % 1 for fill in first.fills)
     assert (
         replace(plain, simulator=first.simulator, simulator_version=first.simulator_version)
         == first

@@ -11,6 +11,12 @@ tax_percent = 8
 amount = 0.02
 percent = 0
 
+# For crypto, priced in USDT and counted as US dollars. Without crypto, leave out this section and
+# `crypto_fee`.
+[gap.crypto]
+amount = 0.01
+percent = 0.02
+
 # Every option test runs twice, once with each of these.
 [gap.option.narrow]
 amount = 0.02
@@ -62,3 +68,8 @@ taxed = true
 name = "Clearing fee"
 per = "contract"
 rate = 0.03
+
+[[crypto_fee]]
+name = "Trading fee"
+per = "dollar"
+rate = 0.002

@@ -3,7 +3,8 @@
 A `Simulator` keeps the account and carries out orders. Everything that decides is in `Trader`, so
 it's the same whichever simulator is used: the rule, the trade size, the safety gate, and which
 minute an order fills in. Each trade is worked out on both sides, and they have to agree to the
-cent. Options add to this in `option_simulator.py`.
+cent. Options add to this in `option_simulator.py`. Crypto works like a share that can be split and
+whose market never closes.
 """
 
 import hashlib
@@ -16,8 +17,8 @@ from typing import ClassVar
 
 from trade_engine.costs import Account, Costs, GapSize, Side, units
 from trade_engine.fills import Fill, Missed, Order, TradeBook
-from trade_engine.instruments import Instrument, Option, Share
-from trade_engine.market_hours import Session, session_at
+from trade_engine.instruments import CryptoPair, Instrument, Option, Share
+from trade_engine.market_hours import Session, never_closes, session_at
 from trade_engine.option_prices import OptionPrices
 from trade_engine.prices import Price
 from trade_engine.rule import Action, Answer
@@ -26,6 +27,8 @@ from trade_engine.safety_gate import Refused, SafetyGate
 from trade_engine.second_run import SecondRun
 
 _MINUTE = timedelta(minutes=1)
+# Crypto is bought in steps this small. Exchanges have their own, and allow this for large coins.
+COIN_STEP = Decimal("0.0001")
 
 
 class SimulatorError(ValueError):
@@ -34,7 +37,7 @@ class SimulatorError(ValueError):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Test:
-    """One rule on one share, starting with all the money in the account."""
+    """One rule on one share or crypto pair, starting with all the money in the account."""
 
     __test__ = False  # Stops pytest from taking this for one of its own.
 
@@ -272,7 +275,8 @@ class Trader:
             if answer is Action.SELL or self.gate.stopped:
                 self._ask(Side.SELL, price.instrument, held, held * close, price, session)
         elif answer is Action.BUY:
-            quantity = self._test.account.trade_size // close
+            step = COIN_STEP if isinstance(price.instrument, CryptoPair) else Decimal(1)
+            quantity = self._test.account.trade_size // (close * step) * step
             self._ask(Side.BUY, price.instrument, quantity, quantity * close, price, session)
 
     # The same for both
@@ -288,12 +292,13 @@ class Trader:
     ) -> None:
         problem = self.gate.problem(side, worth, self.balance.cash)
         if not quantity:
-            problem = problem or "The trade size doesn't cover one share."
+            smallest = f"{COIN_STEP} coins" if isinstance(instrument, CryptoPair) else "one share"
+            problem = problem or f"The trade size doesn't cover {smallest}."
         if problem:
             self._refuse(Refused(price.known_at, problem))
             return
         order = Order(instrument, side, quantity, price.known_at)
-        if price.known_at >= session.closes:
+        if price.known_at >= session.closes and not never_closes(instrument):
             self.book.miss(order, "The main session had ended.")
             return
         self._waiting = order
@@ -334,9 +339,9 @@ def _close(price: Price) -> Decimal:
 
 
 def simulate(simulator: Simulator, test: Test, kind: type[Trader] = Trader) -> Result:
-    """Test a rule that trades shares. For options, use `simulate_options`."""
-    if not isinstance(test.instrument, Share):
-        raise SimulatorError("Only rules that watch a share can be tested.")
+    """Test a rule that trades shares or crypto. For options, use `simulate_options`."""
+    if not isinstance(test.instrument, Share | CryptoPair):
+        raise SimulatorError("Only rules that watch a share or a crypto pair can be tested.")
     with SecondRun(test.rule) as second_run:
         trader = kind(test, second_run)
         trader.finish(simulator.run(test, trader))

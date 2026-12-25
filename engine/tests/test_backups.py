@@ -122,6 +122,16 @@ def add_result(connection: psycopg.Connection, rule: str) -> None:
     )
 
 
+def add_price(connection: psycopg.Connection, name: str) -> None:
+    connection.execute("INSERT INTO engine.instrument (name) VALUES (%s)", (name,))
+    connection.execute(
+        "INSERT INTO engine.price (instrument_id, seconds, starts_at, source, kind, known_at,"
+        " open, high, low, close) SELECT id, 60, '2026-01-05T15:00Z', 'sample', 'trade',"
+        " '2026-01-05T15:01Z', 1, 1, 1, 1 FROM engine.instrument WHERE name = %s",
+        (name,),
+    )
+
+
 def add_news(connection: psycopg.Connection, *ids: str, title: str = "SYNTHETIC") -> None:
     for id_ in ids:
         connection.execute(
@@ -241,14 +251,10 @@ def test_two_databases_can_be_restored_into_one(
 ) -> None:
     """How a backup is tried out without touching the hosted database."""
     hosted, local = pair
+    add_price(local, "pair:ETH:USDT")
     shares, options = everything(hosted), everything(local)
     # Copies left from before shares moved to the hosted database, and a result from then.
-    local.execute("INSERT INTO engine.instrument (name) VALUES ('share:US:SPY')")
-    local.execute(
-        "INSERT INTO engine.price (instrument_id, seconds, starts_at, source, kind, known_at,"
-        " open, high, low, close) SELECT id, 60, '2026-01-05T15:00Z', 'sample', 'trade',"
-        " '2026-01-05T15:01Z', 1, 1, 1, 1 FROM engine.instrument WHERE name = 'share:US:SPY'"
-    )
+    add_price(local, "share:US:SPY")
     add_result(local, "older")
     add_news(local, "two", "three", title="SYNTHETIC older copy")
     path = back_up()
@@ -279,6 +285,7 @@ def test_one_database_can_be_restored_into_two(
     with monkeypatch.context() as alone:
         alone.setenv(HOSTED_URL, "")
         fill()
+        add_price(local, "pair:ETH:USDT")
         add_result(local, "first")
         before = everything(local)
         path = back_up()
@@ -286,7 +293,7 @@ def test_one_database_can_be_restored_into_two(
     assert restore(path).skipped == 0
     shares, options = everything(hosted), everything(local)
     assert {str(row[0]).split(":")[0] for row in shares["prices"]} == {"share"}
-    assert {str(row[0]).split(":")[0] for row in options["prices"]} == {"option"}
+    assert {str(row[0]).split(":")[0] for row in options["prices"]} == {"option", "pair"}
     assert len(shares["prices"]) + len(options["prices"]) == len(before["prices"])
     assert shares["results"] == before["results"]
     assert shares["trades"] == before["trades"]

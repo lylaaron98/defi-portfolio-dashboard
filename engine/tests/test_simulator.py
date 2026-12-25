@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,10 +23,11 @@ from simulations import (
 )
 
 from trade_engine import simulator as simulator_module
+from trade_engine.adapters import SIMULATOR
 from trade_engine.costs import load_account
 from trade_engine.data_check import DayReport, Finding, Kind
 from trade_engine.fills import Fill, Missed
-from trade_engine.instruments import CryptoPair
+from trade_engine.instruments import CryptoPair, Pool
 from trade_engine.market_hours import session_at
 from trade_engine.prices import Price
 from trade_engine.rule_files import RuleError
@@ -218,9 +219,41 @@ def test_only_shares_with_prices_can_be_tested() -> None:
     with pytest.raises(SimulatorError, match="no usable prices"):
         run(a_test([]))
     with pytest.raises(SimulatorError, match="watch a share"):
-        run(replace(a_test([]), instrument=CryptoPair("ETH", "USDT")))
+        run(replace(a_test([]), instrument=Pool(1, "0x" + "1" * 40)))
     with pytest.raises(SimulatorError, match="can't be used"):
         run(a_test([bar(OPENS - MINUTE, 100)]))
+
+
+# Crypto
+
+ETH = CryptoPair("ETH", "USDT")
+MIDNIGHT = datetime(2026, 1, 6, tzinfo=UTC)
+
+
+def test_part_of_a_coin_is_bought_and_no_fraction_of_a_cent_goes_missing() -> None:
+    # The test rule buys after 3,120, when 2,000 covers 0.6410 coins, and sells after 2,940.
+    #   Bought at 3,060 + 0.306, up to a cent:  0.6410 x 3,060.31 = 1,961.65871, fees 3.93
+    #   Sold at 3,000 - 0.30:                   0.6410 x 2,999.70 = 1,922.80770, fees 3.85
+    #   10,000 - 1,961.65871 - 3.93 + 1,922.8077 - 3.85 = 9,953.36899
+    prices = [
+        bar(MIDNIGHT + n * MINUTE, close, ETH)
+        for n, close in enumerate([3000, 3120, 3060, 2940, 3000])
+    ]
+    for simulator in (PlainSimulator(), SIMULATOR()):
+        result = simulate(simulator, replace(a_test(prices), instrument=ETH))
+        buy, sell = result.fills
+        assert buy.order.quantity == sell.order.quantity == Decimal("0.6410")
+        assert (buy.price, buy.fee) == (Decimal("3060.31"), Decimal("3.93"))
+        assert (sell.price, sell.fee) == (Decimal("2999.70"), Decimal("3.85"))
+        assert (result.cash, result.held) == (Decimal("9953.36899"), Decimal(0))
+
+
+def test_an_order_from_the_last_minute_of_a_day_fills_in_the_next_because_crypto_never_closes(
+    tmp_path: Path,
+) -> None:
+    prices = [bar(MIDNIGHT + n * MINUTE, 3000, ETH) for n in (-1, 0)]
+    result = run(replace(a_test(prices, rule_from(tmp_path, ALWAYS_BUYS)), instrument=ETH))
+    assert [fill.minute for fill in result.fills] == [MIDNIGHT]
 
 
 # Which days are used

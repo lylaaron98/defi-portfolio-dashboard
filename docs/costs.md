@@ -30,12 +30,18 @@ Everything is in US dollars, and percentages are written as `8` for 8%.
 
 Stored prices are trades, not quotes, so the gap around them is an assumption. `amount` and `percent` give
 the whole distance from bid to ask, and the larger one counts. You pay half when you buy and half when you
-sell. Shares have one gap. Options have a narrow and a wide one, and every option test runs twice.
+sell. Shares have one gap, and so does crypto. Options have a narrow and a wide one, and every option test runs twice.
 
 - Buying never costs less than the last trade, and selling never earns more. Part of a cent goes against you.
 - A real bid and ask from the same minute is used instead of the assumed gap. If it's better than the last
   trade, the last trade's price is used, so a test never gains from the difference.
 - An option with no trade in the minute can't be bought or sold, and the attempt is kept with its reason.
+
+## Crypto
+
+`[gap.crypto]` and `[[crypto_fee]]` are for crypto pairs. Leave out both if you don't test crypto. With only
+one of them, the file is refused. A crypto fee is usually a percentage, so use `per = "dollar"`: a `rate` of
+0.001 is 0.1%. Prices in USDT are counted as US dollars.
 
 ## What it leaves out
 

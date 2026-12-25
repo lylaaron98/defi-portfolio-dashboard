@@ -13,7 +13,7 @@ from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 from typing import Any, Literal, cast
 
-from trade_engine.instruments import Instrument, Option, Share
+from trade_engine.instruments import CryptoPair, Instrument, Option, Share
 from trade_engine.private import private_file
 from trade_engine.settings import Settings, SettingsError
 
@@ -37,7 +37,7 @@ class GapSize(StrEnum):
     """Which assumed gap a test uses."""
 
     ASSUMED = "assumed"
-    """The only one there is for shares. Options can't be tested with it."""
+    """The only one there is for shares and crypto. Options can't be tested with it."""
     NARROW = "narrow"
     WIDE = "wide"
 
@@ -114,12 +114,21 @@ class Costs:
     narrow_option_gap: Gap
     wide_option_gap: Gap
     tax_percent: Decimal
+    crypto_fees: tuple[FeeRule, ...] = ()
+    crypto_gap: Gap | None = None
+    """None if the owner has no crypto costs, so crypto can't be tested by mistake for free."""
 
     def gap(self, instrument: Instrument, size: GapSize) -> Gap:
         if isinstance(instrument, Share):
             return self.share_gap
+        if isinstance(instrument, CryptoPair):
+            if self.crypto_gap is None:
+                raise CostError(
+                    f"{COSTS} has no crypto costs. Copy the crypto sections from the example."
+                )
+            return self.crypto_gap
         if not isinstance(instrument, Option):
-            raise CostError(f"There are no costs for {instrument.id}, only for shares and options.")
+            raise CostError(_no_costs(instrument))
         match size:
             case GapSize.NARROW:
                 return self.narrow_option_gap
@@ -132,7 +141,14 @@ class Costs:
         self, instrument: Instrument, side: Side, quantity: Decimal, price: Decimal
     ) -> tuple[Fee, ...]:
         """Every fee on one order filled in one go, with any tax last. `price` is for one share."""
-        rules = self.option_fees if isinstance(instrument, Option) else self.share_fees
+        match instrument:
+            case Option():
+                rules = self.option_fees
+            case CryptoPair():
+                self.gap(instrument, GapSize.ASSUMED)  # Refuses crypto that has no costs.
+                rules = self.crypto_fees
+            case _:
+                rules = self.share_fees
         value = price * quantity * units(instrument)
         fees: list[Fee] = []
         taxed = Decimal(0)
@@ -149,9 +165,13 @@ def units(instrument: Instrument) -> int:
     """How many shares one of these is for. An option's price is for one share."""
     if isinstance(instrument, Option):
         return SHARES_IN_A_CONTRACT
-    if isinstance(instrument, Share):
+    if isinstance(instrument, Share | CryptoPair):
         return 1
-    raise CostError(f"There are no costs for {instrument.id}, only for shares and options.")
+    raise CostError(_no_costs(instrument))
+
+
+def _no_costs(instrument: Instrument) -> str:
+    return f"There are no costs for {instrument.id}, only for shares, options and crypto pairs."
 
 
 def total(fees: tuple[Fee, ...]) -> Decimal:
@@ -177,6 +197,8 @@ def load_costs(settings: Settings) -> Costs:
     table = _read(settings, COSTS)
     gaps = table.table("gap")
     options = gaps.table("option")
+    # Both or neither, so that one can't be forgotten.
+    crypto = gaps.has("crypto") or table.has("crypto_fee")
     costs = Costs(
         share_fees=tuple(_fee(row, "share") for row in table.rows("share_fee")),
         option_fees=tuple(_fee(row, "contract") for row in table.rows("option_fee")),
@@ -184,6 +206,8 @@ def load_costs(settings: Settings) -> Costs:
         narrow_option_gap=_gap(options.table("narrow")),
         wide_option_gap=_gap(options.table("wide")),
         tax_percent=table.number("tax_percent"),
+        crypto_fees=tuple(_fee(row, "order") for row in table.rows("crypto_fee")) if crypto else (),
+        crypto_gap=_gap(gaps.table("crypto")) if crypto else None,
     )
     for each in (options, gaps, table):
         each.finish()
@@ -199,7 +223,7 @@ def _gap(table: "_Table") -> Gap:
     return gap
 
 
-def _fee(table: "_Table", unit: Literal["share", "contract"]) -> FeeRule:
+def _fee(table: "_Table", unit: Literal["share", "contract", "order"]) -> FeeRule:
     side = table.choice("side", tuple(Side)) if table.has("side") else None
     fee = FeeRule(
         name=table.text("name"),
