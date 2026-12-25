@@ -179,7 +179,10 @@ const PAGES = [
   ["options?tab=volatility", "Options"],
   ["options?tab=cost", "Options"],
   ["trading", "Trading"],
+  ["trading?tab=compare", "Trading"],
+  ["trading?tab=trades", "Trading"],
   ["replay", "Replay"],
+  ["replay?tab=record", "Replay"],
   ["price-data", "Price data"],
   ["price-data?tab=gaps", "Price data"],
   ["price-data?tab=odd", "Price data"],
@@ -327,7 +330,7 @@ test("the account switch changes every page, and a demo reset leaves the real on
 });
 
 test("a trade opens the day it was made on", async ({ page }) => {
-  await page.goto("/dashboard/trading");
+  await page.goto("/dashboard/trading?tab=trades");
   await page
     .getByRole("link", { name: /^Replay \d/ })
     .first()

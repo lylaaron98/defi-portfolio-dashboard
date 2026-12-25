@@ -17,6 +17,10 @@ python -m trade_engine result 1 --trades`.
 The Trading page shows the same results when you run the app with `npm run local`. On the public site,
 the Demo account has made-up runs and the Real one only what you add.
 
+Its tabs are Results, Compare and Trades. Compare puts two results side by side, and only offers saved ones
+that were tested in the same way. Trades lists every trade of the one that's open, and can show only those
+that won or lost.
+
 After updating to this version, run `make migrate` once. `make simulate` asks for it if you forget.
 
 ## What the figures mean

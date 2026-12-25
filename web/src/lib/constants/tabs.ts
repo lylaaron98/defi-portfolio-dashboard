@@ -22,6 +22,15 @@ export const TABS = {
     { id: "volatility", label: "Volatility" },
     { id: "cost", label: "Cost check" },
   ],
+  [ROUTES.TRADING]: [
+    { id: "results", label: "Results" },
+    { id: "compare", label: "Compare" },
+    { id: "trades", label: "Trades" },
+  ],
+  [ROUTES.REPLAY]: [
+    { id: "replay", label: "Replay" },
+    { id: "record", label: "Practice record" },
+  ],
   [ROUTES.PRICE_DATA]: [
     { id: "coverage", label: "Coverage" },
     { id: "gaps", label: "Gaps" },
@@ -38,9 +47,13 @@ export const TABS = {
 export type TabbedPage = keyof typeof TABS;
 export type TabOf<Page extends TabbedPage> = (typeof TABS)[Page][number]["id"];
 
-/** The first part keeps the page's own address. */
-export const tabAddress = (page: TabbedPage, id: string) =>
-  id === TABS[page][0].id ? page : `${page}?tab=${id}`;
+/** The first part keeps the page's own address. `now` is what else the address asks for, which stays. */
+export function tabAddress(page: TabbedPage, id: string, now = "") {
+  const others = new URLSearchParams(now);
+  others.delete("tab");
+  const asked = [id === TABS[page][0].id ? "" : `tab=${id}`, others.toString()].filter(Boolean);
+  return asked.length ? `${page}?${asked.join("&")}` : page;
+}
 
 /** Every part that can be looked up by name, apart from the ones a page opens on. */
 export const tabsToFind = (page: string) =>

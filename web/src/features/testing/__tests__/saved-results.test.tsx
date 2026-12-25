@@ -7,7 +7,10 @@ import userEvent from "@testing-library/user-event";
 
 const push = vi.fn();
 const router = { push };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/search-params")),
+  useRouter: () => router,
+}));
 const host = vi.hoisted(() => ({ name: "localhost:3000" }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: host.name }) }));
 
@@ -104,7 +107,13 @@ const show = async (asked: { result?: string } = {}) =>
     </MantineProvider>,
   );
 
+const tab = (name: string) =>
+  userEvent.click(
+    within(screen.getByRole("navigation", { name: "Trading pages" })).getByRole("link", { name }),
+  );
+
 beforeEach(() => {
+  window.history.replaceState(null, "", "/dashboard/trading");
   localStorage.clear();
   host.name = "localhost:3000";
   vi.stubEnv("REAL_PRICES", "on");
@@ -139,10 +148,17 @@ it("lists only results that compare in one table, and drops the sample mark", as
   expect(within(table).queryByText("made_up_options")).not.toBeInTheDocument();
   await userEvent.click(within(table).getByRole("button", { name: "other" }));
   expect(push).toHaveBeenCalledWith("/dashboard/trading?result=6", { scroll: false });
-  for (const role of ["button", "table", "radio"]) {
-    for (const each of screen.getAllByRole(role)) expect(each).toHaveAccessibleName();
+  for (const [name, roles] of [
+    ["Results", ["button", "table"]],
+    ["Compare", ["button", "table", "combobox"]],
+    ["Trades", ["button", "table", "combobox", "radio"]],
+  ] as const) {
+    await tab(name);
+    for (const each of roles.flatMap((role) => screen.getAllByRole(role))) {
+      expect(each).toHaveAccessibleName();
+    }
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
   }
-  expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
 });
 
 it("shows both gaps of an option result side by side, as estimates", async () => {
@@ -155,6 +171,7 @@ it("shows both gaps of an option result side by side, as estimates", async () =>
   expect(screen.getByText("Too few trades to judge")).toBeInTheDocument();
   expect(screen.getByText(/It finished 12 and 11\./)).toBeInTheDocument();
   expect(screen.getByText("Wide gap: SYNTHETIC reason")).toBeInTheDocument();
+  await tab("Trades");
   await userEvent.click(screen.getByRole("radio", { name: "Wide gap" }));
   expect(screen.getByRole("table", { name: /^Trades by/ })).toHaveTextContent("−$9.00");
 });
@@ -202,13 +219,75 @@ it("shows both gaps of an option result against what each needs", async () => {
 it("shows each trade's stored prices in New York time, and counts the final checks", async () => {
   answers.set("/results", [{ tests: [{ ...shares, group: 1 }] }]);
   await show({ result: "7" });
-  const trades = screen.getByRole("table", { name: "Trades by made_up" });
-  expect(trades).toHaveTextContent("4 Jan 2028, 09:31 to 4 Jan 2028, 09:33");
-  expect(trades).toHaveTextContent("$101.01last trade $101.00");
   expect(screen.getByText("Those dates were used").nextElementSibling).toHaveTextContent("2 times");
   expect(screen.getByText("By this rule").nextElementSibling).toHaveTextContent("once");
   expect(screen.queryByText("Too few trades to judge")).not.toBeInTheDocument();
   expect(screen.queryByText(/estimate/i)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "See every trade" }));
+  const trades = screen.getByRole("table", { name: "Trades by made_up" });
+  expect(trades).toHaveTextContent("4 Jan 2028, 09:31 to 4 Jan 2028, 09:33");
+  expect(trades).toHaveTextContent("$101.01last trade $101.00");
+  expect(screen.queryByText(/estimate/i)).not.toBeInTheDocument();
+});
+
+it("filters trades, and opens another result's without leaving the tab", async () => {
+  const held = { ...trade, name: "HELD", end: null, gain: null };
+  const lost = { ...trade, name: "LOST", gain: -5 };
+  const details = [detail("assumed", { trades: [trade, lost, held], allTrades: 900 })];
+  answers.set("/result?number=7", [{ ...shares, ...more, details }]);
+  window.history.replaceState(null, "", "/dashboard/trading?tab=trades&result=7");
+  await show({ result: "7" });
+  const rows = () => within(screen.getByRole("table", { name: "Trades by made_up" }));
+  expect(rows().getAllByRole("row")).toHaveLength(4);
+  expect(screen.getByText(/the latest 3 of 900/)).toHaveTextContent("Not enough evidence");
+  await userEvent.click(screen.getByRole("radio", { name: "Lost" }));
+  expect(screen.getByText("1 of 3 trades")).toBeInTheDocument();
+  expect(rows().getAllByRole("row")).toHaveLength(2);
+  expect(rows().getByText("LOST")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("combobox", { name: "Whose trades" }));
+  await userEvent.click(
+    await screen.findByRole("option", { name: "Result 6, other", hidden: true }),
+  );
+  expect(push).toHaveBeenCalledWith("/dashboard/trading?tab=trades&result=6", { scroll: false });
+  // The open result stays open on the other tabs
+  await tab("Results");
+  expect(window.location.search).toBe("?result=7");
+});
+
+it("still offers the other results' trades when one can't be opened", async () => {
+  answers.set("/result?number=8", [{ problem: "SYNTHETIC problem" }, 503]);
+  window.history.replaceState(null, "", "/dashboard/trading?tab=trades");
+  await show();
+  expect(screen.getByText("SYNTHETIC problem")).toBeInTheDocument();
+  expect(screen.getByText("Pick a result to see its trades.")).toBeInTheDocument();
+});
+
+it("only compares results that were tested in the same way", async () => {
+  const wide = { ...options, number: 9, rule: "second_options", group: 1 };
+  answers.set("/results", [{ tests: [...list.tests, wide] }]);
+  window.history.replaceState(null, "", "/dashboard/trading?tab=compare");
+  await show();
+  const table = screen.getByRole("table", { name: "Both results side by side" });
+  expect(within(table).getAllByRole("row")[0]).toHaveTextContent(
+    "MeasureResult 8, made_up_optionsResult 9, second_options",
+  );
+  const row = (name: string) => within(table).getByRole("row", { name: new RegExp(`^${name}`) });
+  expect(row("Profit after costs, narrow gap")).toHaveTextContent("+$121.27+$121.27");
+  expect(row("Profit after costs, wide gap")).toHaveTextContent("−$116.27−$116.27");
+  expect(row("How far to trust it")).toHaveTextContent("Too little to judge");
+  expect(screen.getByText(/Both are estimates/)).toBeInTheDocument();
+  const second = screen.getByRole("combobox", { name: "Second result" });
+  await userEvent.click(second);
+  const choices = screen.getByRole("listbox", { name: "Second result", hidden: true });
+  const offered = within(choices).getAllByRole("option", { hidden: true });
+  expect(offered.map((each) => each.textContent)).toEqual(["Result 9, second_options"]);
+});
+
+it("says when no two results compare", async () => {
+  answers.set("/results", [{ tests: [{ ...shares, group: 1 }] }]);
+  window.history.replaceState(null, "", "/dashboard/trading?tab=compare");
+  await show();
+  expect(screen.getByText(/nothing to compare yet/)).toBeInTheDocument();
 });
 
 it("says when a result no longer adds up, or its profit isn't known", async () => {

@@ -56,3 +56,40 @@ export function summarise(trades: Trade[], gap: Gap) {
     tooFew: trades.length < ENOUGH_TRADES,
   };
 }
+
+/** Each run's total at the end of every day that any of them traded, starting from nothing. */
+export function dailyTotals(runs: Trade[][], gap: Gap) {
+  const days = [...new Set(runs.flatMap((trades) => trades.map(({ day }) => day)))].sort();
+  const totals = runs.map((trades) => {
+    const made = new Map<string, number>();
+    for (const trade of trades) {
+      made.set(trade.day, (made.get(trade.day) ?? 0) + afterCosts(trade, gap));
+    }
+    let total = 0;
+    return [0, ...days.map((day) => (total = cents(total + (made.get(day) ?? 0))))];
+  });
+  return { days, totals };
+}
+
+/** How many of the best trades are taken away, to see how much rests on them. */
+export const BEST = 5;
+
+/** Whether a result came from many trades or only a few. Needs at least one trade. */
+export function spreadOf(trades: Trade[], gap: Gap) {
+  const results = trades.map((trade) => afterCosts(trade, gap));
+  const best = [...results].sort((a, b) => b - a);
+  let run = 0;
+  let longest = 0;
+  for (const result of results) {
+    run = result > 0 ? 0 : run + 1;
+    longest = Math.max(longest, run);
+  }
+  return {
+    best: best[0],
+    worst: best[best.length - 1],
+    longestLosing: longest,
+    /** Null when there's nothing left once they're gone. */
+    withoutBest:
+      best.length > BEST ? cents(best.slice(BEST).reduce((sum, each) => sum + each, 0)) : null,
+  };
+}

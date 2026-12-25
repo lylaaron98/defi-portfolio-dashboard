@@ -1,5 +1,5 @@
 // SYNTHETIC: three made-up trades, worked out by hand
-import { afterCosts, runningTotal, summarise } from "../lib/results";
+import { afterCosts, dailyTotals, runningTotal, spreadOf, summarise } from "../lib/results";
 import type { Trade } from "../lib/types";
 
 const trade = (id: string, day: string, bought: number, sold: number): Trade => ({
@@ -50,4 +50,26 @@ it("stops warning at 30 trades", () => {
   const many = Array.from({ length: 30 }, () => TRADES[0]);
   expect(summarise(many, "narrow").tooFew).toBe(false);
   expect(summarise(many.slice(1), "narrow").tooFew).toBe(true);
+});
+
+it("lines two runs up by day", () => {
+  expect(dailyTotals([TRADES, [TRADES[1]], []], "narrow")).toEqual({
+    days: ["2026-01-05", "2026-01-06"],
+    totals: [
+      [0, 47, 11],
+      [0, 0, -23],
+      [0, 0, 0],
+    ],
+  });
+});
+
+it("says how much of a result rests on its best trades", () => {
+  expect(spreadOf(TRADES, "narrow")).toEqual({
+    best: 47,
+    worst: -23,
+    longestLosing: 2,
+    withoutBest: null,
+  });
+  const six = [...Array.from({ length: 5 }, () => TRADES[0]), TRADES[1]];
+  expect(spreadOf(six, "narrow")).toMatchObject({ longestLosing: 1, withoutBest: -23 });
 });
