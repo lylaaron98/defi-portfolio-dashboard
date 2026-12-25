@@ -90,8 +90,18 @@ class TradeBook:
         self.attempts: list[Fill | Missed] = []
         self._costs = costs
 
-    def fill(self, order: Order, trade: Price | None, quote: Price | None = None) -> Fill | Missed:
-        """`trade` is the minute to use, or None if it had no trades. `quote` is its real quote."""
+    def fill(
+        self,
+        order: Order,
+        trade: Price | None,
+        quote: Price | None = None,
+        *,
+        cash: Decimal | None = None,
+    ) -> Fill | Missed:
+        """`trade` is the minute to use, or None if it had no trades. `quote` is its real quote.
+
+        With `cash`, an order that would cost more than that is missed.
+        """
         # Asked for first, so a wrong gap or instrument is an error even in an empty minute.
         gap = self._costs.gap(order.instrument, self.gap)
         for price, kind in ((trade, PriceKind.TRADE), (quote, PriceKind.QUOTE)):
@@ -100,8 +110,16 @@ class TradeBook:
         if trade and quote and trade.starts_at != quote.starts_at:
             raise CostError("The trade and the quote are from different minutes.")
         attempt = self._attempt(order, trade, quote, gap)
+        if cash is not None and isinstance(attempt, Fill) and cash + attempt.cash < 0:
+            attempt = Missed(order, "There wasn't enough money left at that minute's price.")
         self.attempts.append(attempt)
         return attempt
+
+    def miss(self, order: Order, reason: str) -> Missed:
+        """Keep an order that there was no minute to fill in."""
+        missed = Missed(order, reason)
+        self.attempts.append(missed)
+        return missed
 
     def _attempt(
         self, order: Order, trade: Price | None, quote: Price | None, gap: Gap
@@ -112,7 +130,7 @@ class TradeBook:
         real = _real_price(order.side, quote)
         if real == 0:
             return Missed(order, "Nobody was offering to buy in that minute.")
-        price = _assumed_price(order.side, last, gap) if real is None else real
+        price = assumed_price(order.side, last, gap) if real is None else real
         # A quote can be better than the last trade, which came at another moment in the minute. A
         # test never gets the benefit of that.
         price = max(price, last) if order.side is Side.BUY else min(price, last)
@@ -149,7 +167,8 @@ def _real_price(side: Side, quote: Price | None) -> Decimal | None:
     return quote.ask if side is Side.BUY else quote.bid
 
 
-def _assumed_price(side: Side, last: Decimal, gap: Gap) -> Decimal:
+def assumed_price(side: Side, last: Decimal, gap: Gap) -> Decimal:
+    """The assumed ask for a purchase, or the assumed bid for a sale, in whole cents."""
     half = gap.around(last) / 2
     if side is Side.BUY:
         return (last + half).quantize(CENT, ROUND_CEILING)

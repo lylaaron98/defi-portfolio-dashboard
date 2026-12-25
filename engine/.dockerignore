@@ -1,0 +1,7 @@
+# Only what the image needs, so nothing else can end up in it.
+*
+!pyproject.toml
+!uv.lock
+!src
+!private-example
+**/__pycache__

@@ -16,5 +16,31 @@ services:
       timeout: 3s
       retries: 10
 
+  # Tests trading rules, with `make simulate`. It only starts when asked, and changes nothing outside.
+  simulator:
+    build: ./engine
+    profiles: [simulator]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Only what a test needs. No key or token from .env goes in, apart from the hosted database's.
+    environment:
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      PRICE_SOURCE: ${PRICE_SOURCE:-}
+      HOSTED_DATABASE_URL: ${HOSTED_DATABASE_URL:-}
+      POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PRIVATE_DIR: ${PRIVATE_DIR:+/private}
+    volumes:
+      - type: bind
+        source: ${PRIVATE_DIR:-./engine/private-example}
+        target: /private
+        read_only: true
+
 volumes:
   db-data:

@@ -45,6 +45,12 @@ class GapSize(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Account:
     starting_cash: Decimal
+    trade_size: Decimal
+    """About how much each purchase is for."""
+    largest_trade: Decimal
+    """The safety gate refuses a purchase above this."""
+    daily_loss_limit: Decimal
+    """The safety gate stops trading for the day once this much is lost."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +163,12 @@ def load_account(settings: Settings) -> Account:
     table = _read(settings, ACCOUNT)
     if table.text("currency") != "USD":
         raise SettingsError(f"currency in {ACCOUNT} has to be USD. Every price and fee is in it.")
-    account = Account(starting_cash=table.number("starting_cash"))
+    account = Account(
+        starting_cash=table.above_zero("starting_cash"),
+        trade_size=table.above_zero("trade_size"),
+        largest_trade=table.above_zero("largest_trade"),
+        daily_loss_limit=table.above_zero("daily_loss_limit"),
+    )
     table.finish()
     return account
 
@@ -241,6 +252,12 @@ class _Table:
         number = Decimal(value)
         if not number.is_finite() or number < 0:
             raise self._problem(name, "has to be zero or more")
+        return number
+
+    def above_zero(self, name: str) -> Decimal:
+        number = self.number(name)
+        if not number:
+            raise self._problem(name, "has to be more than zero")
         return number
 
     def optional(self, name: str) -> Decimal | None:

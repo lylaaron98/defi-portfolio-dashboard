@@ -15,6 +15,8 @@ folder: `uv run --locked --env-file ../.env python -m trade_engine check-costs`
 
 Everything is in US dollars, and percentages are written as `8` for 8%.
 
+`account.toml` also has the trade size and the safety limits, which [simulator.md](simulator.md) explains.
+
 | In a fee | What it means |
 | --- | --- |
 | `per` and `rate` | `rate` is charged for each `"share"` or `"contract"`, for each `"order"`, or for each `"dollar"` of the trade's value |
@@ -46,7 +48,7 @@ sell. Shares have one gap. Options have a narrow and a wide one, and every optio
 
 `trade_books(costs, instruments)` in `engine/src/trade_engine/fills.py` gives one `TradeBook` for shares, or a
 narrow and a wide one if there's any option. `fill` takes an order and the minute to fill it in, which can't
-have begun before the decision. It gives a `Fill` or a `Missed`, and keeps both in `attempts`.
+have begun before the decision. With `cash`, an order that costs more is missed. It gives a `Fill` or a `Missed`, and keeps both in `attempts`.
 
 A `Fill` has `price`, `gap_cost` and `fee`, which match the columns of `engine.run_trade`. The gap is already
 in the price, and the fee isn't. Missed attempts have no table yet. Issue 15 saves the results, and needs to

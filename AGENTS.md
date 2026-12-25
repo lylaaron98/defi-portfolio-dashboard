@@ -65,6 +65,14 @@ Every price source follows `PriceSource` in `engine/src/trade_engine/price_sourc
 own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
 this. To add one, see `docs/price-sources.md`.
 
+## Simulator
+
+A simulator follows `Simulator` in `engine/src/trade_engine/simulator.py`, and has its own folder in
+`adapters`. Everything that decides is in `Trader`, so it's the same for all of them. Every purchase goes
+through `safety_gate.py`, which uses no AI: never add a way around it. An order only fills in the minute
+after its decision. Never turn off `SecondRun`, which catches a rule that reads ahead. Results are private,
+so they never go in the repository. See `docs/simulator.md`.
+
 ## Market hours and price levels
 
 `engine/src/trade_engine/market_hours.py` says when each market is open, with US holidays and early closes.
@@ -147,6 +155,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
+| `make simulate RULE=name` | Tests a trading rule on the stored share prices, in a container |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

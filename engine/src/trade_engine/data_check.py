@@ -181,7 +181,22 @@ def check_instrument(
     share_prices: Callable[[date], SharePrices] = lambda _: {},
     days_answered: frozenset[date] | None = None,
 ) -> Iterator[DayReport]:
-    """Every day from the first one asked for to the last, oldest first.
+    """Every day from the first one asked for to the last, oldest first."""
+    for report, _ in checked_days(
+        connection, source, instrument, share_prices=share_prices, days_answered=days_answered
+    ):
+        yield report
+
+
+def checked_days(
+    connection: psycopg.Connection,
+    source: str,
+    instrument: Instrument,
+    *,
+    share_prices: Callable[[date], SharePrices] = lambda _: {},
+    days_answered: frozenset[date] | None = None,
+) -> Iterator[tuple[DayReport, Sequence[Price]]]:
+    """Every day with its prices, oldest first, so that using them needn't read them again.
 
     `days_answered` are the days the source gave a price for any option on the same share. On any
     other day, silence says nothing about whether this one traded.
@@ -211,7 +226,7 @@ def check_instrument(
             answered=days_answered is None or day in days_answered,
         )
         if found or report.expected:
-            yield report
+            yield report, found
         previous = found[-1] if found else previous
         day += _DAY
 

@@ -158,6 +158,16 @@ def test_the_account_is_read_and_has_to_be_in_dollars(tmp_path: Path) -> None:
         load_account(load_settings(env))
 
 
+@pytest.mark.parametrize(
+    "name", ["starting_cash", "trade_size", "largest_trade", "daily_loss_limit"]
+)
+def test_every_account_amount_has_to_be_there_and_above_zero(tmp_path: Path, name: str) -> None:
+    for replacement, problem in ((f"{name} = 0\n#", "more than zero"), ("#", f"no '{name}'")):
+        env = _with(tmp_path, "account.toml", f"\n{name} =", f"\n{replacement}")
+        with pytest.raises(SettingsError, match=problem):
+            load_account(load_settings(env))
+
+
 def test_an_account_number_is_refused_without_showing_it(tmp_path: Path) -> None:
     env = _with(tmp_path, "account.toml", "currency", "number = 12345\ncurrency")
     with pytest.raises(SettingsError, match="'number', which isn't a setting") as raised:

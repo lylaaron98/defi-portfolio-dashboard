@@ -17,6 +17,7 @@ that the engine works, and isn't a suggestion to trade.
 3. Change what `decide` does.
 4. Run `make check-rule RULE=my_rule`. It says whether the rule can be used, and shows its version. It runs on
    made-up prices, so it can't tell you whether the rule is any good.
+5. Run `make simulate RULE=my_rule` to test it on your stored prices. See [simulator.md](simulator.md).
 
 The rule runs from your private folder. Nothing is copied into the repository.
 
@@ -50,7 +51,8 @@ The engine reads the file before it runs it, and refuses anything that isn't on 
 `engine/src/trade_engine/rule_check.py`. That keeps out price sources, simulators, files, the internet,
 other rule files, the clock and random numbers. So a rule works with any source or simulator, and the same
 prices should always give the same decisions. One thing it can't spot is a loop over a Python set of text,
-which can change order from one run to the next. Use a list.
+which can change order from one run to the next. Use a list. [The simulator](simulator.md) runs every rule
+twice, and stops if the answers differ.
 
 The check catches mistakes. It isn't a lock, so only run rules you wrote or have read.
 
