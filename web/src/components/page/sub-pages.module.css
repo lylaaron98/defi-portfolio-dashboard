@@ -1,0 +1,56 @@
+.bar {
+  border-bottom: 1px solid var(--app-border);
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.list {
+  display: flex;
+  gap: 4px;
+  min-width: 100%;
+  position: relative;
+  width: max-content;
+}
+
+.tab {
+  border-radius: 10px 10px 0 0;
+  color: var(--app-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 11px 14px 13px;
+  touch-action: manipulation;
+  transition: color 180ms ease;
+  white-space: nowrap;
+}
+
+.tab:hover,
+.tab[data-current] {
+  color: var(--app-text);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -3px;
+}
+
+/* As in the menu, the edge that leads the way arrives first */
+.marker {
+  background: var(--app-accent);
+  border-radius: 2px 2px 0 0;
+  bottom: 0;
+  height: 2px;
+  position: absolute;
+  transition:
+    left 420ms cubic-bezier(0.3, 0.8, 0.2, 1),
+    right 220ms cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+
+.marker:not([data-forward]) {
+  transition-duration: 220ms, 420ms;
+}
+
+@media (max-width: 40rem) {
+  .tab {
+    padding-inline: 11px;
+  }
+}

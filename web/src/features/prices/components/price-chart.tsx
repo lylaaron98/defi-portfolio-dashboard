@@ -1,16 +1,30 @@
 "use client";
 
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
-import { day, dayAndYear, dollars, type Point, type Range, time } from "../lib/chart-data";
-import { across, dateLabels, down, pathThrough, scaleFor } from "../lib/scale";
+import {
+  type Bar,
+  day,
+  dayAndYear,
+  dollars,
+  type Point,
+  type Range,
+  time,
+} from "../lib/chart-data";
+import { across, dateLabels, down, pathThrough, type Scale, scaleFor } from "../lib/scale";
 import classes from "./price-chart.module.css";
 
 interface PriceChartProps {
   name: string;
   points: Point[];
   range: Range;
+  /** Drawn in place of the line, one for each point. */
+  candles?: Bar[];
+  /** Drawn over the prices. Each has one value for each stored point, or null before it starts. */
+  averages?: { name: string; values: (number | null)[] }[];
   /** A price to compare with, drawn as a dashed line. */
   base?: { price: number; label: string };
+  /** Said under the chart, after the time zone. */
+  note?: string;
   /** Fades the chart while another range loads. */
   loading: boolean;
 }
@@ -32,15 +46,63 @@ function mainSession(points: Point[]) {
     : null;
 }
 
-export function PriceChart({ name, points, range, base, loading }: PriceChartProps) {
+/** An average's line. It starts where there are enough prices behind it. */
+function averagePath(values: (number | null)[], scale: Scale, count: number) {
+  let started = false;
+  return values
+    .map((value, index) => {
+      if (value === null) return "";
+      const move = started ? "L" : "M";
+      started = true;
+      return `${move}${across(index, count).toFixed(3)} ${down(scale, value).toFixed(3)}`;
+    })
+    .join("");
+}
+
+/** The thin line covers every price in that time, and the thick one goes from its first to its last. */
+function Candles({ bars, scale, count }: { bars: Bar[]; scale: Scale; count: number }) {
+  const width = Math.min((100 / Math.max(count - 1, 1)) * 0.64, 2.4);
+  return bars.map(([at, open, high, low, close], index) => {
+    const middle = across(index, count);
+    const [top, bottom] = [down(scale, Math.max(open, close)), down(scale, Math.min(open, close))];
+    return (
+      <g className={classes.candle} data-tone={close < open ? "loss" : "gain"} key={at}>
+        <line x1={middle} x2={middle} y1={down(scale, high)} y2={down(scale, low)} />
+        <rect
+          height={Math.max(bottom - top, 0.3)}
+          width={width}
+          x={middle - width / 2}
+          y={Math.min(top, 99.7)}
+        />
+      </g>
+    );
+  });
+}
+
+export function PriceChart({
+  name,
+  points,
+  range,
+  candles,
+  averages = [],
+  base,
+  note,
+  loading,
+}: PriceChartProps) {
   const [picked, setPicked] = useState<number | null>(null);
   const count = points.length;
-  const scale = scaleFor([...points.map(({ price }) => price), ...(base ? [base.price] : [])]);
+  const scale = scaleFor([
+    ...points.map(({ price }) => price),
+    ...(candles?.flatMap(([, , high, low]) => [high, low]) ?? []),
+    ...averages.flatMap(({ values }) => values.filter((value) => value !== null)),
+    ...(base ? [base.price] : []),
+  ]);
   const stored = points.filter((point) => !point.live);
   const live = points.slice(stored.length);
   const last = points[count - 1];
   const session = range === "1d" ? mainSession(stored) : null;
   const shown = picked === null ? null : points[Math.min(picked, count - 1)];
+  const candle = picked === null ? undefined : candles?.[picked];
   const left = picked === null ? 0 : across(Math.min(picked, count - 1), count);
   const when = (at: number) =>
     range === "1d" || range === "1w" || range === "1m" ? `${day(at)}, ${time(at)}` : dayAndYear(at);
@@ -69,6 +131,13 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
 
   return (
     <div className={classes.chart} data-loading={loading || undefined}>
+      {averages.length ? (
+        <ul className={classes.legend}>
+          {averages.map(({ name: average }) => (
+            <li key={average}>{average}</li>
+          ))}
+        </ul>
+      ) : null}
       <div
         aria-label={`${name} price`}
         aria-valuemax={count - 1}
@@ -92,7 +161,7 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
         <svg
           aria-hidden
           className="uncover"
-          key={`${name} ${range}`}
+          key={`${name} ${range} ${candles ? "candles" : "line"}`}
           preserveAspectRatio="none"
           viewBox="0 0 100 100"
         >
@@ -111,11 +180,13 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
               y="0"
             />
           ) : null}
-          <path
-            d={`${pathThrough(stored, scale, 0, count)}V100H0Z`}
-            fill="url(#price-fill)"
-            stroke="none"
-          />
+          {candles ? null : (
+            <path
+              d={`${pathThrough(stored, scale, 0, count)}V100H0Z`}
+              fill="url(#price-fill)"
+              stroke="none"
+            />
+          )}
           {base ? (
             <line
               className={classes.base}
@@ -125,7 +196,14 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
               y2={down(scale, base.price)}
             />
           ) : null}
-          <path className={classes.line} d={pathThrough(stored, scale, 0, count)} />
+          {candles ? (
+            <Candles bars={candles} count={count} scale={scale} />
+          ) : (
+            <path className={classes.line} d={pathThrough(stored, scale, 0, count)} />
+          )}
+          {averages.map(({ name: average, values }) => (
+            <path className={classes.average} d={averagePath(values, scale, count)} key={average} />
+          ))}
           {live.length ? (
             <>
               {/* Dashed, because no prices are stored for the time between them */}
@@ -161,6 +239,11 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
               style={{ left: `${left}%`, transform: `translateX(-${left}%)` }}
             >
               <strong>{dollars(shown.price)}</strong>
+              {candle ? (
+                <span>
+                  High {dollars(candle[2])}, low {dollars(candle[3])}
+                </span>
+              ) : null}
               <span>
                 {when(shown.at)}
                 {shown.live ? ", live" : ""}
@@ -177,7 +260,7 @@ export function PriceChart({ name, points, range, base, loading }: PriceChartPro
         ))}
       </div>
       <p className={classes.note}>
-        New York time.
+        New York time.{note ? ` ${note}` : ""}
         {session ? " The shaded part is the main session, 09:30 to 16:00." : ""}
         {base ? ` The dashed line is ${base.label}.` : ""}
       </p>

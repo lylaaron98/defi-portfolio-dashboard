@@ -15,15 +15,15 @@ import {
   signedPercent,
   wholeDollars,
 } from "@/lib/format";
-import { Group, SegmentedControl, Select, SimpleGrid, Text } from "@mantine/core";
+import { Group, SegmentedControl, SimpleGrid, Text } from "@mantine/core";
 import { type ReactNode, useState } from "react";
 import { roundTrip, SHARES_EACH } from "../lib/cost";
 import { useFees } from "../lib/fees";
 import { type OptionKind, priceOption, worthAtExpiry } from "../lib/pricing";
 import type { Contract, Expiry, ExpiryDate, Priced, Underlying } from "../lib/types";
 import { ContractCount, CostPanel } from "./cost-panel";
+import { ExpiryPick, inDays } from "./expiry-pick";
 
-const inDays = (days: number) => (days === 1 ? "1 day" : `${days} days`);
 const NONE = "–";
 
 const isPriced = (contract: Contract): contract is Priced =>
@@ -132,6 +132,9 @@ function ContractDetail({
             },
           ]}
         />
+        <Text c="dimmed" size="xs">
+          Interest is taken as {percent(rate * 100, 1)} a year, and dividends aren’t counted.
+        </Text>
       </Panel>
     </SimpleGrid>
   );
@@ -187,7 +190,6 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
     nearest?.bid != null && nearest.ask !== null
       ? dollars(cents((nearest.bid + nearest.ask) / 2))
       : NONE;
-  const curve = contracts.filter((each) => each.volatility !== null);
 
   return (
     <>
@@ -207,18 +209,7 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
               radius="xl"
               value={kind}
             />
-            <Select
-              allowDeselect={false}
-              aria-label="Expires"
-              data={dates.map((each) => ({
-                value: each.date,
-                label: `${fullDay(each.date)}, ${inDays(each.days)}`,
-              }))}
-              onChange={(next) => next && onDate(next)}
-              radius="xl"
-              value={expiry.date}
-              w={220}
-            />
+            <ExpiryPick date={expiry.date} dates={dates} onDate={onDate} />
           </Group>
         }
       >
@@ -317,32 +308,6 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
           Nobody is offering the {dollars(contract.strike)} {kind} right now, so how it would pay
           can’t be worked out.
         </Text>
-      ) : null}
-
-      {curve.length > 1 ? (
-        <Panel
-          note="Traders often pay more for strikes far below the share price, as cover against a fall."
-          order={4}
-          title="Implied volatility by strike"
-        >
-          <LineChart
-            at={(index) => `Strike ${dollars(curve[index].strike)}`}
-            dates={spread(curve.length, (index) => dollars(curve[index].strike))}
-            format={(value) => percent(value, 1)}
-            height={200}
-            key={`${symbol} ${expiry.date}`}
-            label="Implied volatility by strike"
-            series={[
-              {
-                name: "Volatility",
-                values: curve.map(({ volatility }) => (volatility ?? 0) * 100),
-              },
-            ]}
-          />
-          <Text c="dimmed" size="xs">
-            Interest is taken as {percent(rate * 100, 1)} a year, and dividends aren’t counted.
-          </Text>
-        </Panel>
       ) : null}
     </>
   );

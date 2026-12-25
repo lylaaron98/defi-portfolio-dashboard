@@ -1,0 +1,42 @@
+.months {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.months li {
+  background: rgb(var(--app-ink) / 0.05);
+  border-radius: 12px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+}
+
+.months li[data-tone="gain"] {
+  background: color-mix(in srgb, var(--app-gain) 13%, transparent);
+}
+
+.months li[data-tone="loss"] {
+  background: color-mix(in srgb, var(--app-loss) 13%, transparent);
+}
+
+.months span {
+  color: var(--app-muted);
+  font-size: 0.75rem;
+}
+
+.months b {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.months li[data-tone="gain"] b {
+  color: var(--app-gain);
+}
+
+.months li[data-tone="loss"] b {
+  color: var(--app-loss);
+}

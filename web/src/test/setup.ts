@@ -6,9 +6,15 @@ import { cleanup } from "@testing-library/react";
 // There's no visitor in a test, unless it says so
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  ...(await import("./search-params")),
+}));
+
 // Clean up after each test
 afterEach(() => {
   cleanup();
+  if (typeof window !== "undefined") window.history.replaceState(null, "", "/");
 });
 
 // jsdom has no matchMedia, ResizeObserver, scrollIntoView or fonts, and Mantine needs them.
