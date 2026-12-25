@@ -1,4 +1,5 @@
 /* Reads one expiry's calls and puts from moomoo, with their latest prices. */
+import { RATE } from "@/features/options/lib/pricing";
 import type { Contract, LiveChain } from "@/features/options/lib/types";
 import { newYorkDate } from "@/features/prices/lib/chart-data";
 import { z } from "zod";
@@ -8,8 +9,6 @@ import { PriceProblem } from "./price-problem";
 
 /** Strikes nearest the share price. Some funds have hundreds. */
 const STRIKES = 20;
-/** Interest over a year, for the estimates. The page says which rate it used. */
-const RATE = 0.04;
 const DENIED = "moomoo says your account can’t see option prices.";
 
 const date = z.string().regex(/^\d{4}-\d\d-\d\d$/);

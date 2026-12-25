@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { liveChainSchema } from "../lib/types";
 import { ChainView } from "./chain-view";
+import { TypedCost } from "./typed-cost";
 
 /** Each time asks for several things, so this is slower than for a share's price. */
 const EVERY = 15_000;
@@ -77,6 +78,7 @@ export function LiveOptions({ source }: { source: string }) {
       ) : (
         <Skeleton height={420} radius="xl" />
       )}
+      <TypedCost />
     </Stack>
   );
 }

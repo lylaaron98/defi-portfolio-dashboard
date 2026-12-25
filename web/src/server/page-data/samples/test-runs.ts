@@ -1,11 +1,10 @@
 // SYNTHETIC: made-up test runs. Real trading rules and results never go in this repository
-import { priceOption } from "@/features/options/lib/pricing";
+import { priceOption, RATE } from "@/features/options/lib/pricing";
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
 import { samplePrice, SESSION } from "@/features/prices/lib/sample-prices";
 import type { RuleTest } from "@/features/testing/lib/types";
 import { cents } from "@/lib/format";
 import { seeded, tradingDays } from "./made-up";
-import { RATE } from "./options";
 
 type Trade = RuleTest["trades"][number];
 

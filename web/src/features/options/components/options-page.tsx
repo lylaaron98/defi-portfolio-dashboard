@@ -6,6 +6,7 @@ import { SegmentedControl, Stack } from "@mantine/core";
 import { useState } from "react";
 import type { OptionChain } from "../lib/types";
 import { ChainView } from "./chain-view";
+import { TypedCost } from "./typed-cost";
 
 export function OptionsPage({ chains, source }: { chains: OptionChain[]; source: string | null }) {
   const [symbol, setSymbol] = useState(chains[0].symbol);
@@ -34,6 +35,7 @@ export function OptionsPage({ chains, source }: { chains: OptionChain[]; source:
         }
         when={fullDay(chain.day)}
       />
+      <TypedCost />
     </Stack>
   );
 }

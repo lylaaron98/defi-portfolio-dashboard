@@ -54,6 +54,22 @@ These have their own file, `network.toml`, with a low and a high network fee. Se
 - An order fills in one go at one price, however large it is.
 - Fees for holding, borrowing, changing currency and exercising an option aren't included.
 
+## The cost check on the Options page
+
+Pick a call or put on **Options** to see what buying and selling it straight away would lose, and how far
+the share has to move to earn that back. The **Cost** column shows the same loss as a percentage of the price
+paid, so you can compare contracts. **Check any option** does it for prices you type in.
+
+- It doesn't read `costs.toml`, so the live site never needs that file. Press **Add your broker's fees** and type
+  them in. They stay in that browser. See [own-figures.md](own-figures.md).
+- It uses the real bid and ask, never an assumed gap. On the sample page, both are made up.
+- The same fee is charged to buy and to sell. Small charges for selling only, and commissions that change
+  with the option's price, aren't counted.
+- Getting even before the last day is an estimate. It keeps the gap and expected movement as they are, takes
+  interest as 4% a year and ignores dividends. On the last day, it's taken as sold for what it would pay.
+
+The sums are in `web/src/features/options/lib/cost.ts`.
+
 ## Using it
 
 `trade_books(costs, instruments)` in `engine/src/trade_engine/fills.py` gives one `TradeBook` for shares, or a

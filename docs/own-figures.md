@@ -30,6 +30,9 @@ when you're signed in, and never put in this repository.
   visit.
 - **Settings** has a backup file. Download it to keep a copy or to move everything to another device.
 
+The option fees you add on Options are kept the same way, but aren't in the backup file. Type them in again on
+each device.
+
 ## Reading with AI
 
 This works only when the app runs on your own computer with `npm run local`. The rule is the same one

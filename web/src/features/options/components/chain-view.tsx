@@ -15,12 +15,14 @@ import {
   signedPercent,
   wholeDollars,
 } from "@/lib/format";
-import { Group, NumberInput, SegmentedControl, Select, SimpleGrid, Text } from "@mantine/core";
+import { Group, SegmentedControl, Select, SimpleGrid, Text } from "@mantine/core";
 import { type ReactNode, useState } from "react";
+import { roundTrip, SHARES_EACH } from "../lib/cost";
+import { useFees } from "../lib/fees";
 import { type OptionKind, priceOption, worthAtExpiry } from "../lib/pricing";
 import type { Contract, Expiry, ExpiryDate, Priced, Underlying } from "../lib/types";
+import { ContractCount, CostPanel } from "./cost-panel";
 
-const SHARES_EACH = 100;
 const inDays = (days: number) => (days === 1 ? "1 day" : `${days} days`);
 const NONE = "–";
 
@@ -31,15 +33,16 @@ function ContractDetail({
   chain,
   expiry,
   contract,
+  count,
 }: {
   chain: Underlying;
   expiry: Expiry;
   contract: Priced;
+  count: number;
 }) {
-  const [count, setCount] = useState<number | string>(1);
   const { kind, strike, ask, volatility } = contract;
   const { share, rate } = chain;
-  const shares = (Number(count) || 0) * SHARES_EACH;
+  const shares = count * SHARES_EACH;
   const paid = cents(ask * shares);
   const even = kind === "call" ? strike + ask : strike - ask;
   const greeks = priceOption({ kind, share, strike, days: expiry.days, volatility, rate });
@@ -60,20 +63,6 @@ function ContractDetail({
         note="Buying at the asking price, before fees. The dashed line is today, by the usual formula."
         order={3}
         title={`If you bought the ${dollars(strike)} ${kind}`}
-        tools={
-          <NumberInput
-            allowDecimal={false}
-            allowNegative={false}
-            clampBehavior="strict"
-            label="Contracts"
-            max={100}
-            min={0}
-            onChange={setCount}
-            radius="xl"
-            value={count}
-            w={120}
-          />
-        }
       >
         <LineChart
           at={(index) => `${chain.symbol} at ${dollars(prices[index])}`}
@@ -93,7 +82,7 @@ function ContractDetail({
             { label: "You’d pay", value: dollars(paid) },
             { label: "The most you could lose", value: dollars(paid) },
             {
-              label: `${chain.symbol} price to break even`,
+              label: `${chain.symbol} price to break even before fees`,
               value: `${dollars(even)} (${signedPercent((even / share - 1) * 100)})`,
             },
             {
@@ -165,6 +154,8 @@ interface ChainViewProps {
 export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: ChainViewProps) {
   const { symbol, share, rate } = chain;
   const [kind, setKind] = useState<OptionKind>("call");
+  const [count, setCount] = useState(1);
+  const fees = useFees();
   const [picked, setPicked] = useState<{ symbol: string; strike: number } | null>(null);
   const contracts = expiry.contracts.filter((each) => each.kind === kind);
 
@@ -190,6 +181,8 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
           })[name],
           digits,
         );
+  const cost = ({ bid, ask }: Contract) =>
+    bid === null || ask === null || ask < bid ? null : roundTrip({ bid, ask }, count, fees).percent;
   const middle =
     nearest?.bid != null && nearest.ask !== null
       ? dollars(cents((nearest.bid + nearest.ask) / 2))
@@ -199,7 +192,7 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
   return (
     <>
       <Panel
-        note={`Prices for one share. A contract covers ${SHARES_EACH}. Pick one to see how it pays.${note ? ` ${note}` : ""}`}
+        note={`Prices for one share. A contract covers ${SHARES_EACH}. Pick one to see what it costs and how it pays. Cost is what buying and selling straight away would lose${fees ? "" : ", before fees"}.${note ? ` ${note}` : ""}`}
         title={`${symbol} ${kind}s`}
         tools={
           <Group gap="sm">
@@ -258,8 +251,18 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
             { name: "Bid", number: true, show: ({ bid }) => (bid === null ? NONE : dollars(bid)) },
             { name: "Ask", number: true, show: ({ ask }) => (ask === null ? NONE : dollars(ask)) },
             {
+              name: "Cost",
+              number: true,
+              by: (each) => cost(each) ?? Infinity,
+              show: (each) => {
+                const lost = cost(each);
+                return lost === null ? NONE : percent(lost, 1);
+              },
+            },
+            {
               name: "Volatility",
               number: true,
+              wide: true,
               show: ({ volatility }) => (volatility === null ? NONE : percent(volatility * 100, 1)),
             },
             { name: "Delta", number: true, show: greek("delta", 2) },
@@ -288,9 +291,28 @@ export function ChainView({ chain, when, dates, expiry, onDate, note, tools }: C
         />
       </Panel>
 
+      {contract && contract.ask !== null ? (
+        <CostPanel
+          contracts={count}
+          order={3}
+          quote={{
+            kind,
+            share,
+            strike: contract.strike,
+            days: expiry.days,
+            rate,
+            bid: contract.bid,
+            ask: contract.ask,
+          }}
+          symbol={symbol}
+          title={`What the ${dollars(contract.strike)} ${kind} costs to trade`}
+          tools={<ContractCount onChange={setCount} value={count} />}
+        />
+      ) : null}
+
       {contract && isPriced(contract) ? (
-        <ContractDetail chain={chain} contract={contract} expiry={expiry} />
-      ) : contract ? (
+        <ContractDetail chain={chain} contract={contract} count={count} expiry={expiry} />
+      ) : contract && contract.ask === null ? (
         <Text c="dimmed" size="sm">
           Nobody is offering the {dollars(contract.strike)} {kind} right now, so how it would pay
           can’t be worked out.

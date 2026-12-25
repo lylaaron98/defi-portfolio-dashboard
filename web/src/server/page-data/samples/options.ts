@@ -1,12 +1,11 @@
 // SYNTHETIC: made-up option prices, worked out from the made-up share prices
 import { samplePrice } from "@/features/prices/lib/sample-prices";
 import { type PriceSymbol, SYMBOLS } from "@/features/prices/lib/chart-data";
-import { type OptionKind, priceOption } from "@/features/options/lib/pricing";
+import { type OptionKind, priceOption, RATE } from "@/features/options/lib/pricing";
 import type { OptionChain, Priced } from "@/features/options/lib/types";
 import { cents } from "@/lib/format";
 import { seeded, TODAY } from "./made-up";
 
-export const RATE = 0.04;
 const DATES = ["2026-01-09", "2026-01-16", "2026-02-20", "2026-03-20"];
 
 /** Volatility is higher away from the share price, and more so below it, as it usually is. */
