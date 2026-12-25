@@ -9,12 +9,15 @@ from trade_engine.instruments import Coin, CryptoPair, Instrument, Option, Optio
 from trade_engine.market_hours import (
     MarketHoursError,
     Session,
+    all_hours,
+    closes_early,
     previous_session,
     session_at,
     session_on,
 )
 
 QQQ = Share("QQQ")
+ABROAD = Share("ABC", "SG")
 ETH = CryptoPair("ETH", "USDT")
 
 
@@ -111,8 +114,58 @@ def test_the_session_before_skips_weekends_and_holidays(day: str, before: str) -
 
 @pytest.mark.parametrize(
     "instrument",
-    [Share("ABC", "SG"), Option(QQQ, date(2026, 1, 5), Decimal(100), OptionType.CALL)],
+    [ABROAD, Option(ABROAD, date(2026, 1, 5), Decimal(100), OptionType.CALL)],
 )
 def test_a_market_without_known_hours_is_refused(instrument: Instrument) -> None:
     with pytest.raises(MarketHoursError, match="aren't known"):
         session_on(instrument, date(2026, 1, 5))
+
+
+def around(instrument: Instrument, day: str) -> list[str]:
+    session = session_on(instrument, date.fromisoformat(day))
+    assert session is not None
+    return [f"{start:%d %H:%M} to {end:%d %H:%M}" for start, end in all_hours(instrument, session)]
+
+
+@pytest.mark.parametrize(
+    ("day", "in_utc"),
+    [
+        ("2026-01-05", "05 09:00 to 06 01:00"),
+        ("2026-07-06", "06 08:00 to 07 00:00"),
+        # Late trading ends sooner on an early close.
+        ("2026-11-27", "27 09:00 to 27 22:00"),
+        # Overnight trading began on the evening of Sunday 6 December.
+        ("2026-12-04", "04 09:00 to 05 01:00"),
+        ("2026-12-07", "07 02:00 to 08 01:00"),
+        ("2026-12-24", "24 02:00 to 24 22:00"),
+    ],
+)
+def test_shares_trade_around_the_main_session(day: str, in_utc: str) -> None:
+    assert around(QQQ, day) == [in_utc]
+
+
+@pytest.mark.parametrize(
+    ("symbol", "day", "in_utc"),
+    [
+        ("QQQ", "2026-01-05", ["05 14:30 to 05 21:15"]),
+        ("AAPL", "2026-01-05", ["05 14:30 to 05 21:00"]),
+        ("QQQ", "2025-11-28", ["28 14:30 to 28 18:15"]),
+        ("QQQ", "2026-10-19", ["19 11:30 to 19 13:25", "19 13:30 to 19 20:15"]),
+    ],
+)
+def test_some_options_trade_later_than_their_share(
+    symbol: str, day: str, in_utc: list[str]
+) -> None:
+    option = Option(Share(symbol), date(2028, 1, 21), Decimal(100), OptionType.CALL)
+    assert around(option, day) == in_utc
+
+
+def test_an_early_close_is_only_for_markets_that_close() -> None:
+    for instrument, day, early in (
+        (QQQ, "2026-11-27", True),
+        (QQQ, "2026-11-25", False),
+        (ETH, "2026-11-27", False),
+    ):
+        session = session_on(instrument, date.fromisoformat(day))
+        assert session is not None
+        assert closes_early(instrument, session) == early
