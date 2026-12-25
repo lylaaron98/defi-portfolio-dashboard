@@ -13,6 +13,9 @@ The page measures the real wait for each. It adds up two things: how long the pu
 long until the next check. This is fast for a person, but professional services are faster, so prices
 have usually moved by the time an alert arrives.
 
+The page has three tabs. Latest shows what's come out, with a search. Calendar shows what's due by month, in New
+York's time or your device's. Sources shows when each publisher was last checked and, on your computer, the wait.
+
 It doesn't cover analyst ratings, rumours or most breaking stories, because those aren't official.
 
 ## Set it up

@@ -37,6 +37,11 @@ export const TABS = {
     { id: "odd", label: "Odd prices" },
     { id: "stored", label: "Stored" },
   ],
+  [ROUTES.NEWS]: [
+    { id: "latest", label: "Latest" },
+    { id: "calendar", label: "Calendar" },
+    { id: "sources", label: "Sources" },
+  ],
   [ROUTES.PORTFOLIO]: [
     { id: "overview", label: "Overview" },
     { id: "holdings", label: "Holdings" },
