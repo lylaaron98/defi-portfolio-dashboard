@@ -48,6 +48,73 @@
   height: calc(clamp(240px, 42vh, 420px) + 139px);
 }
 
+/* Clear of the bar at the top when a pick scrolls to it */
+.chart {
+  scroll-margin-top: 96px;
+}
+
+/* A small light that breathes. Only see-through layers change, so it costs nothing to draw */
+.live {
+  border: 1px solid color-mix(in srgb, var(--app-gain) 45%, transparent);
+  color: var(--app-gain);
+  overflow: visible;
+  position: relative;
+}
+
+.live::before {
+  border-radius: inherit;
+  box-shadow: 0 0 16px 1px color-mix(in srgb, var(--app-gain) 55%, transparent);
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.light {
+  background: var(--app-gain);
+  border-radius: 50%;
+  display: block;
+  height: 8px;
+  margin-inline-end: 2px;
+  position: relative;
+  width: 8px;
+}
+
+.light::after {
+  background: inherit;
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.live[data-moving]::before {
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.live[data-moving] .light::after {
+  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.7;
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
 .ranges {
   background: rgb(var(--app-ink) / 0.05);
 }

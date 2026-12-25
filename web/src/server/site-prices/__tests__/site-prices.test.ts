@@ -4,12 +4,16 @@ import type { Role } from "@/features/accounts/lib/access";
 import { POST as signInRoute } from "@/app/api/auth/[...path]/route";
 import { GET as callback } from "@/app/api/price-sign-in/callback/route";
 import { DELETE as remove, POST as connect } from "@/app/api/price-sign-in/route";
+import { GET as getOptions } from "@/app/api/prices/options/route";
 import { GET as getQuotes } from "@/app/api/prices/quotes/route";
 import { GET as getChart } from "@/app/api/prices/route";
+import { GET as getSearch } from "@/app/api/prices/search/route";
+import { GET as getWatchlists } from "@/app/api/prices/watchlists/route";
 import { makeTables, SECRET, testDatabase } from "@/server/accounts/__tests__/test-database";
 import { priceConnection } from "@/server/site-prices";
 import { createHash } from "node:crypto";
 import { Client } from "pg";
+import type { MockInstance } from "vitest";
 
 const HOST = "site.example.com";
 const SITE = `https://${HOST}`;
@@ -28,6 +32,8 @@ const moomoo = {
   challenge: "",
   asked: [] as { path: string; query: URLSearchParams; token: string | null; body: string }[],
   snapshot: {} as object,
+  /** Answers by the end of the address, for everything else. */
+  others: {} as Record<string, (query: URLSearchParams, body: string) => object | Response>,
   history: (() => ({})) as (query: URLSearchParams) => object,
 };
 
@@ -50,6 +56,7 @@ const quote = (symbol: string, time: string, more: object = {}) => ({
   last_price: 101.5,
   bid_price: 101.4,
   ask_price: 101.6,
+  prev_close_price: 100,
   ...more,
 });
 const snapshot = (time: string, more: object = {}) => ({
@@ -83,12 +90,15 @@ const fake: typeof fetch = async (input, init) => {
     });
   }
   if (token && moomoo.ended.has(token)) return Response.json({}, { status: 401 });
+  const other = moomoo.others[url.pathname.split("/").at(-1)!]?.(url.searchParams, body);
+  if (other) return other instanceof Response ? other : Response.json(other);
   if (url.pathname.endsWith("/snapshot")) return Response.json(moomoo.snapshot);
   return Response.json(moomoo.history(url.searchParams));
 };
 
 let database: Awaited<ReturnType<typeof testDatabase>>;
 let db: Client;
+let logged: MockInstance<typeof console.warn>;
 const cookies = {} as Record<Role | "second", string>;
 
 const ask = (address: string, method = "GET", body?: object, headers = {}) =>
@@ -101,8 +111,12 @@ const chart = async (range = "1d") => {
   const answer = await getChart(ask(`/api/prices?symbol=QQQ&range=${range}`));
   return { status: answer.status, content: await answer.json() };
 };
-const quotes = async () => {
-  const answer = await getQuotes(ask("/api/prices/quotes"));
+const quotes = async (symbols = "QQQ,SPY") => {
+  const answer = await getQuotes(ask(`/api/prices/quotes?symbols=${symbols}`));
+  return { status: answer.status, content: await answer.json() };
+};
+const read = async (route: (request: Request) => Promise<Response>, query = "") => {
+  const answer = await route(ask(`/api/prices/any?${query}`));
   return { status: answer.status, content: await answer.json() };
 };
 const begin = async (way = "return") => {
@@ -181,6 +195,7 @@ beforeEach(async () => {
   live();
   vi.stubEnv("SIGN_IN_SECRET", SECRET);
   vi.stubGlobal("fetch", vi.fn(fake));
+  logged = vi.spyOn(console, "warn").mockImplementation(() => {});
   // Thursday 8 January 2026, 10:00:30 in New York
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
   Object.assign(moomoo, {
@@ -189,6 +204,7 @@ beforeEach(async () => {
     refuseToken: false,
     ended: new Set(),
     asked: [],
+    others: {},
     snapshot: snapshot("2026-01-08T15:00:20Z"),
     history: () => bars([bar("2026-01-07T21:00:00Z", 100)]),
   });
@@ -197,6 +213,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -221,6 +238,9 @@ describe("who sees real prices on the live site", () => {
       cookie = cookies[name];
       expect((await chart()).content.source, name).toBeNull();
       expect((await quotes()).status, name).toBe(expected);
+      for (const route of [getWatchlists, getSearch, getOptions]) {
+        expect((await read(route, "symbol=QQQ&text=a")).status, name).toBe(expected);
+      }
     }
     cookie = "";
     expect((await chart()).status).toBe(401);
@@ -478,11 +498,11 @@ describe("prices", () => {
   });
 
   it.each([
-    ["before the open", "2026-01-08T13:00:00Z", 111],
-    ["in the main session", "2026-01-08T15:00:20Z", 101.5],
-    ["after the close", "2026-01-08T22:00:00Z", 122],
-    ["overnight", "2026-01-09T02:00:00Z", 133],
-  ])("gives the newest price %s", async (_, time, last) => {
+    ["before the open", "2026-01-08T13:00:00Z", 111, 101.5],
+    ["in the main session", "2026-01-08T15:00:20Z", 101.5, 100],
+    ["after the close", "2026-01-08T22:00:00Z", 122, 100],
+    ["overnight", "2026-01-09T02:00:00Z", 133, 101.5],
+  ])("gives the newest price %s", async (_, time, last, before) => {
     await open();
     const more = { pre_price: 111, after_price: 122, overnight_price: 133 };
     moomoo.snapshot = snapshot(time, more);
@@ -493,6 +513,7 @@ describe("prices", () => {
       lastAt: at(time),
       bid: 101.4,
       ask: 101.6,
+      before,
     });
     expect(JSON.parse(moomoo.asked[0].body)).toEqual({ code_list: ["US.QQQ", "US.SPY"] });
   });
@@ -506,7 +527,6 @@ describe("prices", () => {
   it.each([
     ["it refuses", { ret_code: -9, ret_msg: "permission_denied" }, /can’t see these/],
     ["it's busy, in its shorter form", { code: -11, message: "limited" }, /too many requests/],
-    ["it leaves a share out", { ...snapshot("2026-01-08T15:00:20Z"), skipped: [{ code: "US.SPY" }] }, /can’t see/], // prettier-ignore
     ["its answer makes no sense", { ret_code: 0, data: [] }, /can’t be read/],
     ["it gives nothing", { ret_code: 0, data: { snapshot_list: [] } }, /no live prices/],
   ])("says why when %s", async (_, content, reason) => {
@@ -524,5 +544,208 @@ describe("prices", () => {
     });
     expect((await chart()).status).toBe(503);
     expect((await chart()).content.problem).toMatch(/Can’t reach moomoo/);
+  });
+
+  it("leaves a share empty when moomoo gives nothing for it, and keeps the rest", async () => {
+    await open();
+    const { content } = await quotes("QQQ,BRK.B");
+    expect(content.quotes[0]).toMatchObject({ symbol: "QQQ", last: 101.5 });
+    expect(content.quotes[1]).toMatchObject({ symbol: "BRK.B", last: null, bid: null });
+    expect(JSON.parse(moomoo.asked[0].body)).toEqual({ code_list: ["US.QQQ", "US.BRK.B"] });
+  });
+
+  it("never sends on something that isn't a US share", async () => {
+    await open();
+    for (const symbols of ["", "QQQ,../x", "HK.00700", "qqq"]) {
+      expect((await quotes(symbols)).status, symbols).toBe(400);
+    }
+    expect((await read(getOptions, "symbol=QQQ/..")).status).toBe(400);
+    expect((await read(getOptions, "symbol=QQQ&date=soon")).status).toBe(400);
+    expect((await read(getSearch, "text=+")).status).toBe(400);
+    expect(moomoo.asked).toHaveLength(0);
+  });
+
+  it("tries once more when moomoo is busy, and logs why without naming the share", async () => {
+    await open();
+    let busy = 1;
+    const history = () => bars([bar("2026-01-08T14:58:00Z", 100)]);
+    moomoo.history = () => (busy-- > 0 ? { ret_code: -11 } : history());
+    expect((await chart()).status).toBe(200);
+    expect(logged.mock.calls).toEqual([["moomoo history-kline: code -11"]]);
+    // Being told no isn't something that passes
+    moomoo.history = () => ({ ret_code: -12 });
+    moomoo.asked = [];
+    expect((await chart("6m")).content.problem).toMatch(/used up/);
+    expect(moomoo.asked).toHaveLength(1);
+  });
+
+  it("has a chart for any share once connected, and samples of two without", async () => {
+    const other = () => getChart(ask("/api/prices?symbol=AAPL&range=6m"));
+    expect((await other()).status).toBe(400);
+    await open();
+    expect((await other()).status).toBe(200);
+    expect(moomoo.asked.at(-1)?.path).toBe("/api/v1.0/quote/US.AAPL/history-kline");
+  });
+});
+
+describe("watchlists", () => {
+  const listed = (code: string, stock_type: string) => ({
+    code,
+    name: `Made-up ${code}`,
+    stock_type,
+  });
+
+  it("reads the owner's own, and keeps the US shares and funds", async () => {
+    await connected();
+    moomoo.asked = [];
+    moomoo.others = {
+      "user-security-group": () => ({
+        ret_code: 0,
+        data: { group_list: [{ group_name: "All" }, { group_name: "Tech & more" }] },
+      }),
+      "user-security": () => ({
+        ret_code: 0,
+        data: {
+          security_list: [
+            listed("US.AAPL", "STOCK"),
+            listed("US.BRK.B", "STOCK"),
+            listed("HK.00700", "STOCK"),
+            listed("US.AAPL270115C200000", "DRVT"),
+            listed("US..SPX", "IDX"),
+          ],
+        },
+      }),
+    };
+    expect((await read(getWatchlists)).content).toEqual({ names: ["All", "Tech & more"] });
+    expect((await read(getWatchlists, "name=Tech+%26+more")).content).toEqual({
+      shares: [
+        { symbol: "AAPL", name: "Made-up US.AAPL" },
+        { symbol: "BRK.B", name: "Made-up US.BRK.B" },
+      ],
+      others: 3,
+    });
+    expect(moomoo.asked.at(-1)?.query.get("group_name")).toBe("Tech & more");
+    // Only ever read
+    expect(moomoo.asked.every(({ body }) => body === "")).toBe(true);
+  });
+
+  it.each([
+    ["with a code", () => Response.json({ ret_code: -9 })],
+    ["with 403", () => Response.json({}, { status: 403 })],
+    ["with 401", () => Response.json({}, { status: 401 })],
+  ])(
+    "says so when the permission doesn't cover them, %s, and leaves prices working",
+    async (_, no) => {
+      await connected();
+      const { given } = moomoo;
+      moomoo.others = { "user-security-group": no };
+      const { status, content } = await read(getWatchlists);
+      expect(status).toBe(503);
+      expect(content.problem).toMatch(/didn’t let this site read your watchlists/);
+      expect(moomoo.given).toBe(given);
+      expect((await quotes()).status).toBe(200);
+    },
+  );
+
+  it("finds shares, leaving out what can't be shown", async () => {
+    await connected();
+    const item = (code: string, sec_type: string) => ({ code, name: "Made-up", sec_type });
+    moomoo.others = {
+      "search-quote": () => ({
+        ret_code: 0,
+        data: { items: [item("US.AAPL", "STOCK"), item("HK.1", "STOCK"), item("US.X", "BOND")] },
+      }),
+    };
+    const { content } = await read(getSearch, "text=apple");
+    expect(content).toEqual({ shares: [{ symbol: "AAPL", name: "Made-up" }] });
+  });
+});
+
+describe("options", () => {
+  const listed = (strike: number, option_type: string, strike_time: string) => ({
+    code: `US.QQQ${option_type}${strike}`,
+    option_type,
+    strike_price: strike,
+    strike_time,
+  });
+  const open = async () => {
+    await connected();
+    vi.setSystemTime(Date.parse("2026-01-08T15:00:30Z"));
+    moomoo.asked = [];
+    const strikes = Array.from({ length: 60 }, (_, index) => 71.5 + index);
+    moomoo.others = {
+      "option-expiration": () => ({
+        ret_code: 0,
+        data: {
+          expiration_list: ["2026-01-07", "2026-01-16", "2026-01-08", "2026-01-16"].map(
+            (strike_time) => ({ strike_time }),
+          ),
+        },
+      }),
+      "option-chain": (query) => ({
+        ret_code: 0,
+        data: {
+          option_chain: strikes.flatMap((strike) =>
+            ["CALL", "PUT"].map((kind) => listed(strike, kind, query.get("start")!)),
+          ),
+        },
+      }),
+      snapshot: (_, body) => {
+        const codes: string[] = JSON.parse(body).code_list;
+        if (codes[0] === "US.QQQ") return snapshot("2026-01-08T15:00:20Z");
+        const priced = {
+          code: "US.QQQCALL101.5",
+          update_time: Date.parse("2026-01-08T14:00:00Z"),
+          bid_price: "2.4",
+          ask_price: 2.5,
+          volume: 12,
+          option_open_interest: 340,
+          option_implied_volatility: 25.5,
+        };
+        return { ret_code: 0, data: { snapshot_list: [priced] } };
+      },
+    };
+  };
+
+  it("gives the next expiry's strikes nearest the share price", async () => {
+    await open();
+    const { content } = await read(getOptions, "symbol=QQQ");
+    expect(content).toMatchObject({ source: "moomoo", symbol: "QQQ", share: 101.5 });
+    expect(content.expiries).toEqual([
+      { date: "2026-01-08", days: 0 },
+      { date: "2026-01-16", days: 8 },
+    ]);
+    expect(content.expiry.date).toBe("2026-01-16");
+    const { contracts } = content.expiry;
+    expect(contracts).toHaveLength(40);
+    expect(contracts[0].strike).toBeGreaterThan(85);
+    expect(contracts.at(-1).strike).toBeLessThan(118);
+    expect(contracts.find(({ id }: { id: string }) => id === "US.QQQCALL101.5")).toEqual({
+      id: "US.QQQCALL101.5",
+      kind: "call",
+      strike: 101.5,
+      bid: 2.4,
+      ask: 2.5,
+      volatility: 0.255,
+      volume: 12,
+      open: 340,
+    });
+    expect(contracts[0]).toMatchObject({ bid: null, ask: null, volatility: null });
+  });
+
+  it("gives the expiry asked for", async () => {
+    await open();
+    const { content } = await read(getOptions, "symbol=QQQ&date=2026-01-08");
+    expect(content.expiry).toMatchObject({ date: "2026-01-08", days: 0 });
+  });
+
+  it("says when the account can't see option prices", async () => {
+    await open();
+    const { snapshot: prices } = moomoo.others;
+    moomoo.others.snapshot = (query, body) =>
+      body.includes("CALL") ? { ret_code: -9 } : prices(query, body);
+    const { status, content } = await read(getOptions, "symbol=QQQ");
+    expect(status).toBe(503);
+    expect(content.problem).toMatch(/can’t see option prices/);
   });
 });

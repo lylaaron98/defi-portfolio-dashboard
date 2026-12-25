@@ -82,12 +82,12 @@ export function ConnectPanel({ connection, outcome, order }: ConnectPanelProps) 
     during(async () => {
       await send("DELETE");
       setSince(null);
-      setSaid({ text: "Disconnected. Markets shows samples again." });
+      setSaid({ text: "Disconnected. Markets and Options show samples again." });
     });
 
   return (
     <Panel
-      note={`Shows real QQQ and SPY prices on Markets, to you alone. You approve it on ${name}’s own page, so this app never sees your password. It can’t trade.`}
+      note={`Shows real prices on Markets and Options, and your watchlists, to you alone. You approve it on ${name}’s own page, so this app never sees your password. It can’t trade.`}
       order={order}
       title="Live prices"
     >

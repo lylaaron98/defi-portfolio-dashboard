@@ -3,16 +3,25 @@
  * own permission, so nobody sees another's. Everything here has to agree before one is fetched, and
  * anything missing means sample prices. Another source can take over by returning it from here.
  */
-import type { ChartData, PriceSymbol, Quote, Range } from "@/features/prices/lib/chart-data";
+import type { LiveChain } from "@/features/options/lib/types";
+import type { ChartData, Quote, Range } from "@/features/prices/lib/chart-data";
+import type { Share, Watchlist } from "@/features/prices/lib/shares";
 import { reaches } from "@/features/accounts/lib/access";
 import { visitor } from "@/server/accounts";
+import { MoomooClient } from "./moomoo-client";
 import { Moomoo } from "./moomoo-prices";
 import { approvalOf, COPIED, finish, start } from "./moomoo-sign-in";
 import { forget } from "./store";
 
 export interface SitePrices {
-  chart(symbol: PriceSymbol, range: Range): Promise<ChartData>;
-  quotes(): Promise<Quote[]>;
+  chart(symbol: string, range: Range): Promise<ChartData>;
+  quotes(symbols: string[]): Promise<Quote[]>;
+  /** The names of the lists kept at the source. */
+  watchlists(): Promise<string[]>;
+  watchlist(name: string): Promise<Watchlist>;
+  search(text: string): Promise<Share[]>;
+  /** One expiry's calls and puts. Without a date, it's the next one after today. */
+  options(symbol: string, date?: string): Promise<LiveChain>;
 }
 
 export interface PriceConnection {
@@ -42,7 +51,7 @@ async function owner(request: Asked) {
 export async function sitePrices(request: Asked): Promise<SitePrices | null> {
   const asking = await owner(request);
   const approval = asking && (await approvalOf(asking.id));
-  return approval ? new Moomoo(asking.id, approval) : null;
+  return approval ? new Moomoo(new MoomooClient(asking.id, approval)) : null;
 }
 
 /** Null when this visitor can't connect a source here. */

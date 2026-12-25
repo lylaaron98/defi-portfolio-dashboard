@@ -16,10 +16,11 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import Link from "next/link";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { useAskedPrices } from "../hooks/use-asked-prices";
 import { useChart } from "../hooks/use-chart";
 import { type LivePrices, useLivePrices } from "../hooks/use-live-prices";
+import { useWatchlist } from "../hooks/use-watchlist";
 import {
   type ChartData,
   closeBefore,
@@ -27,6 +28,7 @@ import {
   dayAndYear,
   dayNamed,
   dollars,
+  isSample,
   percent,
   pointsToDraw,
   type PriceSymbol,
@@ -37,8 +39,11 @@ import {
 } from "../lib/chart-data";
 import { sourceName } from "../lib/connection";
 import { pathThrough, scaleFor } from "../lib/scale";
+import { MOST_QUOTES, type Share } from "../lib/shares";
 import { PriceChart } from "./price-chart";
 import classes from "./prices-page.module.css";
+import { ShareSearch } from "./share-search";
+import { WatchlistPanel } from "./watchlist-panel";
 
 const RANGE_NAMES: Record<Range, string> = {
   "1d": "1D",
@@ -155,15 +160,7 @@ function SymbolCard({
   );
 }
 
-function ChartPanel({
-  symbol,
-  range,
-  live,
-}: {
-  symbol: PriceSymbol;
-  range: Range;
-  live: LivePrices;
-}) {
+function ChartPanel({ symbol, range, live }: { symbol: string; range: Range; live: LivePrices }) {
   const { data, error, isPlaceholderData } = useChart(symbol, range);
   // Until the new range arrives, the old chart keeps its own labels.
   const [drawn, setDrawn] = useState(range);
@@ -222,7 +219,8 @@ function ChartPanel({
   );
 }
 
-function LiveBadge({ status }: { status: LivePrices["status"] }) {
+/** Its light pulses while prices are moving, and stays still when the market is quiet. */
+function LiveBadge({ live: { status, moving } }: { live: LivePrices }) {
   const { color, text } = {
     starting: { color: "gray", text: "Waiting for live prices" },
     live: { color: "teal", text: "Live" },
@@ -230,7 +228,16 @@ function LiveBadge({ status }: { status: LivePrices["status"] }) {
     stopped: { color: "red", text: "Live prices stopped" },
   }[status];
   return (
-    <Badge color={color} radius="xl" role="status" size="lg" variant="light">
+    <Badge
+      className={status === "live" ? classes.live : undefined}
+      color={color}
+      data-moving={moving || undefined}
+      leftSection={status === "live" ? <span className={classes.light} /> : undefined}
+      radius="xl"
+      role="status"
+      size="lg"
+      variant="light"
+    >
       {text}
     </Badge>
   );
@@ -241,6 +248,7 @@ function origin(data: ChartData | undefined) {
   if (!data) return "Prices for QQQ and SPY.";
   if (data.source === null) return "How the price charts work. Every price here is made up.";
   const last = data.bars[data.bars.length - 1][0];
+  if (data.asked) return `Prices from ${sourceName(data.source)}. Only you can see these.`;
   if (data.source === "sample") {
     return `The engine is using its made-up sample prices, up to ${dayAndYear(last)}.`;
   }
@@ -249,17 +257,35 @@ function origin(data: ChartData | undefined) {
 
 /** `connect` is a source this visitor could see real prices from, and hasn't connected yet. */
 export function PricesPage({ connect = null }: { connect?: string | null }) {
-  const [symbol, setSymbol] = useState<PriceSymbol>("QQQ");
+  const [symbol, setSymbol] = useState("QQQ");
+  const [name, setName] = useState("");
+  const chartRef = useRef<HTMLElement>(null);
   const [range, setRange] = useState<Range>("1d");
   const charts = { QQQ: useChart("QQQ", "1d"), SPY: useChart("SPY", "1d") };
-  const data = charts[symbol].data ?? charts.QQQ.data ?? charts.SPY.data;
+  const data = charts.QQQ.data ?? charts.SPY.data;
   const madeUp = data !== undefined && (data.source === null || data.source === "sample");
   // Live prices need stored ones beside them, and made-up ones would make nonsense of both.
   const wanted = data !== undefined && !madeUp;
   const asks = data?.asked === true;
   const sent = useLivePrices(wanted && !asks);
-  const asked = useAskedPrices(wanted && asks);
+  const watchlist = useWatchlist(wanted && asks);
+  // What's on the page, starting with what has to be there
+  const shown = new Set<string>([
+    ...SYMBOLS,
+    symbol,
+    ...watchlist.shares.map((each) => each.symbol),
+  ]);
+  const asked = useAskedPrices(wanted && asks, [...shown].slice(0, MOST_QUOTES).join(","));
   const { live, tryAgain } = asks ? asked : sent;
+
+  const pick = (share: Share) => {
+    setSymbol(share.symbol);
+    setName(share.name);
+    // On a phone the chart can be far above the list
+    chartRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
+  const share = { symbol, name: isSample(symbol) ? FULL_NAMES[symbol] : name };
+  const kept = watchlist.own.some((each) => each.symbol === symbol);
 
   return (
     <Stack gap="xl">
@@ -271,7 +297,7 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
               Sample data
             </Badge>
           ) : null}
-          {data && !madeUp ? <LiveBadge status={live.status} /> : null}
+          {data && !madeUp ? <LiveBadge live={live} /> : null}
         </Group>
         <Text c="dimmed" className={classes.origin} maw={620} size="sm">
           {origin(data)}
@@ -300,6 +326,8 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
         ) : null}
       </Stack>
 
+      {asks ? <ShareSearch label="Look up a US share or fund" onPick={pick} /> : null}
+
       <SimpleGrid className="arrive" cols={2} spacing={{ base: "sm", sm: "lg" }}>
         {SYMBOLS.map((each) => (
           <SymbolCard
@@ -313,17 +341,35 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
       </SimpleGrid>
 
       <Paper
-        className="glass-panel arrive"
+        className={`glass-panel arrive ${classes.chart}`}
         component="section"
         p={{ base: "md", sm: "xl" }}
         radius="28px"
+        ref={chartRef}
         style={{ "--order": 1 } as CSSProperties}
       >
         <Stack gap="md">
           <Group justify="space-between">
-            <Title order={2} size="h3" translate="no">
-              {symbol}
-            </Title>
+            <Group gap="sm">
+              <Title order={2} size="h3" translate="no">
+                {symbol}{" "}
+                {asks ? (
+                  <Text c="dimmed" fw={400} size="sm" span>
+                    {share.name}
+                  </Text>
+                ) : null}
+              </Title>
+              {asks ? (
+                <Button
+                  onClick={() => watchlist.keep(share, !kept)}
+                  radius="xl"
+                  size="xs"
+                  variant="light"
+                >
+                  {kept ? "Remove from my list" : "Add to my list"}
+                </Button>
+              ) : null}
+            </Group>
             <SegmentedControl
               aria-label="Time range"
               className={classes.ranges}
@@ -336,6 +382,10 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
           <ChartPanel key={symbol} live={live} range={range} symbol={symbol} />
         </Stack>
       </Paper>
+
+      {wanted && asks ? (
+        <WatchlistPanel live={live} onPick={pick} picked={symbol} watchlist={watchlist} />
+      ) : null}
     </Stack>
   );
 }

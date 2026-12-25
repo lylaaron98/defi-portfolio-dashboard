@@ -1,7 +1,7 @@
 # Real prices in the app
 
 The Markets page shows QQQ and SPY over one day, one week, one month, six months, one year or two
-years. The public site shows made-up sample prices there, unless you're an admin who has connected
+years. An admin who has connected moomoo can look up any US share too. The public site shows made-up sample prices there, unless you're an admin who has connected
 moomoo. [live-prices.md](live-prices.md) says how. To see your stored prices, run the app on your own computer.
 
 ## See real prices

@@ -6,14 +6,16 @@ import {
   type Bar,
   type ChartData,
   newYorkDate,
-  type PriceSymbol,
   type Quote,
   type Range,
-  SYMBOLS,
   time,
 } from "@/features/prices/lib/chart-data";
 import { z } from "zod";
-import { type Approval, BASE, fresh } from "./moomoo-sign-in";
+import type { SitePrices } from ".";
+import { type MoomooClient, readable } from "./moomoo-client";
+import { search, watchlist, watchlists } from "./moomoo-lists";
+import { options } from "./moomoo-options";
+import { quoteOf, snapshots } from "./moomoo-snapshot";
 import { PriceProblem } from "./price-problem";
 
 const PAGE = 370;
@@ -31,12 +33,6 @@ const RANGE: Record<Range, { type: number; minutes: number | null; days: number;
 const DAILY = 2;
 const DAY = 86_400;
 
-// Checked first, because a refusal has no data. Some of moomoo's answers use the shorter names
-const outcomeSchema = z.object({
-  ret_code: z.number().optional(),
-  code: z.number().optional(),
-  skipped: z.array(z.object({ code: z.string() })).nullish(),
-});
 const historySchema = z.object({
   data: z.object({
     kline_list: z.array(
@@ -55,37 +51,10 @@ const historySchema = z.object({
 });
 type Found = z.infer<typeof historySchema>["data"]["kline_list"][number];
 
-const price = z.number().nullish();
-const snapshotSchema = z.object({
-  data: z.object({
-    snapshot_list: z.array(
-      z.object({
-        code: z.string(),
-        update_time: z.number(),
-        last_price: price,
-        bid_price: price,
-        ask_price: price,
-        pre_price: price,
-        after_price: price,
-        overnight_price: price,
-      }),
-    ),
-  }),
-});
+export class Moomoo implements SitePrices {
+  constructor(private readonly client: MoomooClient) {}
 
-const REASONS: Record<number, string> = {
-  [-9]: "moomoo says your account can’t see these prices.",
-  [-11]: "moomoo says that’s too many requests. Wait a minute.",
-  [-12]: "Your moomoo account has used up its past prices for this week.",
-};
-
-export class Moomoo {
-  constructor(
-    private readonly userId: string,
-    private approval: Approval,
-  ) {}
-
-  async chart(symbol: PriceSymbol, range: Range): Promise<ChartData> {
+  async chart(symbol: string, range: Range): Promise<ChartData> {
     const now = Date.now() / 1000;
     const { type, minutes, days, bars: wanted } = RANGE[range];
     const daily = minutes === null;
@@ -116,28 +85,24 @@ export class Moomoo {
     };
   }
 
-  async quotes(): Promise<Quote[]> {
-    const content = await this.ask("/api/v1.0/quote/snapshot", {
-      code_list: SYMBOLS.map((symbol) => `US.${symbol}`),
-    });
-    const { data } = readable(snapshotSchema, content);
-    return SYMBOLS.map((symbol) => {
-      const found = data.snapshot_list.find(({ code }) => code === `US.${symbol}`);
-      if (!found) throw new PriceProblem(`moomoo has no live prices for ${symbol}.`);
-      const updated = found.update_time / 1000;
-      return {
-        symbol,
-        last: updated ? latest(found, time(updated)) : null,
-        lastAt: updated || null,
-        bid: found.bid_price || null,
-        ask: found.ask_price || null,
-      };
-    });
+  /** One for each share asked for. moomoo leaves out any it has no price for, so those are empty. */
+  async quotes(symbols: string[]): Promise<Quote[]> {
+    const found = await snapshots(
+      this.client,
+      symbols.map((symbol) => `US.${symbol}`),
+    );
+    if (!found.size) throw new PriceProblem("moomoo has no live prices for these shares.");
+    return symbols.map((symbol) => quoteOf(symbol, found.get(`US.${symbol}`)));
   }
+
+  watchlists = () => watchlists(this.client);
+  watchlist = (name: string) => watchlist(this.client, name);
+  search = (text: string) => search(this.client, text);
+  options = (symbol: string, date?: string) => options(this.client, symbol, date);
 
   /** Bars going back from now, oldest first, until `until` or the start of the last bar's day. */
   private async history(
-    symbol: PriceSymbol,
+    symbol: string,
     type: number,
     count: number,
     until: number | "day",
@@ -155,7 +120,7 @@ export class Moomoo {
     let found: Found[] = [];
     let next: Record<string, string> = {};
     for (let page = 0; page < MOST_PAGES; page++) {
-      const content = await this.ask(
+      const content = await this.client.ask(
         `/api/v1.0/quote/US.${symbol}/history-kline?${new URLSearchParams({ ...asked, ...next })}`,
       );
       const { data, pagination } = readable(historySchema, content);
@@ -171,52 +136,6 @@ export class Moomoo {
     }
     return found;
   }
-
-  private async ask(path: string, body?: object): Promise<unknown> {
-    this.approval = await fresh(this.userId, this.approval);
-    let answer = await this.send(path, body);
-    if (answer.status === 401) {
-      this.approval = await fresh(this.userId, this.approval, true);
-      answer = await this.send(path, body);
-    }
-    if (answer.status === 401) {
-      throw new PriceProblem("moomoo has ended your sign-in. Connect again on the Settings page.");
-    }
-    if (answer.status === 429) throw new PriceProblem(REASONS[-11]);
-    if (!answer.ok) throw new PriceProblem(`moomoo answered with error ${answer.status}.`);
-    const content: unknown = await answer.json().catch(() => null);
-    const { ret_code, code, skipped } = readable(outcomeSchema, content);
-    const result = ret_code ?? code;
-    if (result !== 0) {
-      throw new PriceProblem(REASONS[result ?? 0] ?? `moomoo refused, with code ${result}.`);
-    }
-    if (skipped?.length) throw new PriceProblem(REASONS[-9]);
-    return content;
-  }
-
-  private async send(path: string, body?: object) {
-    try {
-      return await fetch(`${BASE}${path}`, {
-        method: body ? "POST" : "GET",
-        headers: {
-          Authorization: `Bearer ${this.approval.access}`,
-          ...(body && { "Content-Type": "application/json" }),
-        },
-        body: body && JSON.stringify(body),
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(8_000),
-      });
-    } catch {
-      throw new PriceProblem("Can’t reach moomoo. Try again in a minute.");
-    }
-  }
-}
-
-function readable<Kind>(schema: z.ZodType<Kind>, content: unknown): Kind {
-  const found = schema.safeParse(content);
-  if (!found.success) throw new PriceProblem("moomoo’s answer can’t be read.");
-  return found.data;
 }
 
 /** The time on a bar. moomoo doesn't say if that's its start or its end, which is a minute apart. */
@@ -233,19 +152,3 @@ const endedDays = (bars: Found[], now: number) => {
   const closed = time(now) >= "16:00";
   return bars.filter(({ date }) => dashed(date) < today || (closed && dashed(date) === today));
 };
-
-/** moomoo keeps a price for each part of the day. The last update's own time says which is newest. */
-function latest(
-  found: z.infer<typeof snapshotSchema>["data"]["snapshot_list"][number],
-  clock: string,
-) {
-  const early =
-    clock < "04:00" || clock >= "20:00"
-      ? found.overnight_price
-      : clock < "09:30"
-        ? found.pre_price
-        : clock >= "16:00"
-          ? found.after_price
-          : null;
-  return early || found.last_price || null;
-}

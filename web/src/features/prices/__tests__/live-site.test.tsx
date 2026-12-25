@@ -4,15 +4,19 @@ import { MantineProvider } from "@mantine/core";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { LiveOptions } from "@/features/options/components/live-options";
 import { ConnectPanel } from "../components/connect-panel";
 import { PricesPage } from "../components/prices-page";
-import type { PriceSymbol, Range } from "../lib/chart-data";
+import type { Range } from "../lib/chart-data";
 import { samplePrices } from "../lib/sample-prices";
 
 const show = (page: ReactNode) => renderWithProviders(<MantineProvider>{page}</MantineProvider>);
 let source: string | null;
 let quotes: () => Response;
 let asked: number;
+let symbols: string;
+let watchlists: (url: string) => Response;
+let options: (url: string) => Response;
 const sent = vi.fn<(method: string, body: unknown) => Response>();
 let hidden = false;
 
@@ -23,6 +27,7 @@ const quote = (last: number) =>
     quotes: [
       { symbol: "QQQ", last, lastAt: NOW, bid: last - 0.01, ask: last + 0.01 },
       { symbol: "SPY", last: 130, lastAt: NOW, bid: null, ask: null },
+      { symbol: "AAPL", last: 210, lastAt: NOW, bid: 209.9, ask: 210.1, before: 200 },
     ],
   });
 
@@ -30,6 +35,13 @@ beforeEach(() => {
   source = "moomoo";
   asked = 0;
   hidden = false;
+  localStorage.clear();
+  watchlists = (url) =>
+    Response.json(
+      url.includes("name=")
+        ? { shares: [{ symbol: "AAPL", name: "Made-up Apple" }], others: 2 }
+        : { names: ["Favorites", "All"] },
+    );
   quotes = () => quote(123.45);
   sent.mockReset();
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -38,12 +50,18 @@ beforeEach(() => {
     if (url === "/api/price-sign-in") {
       return sent(init!.method!, init?.body && JSON.parse(String(init.body)));
     }
-    if (url === "/api/prices/quotes") {
+    if (url.startsWith("/api/prices/watchlists")) return watchlists(url);
+    if (url.startsWith("/api/prices/search")) {
+      return Response.json({ shares: [{ symbol: "AAPL", name: "Made-up Apple" }] });
+    }
+    if (url.startsWith("/api/prices/options")) return options(url);
+    if (url.startsWith("/api/prices/quotes")) {
+      symbols = new URL(url, "http://localhost").searchParams.get("symbols")!;
       asked++;
       return quotes();
     }
     const query = new URL(url, "http://localhost").searchParams;
-    const chart = samplePrices(query.get("symbol") as PriceSymbol, query.get("range") as Range);
+    const chart = samplePrices("QQQ", query.get("range") as Range);
     return Response.json({ ...chart, source, asked: source !== null });
   });
 });
@@ -125,6 +143,103 @@ describe("live prices on the live site", () => {
   });
 });
 
+describe("shares beyond the two funds", () => {
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
+
+  it("shows the moomoo watchlist with live prices, and charts the one picked", async () => {
+    show(<PricesPage />);
+    const table = await screen.findByRole("table", { name: "Watchlist prices" });
+    await waitFor(() => expect(table).toHaveTextContent("$210.00"));
+    expect(table).toHaveTextContent("+5.00%");
+    expect(symbols).toBe("QQQ,SPY,AAPL");
+    expect(screen.getByRole("combobox", { name: "Which watchlist" })).toHaveValue("All");
+    expect(screen.getByText(/2 more on this list/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "AAPL" }));
+    expect(await screen.findByRole("slider", { name: "AAPL price" })).toBeInTheDocument();
+  });
+
+  it("takes the first match with Enter", async () => {
+    show(<PricesPage />);
+    const search = await screen.findByRole("combobox", { name: /Look up/ });
+    await user.type(search, "apple");
+    await screen.findByRole("option", { name: /AAPL/, hidden: true });
+    await user.type(search, "{Enter}");
+    expect(await screen.findByRole("slider", { name: "AAPL price" })).toBeInTheDocument();
+  });
+
+  it("keeps a list here when moomoo's can't be read", async () => {
+    watchlists = () => Response.json({ problem: "Not allowed." }, { status: 503 });
+    show(<PricesPage />);
+    expect(await screen.findByText(/Not allowed\./)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing here yet/)).toBeInTheDocument();
+    await user.type(screen.getByRole("combobox", { name: /Look up/ }), "apple");
+    await user.click(await screen.findByRole("option", { name: /AAPL/, hidden: true }));
+    await user.click(screen.getByRole("button", { name: "Add to my list" }));
+    const table = await screen.findByRole("table", { name: "Watchlist prices" });
+    expect(table).toHaveTextContent("Made-up Apple");
+    expect(localStorage.getItem("own-watchlist")).toContain("AAPL");
+    await user.click(screen.getByRole("button", { name: "Remove from my list" }));
+    expect(screen.getByText(/Nothing here yet/)).toBeInTheDocument();
+  });
+
+  it("pulses only while something has just traded", async () => {
+    vi.setSystemTime(NOW * 1000 + 20_000);
+    show(<PricesPage />);
+    const tag = await screen.findByRole("status");
+    await waitFor(() => expect(tag).toHaveTextContent("Live"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveAttribute("data-moving"));
+    await pass(180);
+    expect(screen.getByRole("status")).toHaveTextContent("Live");
+    expect(screen.getByRole("status")).not.toHaveAttribute("data-moving");
+  });
+});
+
+describe("real options", () => {
+  const contract = { id: "a", kind: "call", strike: 100, bid: 2.4, ask: 2.6, volume: 5, open: 9 };
+  const chain = (more: object = {}) =>
+    Response.json({
+      source: "moomoo",
+      symbol: "QQQ",
+      share: 101,
+      at: NOW,
+      rate: 0.04,
+      expiries: [{ date: "2026-01-16", days: 8 }],
+      expiry: {
+        date: "2026-01-16",
+        days: 8,
+        contracts: [
+          { ...contract, volatility: 0.2, ...more },
+          { ...contract, id: "b", strike: 110, bid: null, ask: null, volatility: null },
+        ],
+      },
+    });
+
+  it("shows bids and asks, and how the nearest would pay", async () => {
+    options = () => chain();
+    show(<LiveOptions source="moomoo" />);
+    const table = await screen.findByRole("table", { name: /QQQ calls/ });
+    expect(table).toHaveTextContent("$2.60");
+    expect(screen.getByText("If you bought the $100.00 call")).toBeInTheDocument();
+    expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
+    // Nobody is offering this one
+    fireEvent.click(screen.getByRole("button", { name: "$110.00" }));
+    expect(screen.getByText(/Nobody is offering the \$110\.00 call/)).toBeInTheDocument();
+  });
+
+  it("asks again, and shows nothing old after two failures", async () => {
+    options = () => chain();
+    show(<LiveOptions source="moomoo" />);
+    await screen.findByRole("table", { name: /QQQ calls/ });
+    options = () => chain({ ask: 3.1 });
+    await pass(16);
+    expect(screen.getByRole("table", { name: /QQQ calls/ })).toHaveTextContent("$3.10");
+    options = () => Response.json({ problem: "No option prices." }, { status: 503 });
+    await pass(20);
+    expect(screen.getByRole("alert")).toHaveTextContent("No option prices.");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
+
 describe("connecting from Settings", () => {
   const panel = (since: number | null = null, outcome: "connected" | "wide" | null = null) =>
     show(<ConnectPanel connection={{ source: "moomoo", since }} order={1} outcome={outcome} />);
@@ -146,7 +261,9 @@ describe("connecting from Settings", () => {
     const address = "http://localhost:60355/callback?code=abc&state=def";
     await user.type(screen.getByRole("textbox", { name: /address you copied/ }), address);
     await user.click(screen.getByRole("button", { name: "Finish" }));
-    expect(await screen.findByText(/Connected\. Markets now shows real prices/)).toBeVisible();
+    expect(
+      await screen.findByText(/Connected\. Markets and Options now show real prices/),
+    ).toBeVisible();
     expect(sent.mock.calls).toEqual([
       ["POST", { step: "start", way: "copy" }],
       ["POST", { step: "finish", address }],
@@ -165,7 +282,7 @@ describe("connecting from Settings", () => {
     panel(Date.UTC(2026, 0, 7));
     expect(screen.getByText(/has been connected since 7 January/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText(/shows samples again/)).toBeInTheDocument();
+    expect(await screen.findByText(/show samples again/)).toBeInTheDocument();
     expect(sent).toHaveBeenCalledWith("DELETE", undefined);
     expect(screen.getByRole("button", { name: "Connect Moomoo" })).toBeInTheDocument();
   });

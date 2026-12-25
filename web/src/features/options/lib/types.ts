@@ -1,30 +1,52 @@
-import type { PriceSymbol } from "@/features/prices/lib/chart-data";
-import type { OptionKind } from "./pricing";
+import { symbolSchema } from "@/features/prices/lib/chart-data";
+import { z } from "zod";
 
-export interface Contract {
-  id: string;
-  kind: OptionKind;
-  strike: number;
-  bid: number;
-  ask: number;
-  volatility: number;
+const contractSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["call", "put"]),
+  strike: z.number(),
+  /** Null when nobody is offering a price. */
+  bid: z.number().nullable(),
+  ask: z.number().nullable(),
+  volatility: z.number().nullable(),
   /** Contracts traded that day. */
-  volume: number;
+  volume: z.number().nullable(),
   /** Contracts still open. */
-  open: number;
-}
+  open: z.number().nullable(),
+});
+export type Contract = z.infer<typeof contractSchema>;
 
-export interface Expiry {
-  date: string;
-  days: number;
-  contracts: Contract[];
-}
+/** A contract with what the estimates need. */
+export type Priced = Contract & { ask: number; volatility: number };
 
-export interface OptionChain {
-  symbol: PriceSymbol;
+const expiryDateSchema = z.object({ date: z.string(), days: z.number() });
+export type ExpiryDate = z.infer<typeof expiryDateSchema>;
+
+const expirySchema = expiryDateSchema.extend({ contracts: z.array(contractSchema) });
+export type Expiry = z.infer<typeof expirySchema>;
+
+/** What every contract on a share has in common. */
+export interface Underlying {
+  symbol: string;
   share: number;
+  rate: number;
+}
+
+export interface OptionChain extends Underlying {
   /** The date the prices are from. */
   day: string;
-  rate: number;
-  expiries: Expiry[];
+  expiries: (ExpiryDate & { contracts: (Priced & { bid: number })[] })[];
 }
+
+/** Real prices, one expiry at a time. */
+export const liveChainSchema = z.object({
+  source: z.string(),
+  symbol: symbolSchema,
+  share: z.number(),
+  /** When the share last traded, in seconds since 1970. */
+  at: z.number(),
+  rate: z.number(),
+  expiries: z.array(expiryDateSchema),
+  expiry: expirySchema,
+});
+export type LiveChain = z.infer<typeof liveChainSchema>;

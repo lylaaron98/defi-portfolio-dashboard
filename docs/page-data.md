@@ -8,7 +8,7 @@ real source is built. News, Trading and Liquidity pools have real ones, on the o
 | Trading | `results`, or `testRuns` for samples | Built, for the owner's computer. See `results.md` |
 | Replay | `session` | Not connected yet. Issues 10 and 15 have what it needs |
 | Price data | `priceData` | Issue 8 |
-| Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
+| Options | `options` | Issue 7 for prices. An admin who has connected moomoo sees its prices instead. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
 | News | `news` | Built, for the owner's computer. See `news.md` |
 | Portfolio | `holdings` | Not connected yet. Wallet has the owner's balances |

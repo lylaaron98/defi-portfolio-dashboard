@@ -25,12 +25,20 @@ export type ChartData = z.infer<typeof chartSchema>;
 
 export const problemSchema = z.object({ problem: z.string() });
 
+/** A US share or fund, such as AAPL or BRK.B. */
+export const symbolSchema = z.string().regex(/^[A-Z]{1,6}(\.[A-Z]{1,2})?$/);
+
+export const isSample = (symbol: string): symbol is PriceSymbol =>
+  SYMBOLS.some((each) => each === symbol);
+
 export const quoteSchema = z.object({
-  symbol: z.enum(SYMBOLS),
+  symbol: symbolSchema,
   last: z.number().nullable(),
   lastAt: z.number().nullable(),
   bid: z.number().nullable(),
   ask: z.number().nullable(),
+  /** The latest 4 pm price from before the day of `last`. */
+  before: z.number().nullish(),
 });
 export type Quote = z.infer<typeof quoteSchema>;
 
