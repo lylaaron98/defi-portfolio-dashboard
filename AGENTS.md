@@ -89,6 +89,12 @@ Never write opening times anywhere else. VWAP, the previous day's levels and the
 unexplained. A test leaves out each day whose `DayReport.skip` is true. Never fill a gap with another
 price. Its reports hold real prices, so they stay in the data folder. See `docs/data-check.md`.
 
+## Saved results
+
+Every test of a rule is saved, through `record` in `results.py` and `save_test` in `result_store.py`, before it's shown. The
+latest quarter of the dates is kept for a final check, and each use is counted: never read or show those
+dates another way. Totals are only worked out in `results.py`. See `docs/results.md`.
+
 ## Fees and the gap
 
 Fees and the assumed gap between bid and ask are in `costs.toml` in the private folder, read by `costs.py`. Never
@@ -119,7 +125,7 @@ means samples. Every route that gives out real prices must ask it first. See `do
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in
-`web/src/server/page-data`. News is real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
+`web/src/server/page-data`. News and test results are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
@@ -159,7 +165,8 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
-| `make simulate RULE=name` | Tests a trading rule on the stored prices, in a container |
+| `make simulate RULE=name` | Tests a trading rule on the practice dates, in a container, and saves the result. `FINAL=yes` uses the final-check dates |
+| `make results`, `make result NUMBER=1` | Lists saved results, or checks one against its trades and prices |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

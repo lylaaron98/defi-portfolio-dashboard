@@ -51,5 +51,5 @@ narrow and a wide one if there's any option. `fill` takes an order and the minut
 have begun before the decision. With `cash`, an order that costs more is missed. It gives a `Fill` or a `Missed`, and keeps both in `attempts`.
 
 A `Fill` has `price`, `gap_cost` and `fee`, which match the columns of `engine.run_trade`. The gap is already
-in the price, and the fee isn't. Missed attempts have no table yet. Issue 15 saves the results, and needs to
-save those too.
+in the price, and the fee isn't. Missed attempts are saved too, in
+`engine.run_note`. See [results.md](results.md).

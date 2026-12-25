@@ -6,7 +6,13 @@ from functools import cache
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from trade_engine.data_check import Downloads, check_day, find_downloads, instruments_checked
+from trade_engine.data_check import (
+    Downloads,
+    check_day,
+    find_downloads,
+    instruments_checked,
+    stored_days,
+)
 from trade_engine.database import Databases
 from trade_engine.instruments import Option, OptionType, Share
 from trade_engine.market_hours import session_on
@@ -53,17 +59,7 @@ class StoredOptions:
         """The first and last day with any prices, or None if there are none."""
         if self._options is None or not self._contracts:
             return None
-        row = self._options.execute(
-            "SELECT min(starts_at), max(starts_at) FROM engine.price"
-            " JOIN engine.instrument ON instrument.id = instrument_id"
-            " WHERE name = ANY(%s) AND source = %s AND kind = 'trade' AND seconds = 60",
-            ([option.id for option in self._contracts], self._source),
-        ).fetchone()
-        assert row is not None  # noqa: S101
-        first, last = row
-        if first is None:
-            return None
-        return first.astimezone(_NEW_YORK).date(), last.astimezone(_NEW_YORK).date()
+        return stored_days(self._options, self._contracts, self._source)
 
     def on(self, day: date) -> OptionMinutes:
         if self._last is None or self._last[0] != day:

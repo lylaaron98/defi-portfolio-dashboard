@@ -1,10 +1,11 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers three addresses, and all of them only read:
+It answers five addresses, and all of them only read:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
+- `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
 
 Providers don't allow their prices to be shown to others, so nothing outside this computer can
 reach it.
@@ -12,8 +13,9 @@ reach it.
 
 import json
 import os
+import re
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -33,7 +35,11 @@ from trade_engine.live_feed import LiveFeed
 from trade_engine.news import TOPICS, Kind
 from trade_engine.news_status import Status, read_status
 from trade_engine.news_store import latest, speeds
+from trade_engine.result_content import test_content, tests_content
+from trade_engine.result_report import check_lines
+from trade_engine.result_store import list_tests, load_test, stored_now, uses
 from trade_engine.settings import SettingsError
+from trade_engine.simulator import SimulatorError
 
 PORT = "ENGINE_PORT"
 _USUAL_PORT = 8765
@@ -45,6 +51,8 @@ SHOWN = {share.symbol: share for share in (Share("QQQ"), Share("SPY"))}
 
 # The app counts live prices as stopped if it hears nothing for a few of these.
 QUIET_SECONDS = 5.0
+
+_NUMBER = re.compile(r"[1-9]\d{0,8}", re.ASCII)
 
 _NEWS_SHOWN = 100
 # An open News page asks again and again. The database is only read when the collector has stored
@@ -81,6 +89,10 @@ class _Handler(BaseHTTPRequestHandler):
             self._live()
         elif address.path == "/news":
             self._news()
+        elif address.path == "/results":
+            self._results()
+        elif address.path == "/result":
+            self._result(parse_qs(address.query).get("number", [""])[0])
         else:
             self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
 
@@ -123,6 +135,44 @@ class _Handler(BaseHTTPRequestHandler):
             problem = str(error)
         else:
             self._json(HTTPStatus.OK, {**stored, **_status_content(status, datetime.now(UTC))})
+            return
+        self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
+
+    def _results(self) -> None:
+        self._from_results(lambda connection: tests_content(list_tests(connection)))
+
+    def _result(self, number: str) -> None:
+        if not _NUMBER.fullmatch(number):
+            self._problem(HTTPStatus.BAD_REQUEST, "That isn't a result's number.")
+            return
+
+        def read(connection: psycopg.Connection) -> dict[str, Any] | None:
+            tested = load_test(connection, int(number))
+            if not tested:
+                return None
+            closes = stored_now(self.server.env, connection, tested)
+            used = uses(connection, tested[0][0].about)
+            return test_content(tested, used, check_lines(tested, closes))
+
+        self._from_results(read)
+
+    def _from_results(self, read: Callable[[psycopg.Connection], Mapping[str, Any] | None]) -> None:
+        env = self.server.env
+        try:
+            with connect(env) as connection:
+                connection.read_only = True
+                content = read(connection)
+        except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+            problem = f"The {place(env)} database has older tables. Run `make migrate` first."
+        except psycopg.Error:
+            problem = "Can't read from a database this needs. Check that each one is running."
+        except (SettingsError, SimulatorError) as error:
+            problem = str(error)
+        else:
+            if content is None:
+                self._problem(HTTPStatus.NOT_FOUND, "There's no result with that number.")
+            else:
+                self._json(HTTPStatus.OK, content)
             return
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
 

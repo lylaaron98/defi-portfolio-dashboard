@@ -1,0 +1,201 @@
+// SYNTHETIC: every rule, price and result here is made up
+import TradingRoute from "@/app/dashboard/trading/page";
+import { renderWithProviders } from "@/test/test-utils";
+import { MantineProvider } from "@mantine/core";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const push = vi.fn();
+const router = { push };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const host = vi.hoisted(() => ({ name: "localhost:3000" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: host.name }) }));
+
+const run = (gap: string, profit: number | null, trades = 40) => ({
+  gap,
+  profit,
+  trades,
+  tooFew: trades < 30,
+  winRate: 55,
+  averageGain: 12.5,
+  averageLoss: 7.25,
+  largestFall: 80,
+  worstDay: "2028-01-05",
+  worstDayChange: -30.5,
+  fees: 20,
+  gapCost: 10,
+});
+
+const shares = {
+  number: 7,
+  madeAt: "2028-02-01T10:00:00.123456+00:00",
+  rule: "made_up",
+  version: "abc123",
+  name: "QQQ",
+  options: false,
+  source: "made-up",
+  simulator: "simple 1",
+  part: "practice",
+  from: "2028-01-03",
+  to: "2028-01-05",
+  final: { from: "2028-01-06", to: "2028-01-06" },
+  runs: [run("assumed", 145.76)],
+};
+const options = {
+  ...shares,
+  number: 8,
+  rule: "made_up_options",
+  options: true,
+  runs: [run("narrow", 121.27, 12), run("wide", -116.27, 11)],
+};
+
+const trade = {
+  name: "QQQ",
+  quantity: 20,
+  bought: { at: "2028-01-04T14:31:00+00:00", lastTrade: 101, price: 101.01 },
+  end: { how: "sold", at: "2028-01-04T14:33:00+00:00", lastTrade: 112, price: 111.99 },
+  gapCost: 0.4,
+  fees: 4.35,
+  gain: 215.25,
+};
+const detail = (gap: string, more = {}) => ({
+  gap,
+  days: [
+    { day: "2028-01-04", total: 150.5 },
+    { day: "2028-01-05", total: 145.76 },
+  ],
+  stopped: 1,
+  uncertain: [] as string[],
+  trades: [trade],
+  allTrades: 1,
+  ...more,
+});
+const more = {
+  uses: { final: 2, byRule: 1, practice: 0 },
+  problems: [] as string[],
+  leftOut: [] as object[],
+};
+
+const list = {
+  tests: [
+    { ...options, group: 1 },
+    { ...shares, group: 2 },
+    { ...shares, number: 6, rule: "other", group: 2 },
+  ],
+};
+const answers = new Map<string, [object, number?]>();
+const engine = vi.fn(async (address: string) => {
+  const [content, status] = answers.get(new URL(address).pathname + new URL(address).search)!;
+  return Response.json(content, { status: status ?? 200 });
+});
+const show = async (asked: { result?: string } = {}) =>
+  renderWithProviders(
+    <MantineProvider>
+      {await TradingRoute({ searchParams: Promise.resolve(asked) })}
+    </MantineProvider>,
+  );
+
+beforeEach(() => {
+  localStorage.clear();
+  host.name = "localhost:3000";
+  vi.stubEnv("REAL_PRICES", "on");
+  vi.stubEnv("VERCEL", "");
+  vi.stubGlobal("fetch", engine);
+  engine.mockClear();
+  push.mockReset();
+  answers.clear();
+  answers.set("/results", [list]);
+  answers.set("/result?number=7", [{ ...shares, ...more, details: [detail("assumed")] }]);
+  answers.set("/result?number=8", [
+    {
+      ...options,
+      ...more,
+      details: [
+        detail("narrow"),
+        detail("wide", { trades: [{ ...trade, gain: -9 }], uncertain: ["SYNTHETIC reason"] }),
+      ],
+    },
+  ]);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+it("lists only results that compare in one table, and drops the sample mark", async () => {
+  await show();
+  expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
+  const table = screen.getByRole("table", { name: "QQQ, practice, 3 Jan 2028 to 5 Jan 2028" });
+  expect(within(table).getAllByRole("row")).toHaveLength(3);
+  expect(within(table).queryByText("made_up_options")).not.toBeInTheDocument();
+  await userEvent.click(within(table).getByRole("button", { name: "other" }));
+  expect(push).toHaveBeenCalledWith("/dashboard/trading?result=6", { scroll: false });
+  for (const role of ["button", "table", "radio"]) {
+    for (const each of screen.getAllByRole(role)) expect(each).toHaveAccessibleName();
+  }
+  expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
+});
+
+it("shows both gaps of an option result side by side, as estimates", async () => {
+  await show({ result: "8" });
+  const table = screen.getByRole("table", { name: "Both gaps side by side" });
+  const [head, profit] = within(table).getAllByRole("row");
+  expect(head).toHaveTextContent("EstimateNarrow gapWide gap");
+  expect(profit).toHaveTextContent("+$121.27−$116.27");
+  expect(screen.getAllByText(/Both are estimates/).length).toBeGreaterThan(0);
+  expect(screen.getByText("Too few trades to judge")).toBeInTheDocument();
+  expect(screen.getByText(/It finished 12 and 11\./)).toBeInTheDocument();
+  expect(screen.getByText("Wide gap: SYNTHETIC reason")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "Wide gap" }));
+  expect(screen.getByRole("table", { name: /^Trades by/ })).toHaveTextContent("−$9.00");
+});
+
+it("shows each trade's stored prices in New York time, and counts the final checks", async () => {
+  answers.set("/results", [{ tests: [{ ...shares, group: 1 }] }]);
+  await show({ result: "7" });
+  const trades = screen.getByRole("table", { name: "Trades by made_up" });
+  expect(trades).toHaveTextContent("4 Jan 2028, 09:31 to 4 Jan 2028, 09:33");
+  expect(trades).toHaveTextContent("$101.01last trade $101.00");
+  expect(screen.getByText("Those dates were used").nextElementSibling).toHaveTextContent("2 times");
+  expect(screen.getByText("By this rule").nextElementSibling).toHaveTextContent("once");
+  expect(screen.queryByText("Too few trades to judge")).not.toBeInTheDocument();
+  expect(screen.queryByText(/estimate/i)).not.toBeInTheDocument();
+});
+
+it("says when a result no longer adds up, or its profit isn't known", async () => {
+  const unknown = { ...shares, runs: [run("assumed", null)] };
+  answers.set("/result?number=7", [
+    { ...unknown, ...more, problems: ["SYNTHETIC change"], details: [detail("assumed")] },
+  ]);
+  await show({ result: "7" });
+  expect(screen.getByText("This result no longer adds up")).toBeInTheDocument();
+  expect(screen.getByText("SYNTHETIC change")).toBeInTheDocument();
+  expect(screen.getByText("Not known")).toBeInTheDocument();
+});
+
+it("shows a failure as one, and never samples in its place", async () => {
+  answers.set("/results", [{ problem: "Run `make migrate` first." }, 503]);
+  const { unmount } = await show();
+  expect(screen.getByText("Run `make migrate` first.")).toBeInTheDocument();
+  expect(screen.queryByText(/Sample/)).not.toBeInTheDocument();
+  unmount();
+  answers.set("/results", [{ tests: [{}] }]);
+  const second = await show();
+  expect(screen.getByText(/engine isn’t answering/)).toBeInTheDocument();
+  second.unmount();
+  answers.set("/results", [{ tests: [] }]);
+  await show();
+  expect(screen.getByText(/No results yet/)).toBeInTheDocument();
+});
+
+it("keeps to samples anywhere but the owner's computer", async () => {
+  vi.stubEnv("VERCEL", "1");
+  const { unmount } = await show();
+  expect(screen.getByText("Sample data")).toBeInTheDocument();
+  unmount();
+  vi.stubEnv("VERCEL", "");
+  host.name = "example.com";
+  await show();
+  expect(screen.getByText("Sample data")).toBeInTheDocument();
+  expect(engine).not.toHaveBeenCalled();
+});

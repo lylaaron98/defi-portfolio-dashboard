@@ -1,17 +1,18 @@
 """Backing up and restoring, with SYNTHETIC prices, results and private files."""
 
-import json
 import os
 import shutil
 import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from simulations import MINUTE, OPENS
 from test_two_databases import fill
 
 from trade_engine import __main__ as commands
@@ -27,9 +28,15 @@ from trade_engine.backups import (
     remove_old,
     restore_backup,
 )
+from trade_engine.costs import GapSize, Side
 from trade_engine.database import HOSTED_URL, connect, open_databases
+from trade_engine.final_check import Part
+from trade_engine.instruments import Option, OptionType, Share
 from trade_engine.originals import Original, open_news_store
+from trade_engine.result_store import list_tests, load_test, save_test
+from trade_engine.results import About, Note, NoteKind, Run, RunDay, Trade
 from trade_engine.settings import PRIVATE_DIR, REPOSITORY
+from trade_engine.simulator import Settled
 
 type Pair = tuple[psycopg.Connection, psycopg.Connection]
 
@@ -41,10 +48,13 @@ EVERYTHING = {
     " JOIN engine.instrument ON id = instrument_id ORDER BY name, starts_at",
     "downloads": "SELECT name, (to_jsonb(d) - 'instrument_id' - 'id')::text FROM engine.download d"
     " JOIN engine.instrument i ON i.id = instrument_id ORDER BY d.id",
-    "results": "SELECT to_jsonb(run) FROM engine.run ORDER BY id",
+    "results": "SELECT to_jsonb(run) - 'instrument_id' FROM engine.run ORDER BY id",
     "news": "SELECT to_jsonb(n)::text FROM engine.news_item n ORDER BY source, id",
     "trades": "SELECT name, (to_jsonb(t) - 'instrument_id' - 'id')::text FROM engine.run_trade t"
     " JOIN engine.instrument i ON i.id = instrument_id ORDER BY t.id",
+} | {
+    table: f"SELECT to_jsonb(t) - 'id' - 'instrument_id' FROM engine.{table} t ORDER BY id"  # noqa: S608
+    for table in ("run_settlement", "run_day", "run_note")
 }
 
 
@@ -61,17 +71,49 @@ def files(folder: Path) -> dict[str, bytes]:
 
 
 def add_result(connection: psycopg.Connection, rule: str) -> None:
-    """A finished test of a rule with two trades, and a failed download with awkward text."""
-    connection.execute(
-        "WITH made AS (INSERT INTO engine.run (rule, rule_version, simulator, simulator_version,"
-        " source, price_kind, gap, covers_from, covers_to, settings) VALUES (%s, '1', 'simple',"
-        " '1', 'sample', 'trade', 'wide', '2026-01-05Z', '2026-01-06Z', %s) RETURNING id)"
-        " INSERT INTO engine.run_trade (run_id, instrument_id, side, quantity, decided_at,"
-        " filled_at, price, gap_cost, fee) SELECT made.id, i.id, side, 1.50, '2026-01-05Z',"
-        " '2026-01-05Z', 100.10, 0.01, 0 FROM made, (SELECT min(id) AS id FROM engine.instrument)"
-        " AS i, unnest(ARRAY['buy', 'sell']) AS side",
-        (rule, json.dumps({"note": 'tab\t line\n slash\\ "quote" é', "size": 1.10})),
+    """A saved test with a narrow and a wide run, and a failed download with awkward text."""
+    share, day = Share("SPY"), OPENS.date()
+    option = Option(share, day, Decimal(100), OptionType.CALL)
+    note = 'tab\t line\n slash\\ "quote" é'
+    trades = tuple(
+        Trade(
+            instrument=option,
+            side=side,
+            quantity=Decimal(1),
+            decided_at=OPENS + n * MINUTE,
+            minute=OPENS + n * MINUTE,
+            last_trade=Decimal("1.10"),
+            price=Decimal("1.10"),
+            fee=Decimal(0),
+        )
+        for n, side in enumerate((Side.BUY, Side.SELL, Side.BUY), 1)
     )
+    runs = [
+        Run(
+            about=About(
+                rule=rule,
+                rule_version="1",
+                simulator="simple",
+                simulator_version="1",
+                source="sample",
+                instrument=share,
+                gap=gap,
+                part=Part.PRACTICE,
+                final=(day, day),
+                first=OPENS,
+                last=OPENS + 4 * MINUTE,
+                settings={"account": {"starting_cash": "100"}, "note": note},
+                fingerprint="SYNTHETIC",
+            ),
+            trades=trades,
+            settled=(Settled(option, Decimal(1), OPENS + 4 * MINUTE, Decimal(101), Decimal(1)),),
+            days=(RunDay(day, Decimal(90), Decimal(10), stopped=False),),
+            notes=(Note(NoteKind.CHECK, option, OPENS, note),),
+            last_price=None,
+        )
+        for gap in (GapSize.NARROW, GapSize.WIDE)
+    ]
+    save_test(connection, runs)
     connection.execute(
         "INSERT INTO engine.download (source, instrument_id, seconds, covers_from, covers_to,"
         " status, finished_at, problem) SELECT 'sample', id, 60, '2026-01-05Z', '2026-01-06Z',"
@@ -190,7 +232,7 @@ def test_a_restore_into_an_empty_setup_gives_everything_back(
     assert commands.main(["rebuild"]) == 0
     assert everything(hosted) == before[0]
     add_result(hosted, "second")
-    assert len(everything(hosted)["results"]) == 2
+    assert len(everything(hosted)["results"]) == 4
 
 
 @pytest.mark.usefixtures("folder")
@@ -216,11 +258,17 @@ def test_two_databases_can_be_restored_into_one(
     assert restored.skipped == 1
     together = everything(local)
     assert together["prices"] == options["prices"] + shares["prices"]
-    assert [row[0]["rule"] for row in together["results"]] == ["first", "older"]  # type: ignore[index]
+    assert [row[0]["rule"] for row in together["results"]] == ["first"] * 2 + ["older"] * 2  # type: ignore[index]
     news = local.execute("SELECT id, title FROM engine.news_item ORDER BY seen_at, id").fetchall()
     assert news == [("one", "SYNTHETIC"), ("three", "SYNTHETIC older copy"), ("two", "SYNTHETIC")]
     trades = local.execute("SELECT rule FROM engine.run_trade JOIN engine.run ON run.id = run_id")
-    assert sorted(rule for (rule,) in trades) == ["first", "first", "older", "older"]
+    assert sorted(rule for (rule,) in trades) == ["first"] * 6 + ["older"] * 6
+    # The older test has new numbers, and its wide run still goes with its narrow one.
+    newest, _, oldest, _ = list_tests(local)
+    for saved, rule in ((newest, "older"), (oldest, "first")):
+        pair_of_runs = load_test(local, saved.number)
+        assert [each.about.gap for each, _ in pair_of_runs] == [GapSize.NARROW, GapSize.WIDE]
+        assert {each.about.rule for each, _ in pair_of_runs} == {rule}
 
 
 @pytest.mark.usefixtures("folder")

@@ -23,7 +23,10 @@ database settings from `.env`, and no other key.
 
 It tests each share that has stored prices, and each one starts with the whole account. It shows the profit
 after fees and the gap, and how often a purchase was refused or missed. If a later run shows the same
-fingerprint, everything in it was the same, down to each trade. Results aren't saved yet. Issue 15 adds that.
+fingerprint, everything in it was the same, down to each trade.
+
+Each result is saved. The most recent quarter of the dates is left out, for a final check with `FINAL=yes`.
+See [results.md](results.md) for that, and for comparing results.
 
 ## When an order fills
 
