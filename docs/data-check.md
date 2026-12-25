@@ -20,7 +20,7 @@ Every minute the market was open for is either stored or listed with a reason:
 | --- | --- | --- |
 | missing, no trades | The download finished and nobody traded. Normal for an option, and for a share outside the main session | No |
 | missing, not downloaded | No finished download covers this minute. It gives the error if there was one | Yes |
-| missing, unexplained | The download finished, but there should be a price. Shares like QQQ and SPY trade in every minute of the main session, and crypto in every minute of the day | Yes |
+| missing, unexplained | The download finished, but there should be a price. Shares like QQQ and SPY trade in every minute of the main session, and crypto pairs in every minute of the day. Pools can go quiet, so theirs never count here | Yes |
 
 If a source gives no prices at all for any option on a share on one day, that day is unexplained too.
 One quiet option is normal, but all of them at once isn't.

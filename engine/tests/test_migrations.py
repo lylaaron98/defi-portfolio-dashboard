@@ -8,7 +8,7 @@ from alembic.config import Config
 from trade_engine.database import connect, connection_string
 from trade_engine.settings import SettingsError
 
-TABLES = [*"download instrument news_item price run".split()]
+TABLES = [*"download instrument news_item pool price run".split()]
 TABLES += ["run_day", "run_note", "run_settlement", "run_trade"]
 
 

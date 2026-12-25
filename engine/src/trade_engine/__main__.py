@@ -19,6 +19,7 @@ from trade_engine.adapters import (
     PRICE_SOURCE,
     READERS,
     SIMULATOR,
+    SOURCES,
     chosen_live_source,
     chosen_source,
     open_live_source,
@@ -107,6 +108,7 @@ from trade_engine.option_downloads import (
 from trade_engine.option_prices import OptionPrices, StoredOptions
 from trade_engine.option_simulator import simulate_options
 from trade_engine.originals import OriginalError, OriginalStore, open_store
+from trade_engine.pools import save_pools
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import Price, PriceError
 from trade_engine.result_report import check_lines, compare, describe_test, trade_lines
@@ -182,7 +184,7 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(f"Prices are saved in the {place(os.environ)} database.")
             if uses_hosted(os.environ):
                 ready = "" if has_local(os.environ) else ", which isn't set up yet"
-                _say(f"Option and crypto prices are saved in the local database{ready}.")
+                _say(f"Option, crypto and pool prices are saved in the local database{ready}.")
             if settings.private_folder is None:
                 _say(f"No private folder is set, so the made-up examples are used. ({PRIVATE_DIR})")
             else:
@@ -322,14 +324,30 @@ def _download(
     _say(f"Downloading from {source.name} into the {where.upper()} database.")
     start, end = source.available(datetime.now(UTC))
     instruments = list(source.list_instruments())
+    save_pools(connection, source.describe_pools())
+    wanted = []
     for instrument in instruments:
         needed = still_needed(connection, source, instrument, start, end)
         if not needed:
             _say(f"{instrument.id}: nothing new to download.")
-        for number, stretch in enumerate(needed, 1):
-            received = download(connection, store, source, instrument, stretch)
-            dates = f"{stretch[0]:%Y-%m-%d} to {stretch[1]:%Y-%m-%d}"
-            _say(f"{instrument.id}: {number} of {len(needed)}, {dates}, {received:,} prices.")
+        wanted += [
+            (stretch, instrument, f"{number} of {len(needed)}")
+            for number, stretch in enumerate(needed, 1)
+        ]
+    if megabytes := source.offers.megabytes_a_day:
+        # Every instrument in one day's file, before the next day's.
+        wanted.sort(key=lambda each: each[0])
+        days = len({stretch for stretch, *_ in wanted})
+        if days:
+            _say(
+                f"{days} {'day' if days == 1 else 'days'} to do, about"
+                f" {days * megabytes / 1000:,.1f} GB to fetch. Little of it is kept."
+                " If it stops, run it again to carry on."
+            )
+    for stretch, instrument, place_in_all in wanted:
+        received = download(connection, store, source, instrument, stretch)
+        dates = f"{stretch[0]:%Y-%m-%d} to {stretch[1]:%Y-%m-%d}"
+        _say(f"{instrument.id}: {place_in_all}, {dates}, {received:,} prices.")
     _say("Now stored, with times in UTC:")
     for instrument in instruments:
         found = stored(connection, source, instrument)
@@ -641,6 +659,9 @@ def _rebuild(databases: Databases, store: OriginalStore) -> int:
         _say(f"{result.source}: {result.after:,} prices from {result.originals:,} originals.")
         for refused in result.refused:
             _say(f"  Skipped {refused.path.name}: {refused.reason}")
+        if source_type := SOURCES.get(result.source):
+            for details in source_type.describe_pools():
+                save_pools(databases.holding(details.pool), [details])
     rebuilt = {result.source for result in results}
     for source in sources_with_prices(databases):
         if source not in rebuilt:

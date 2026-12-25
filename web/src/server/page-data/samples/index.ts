@@ -9,8 +9,8 @@ import { sampleRuns } from "./test-runs";
 
 const madeUp = async <Data>(data: Data): Promise<Sourced<Data>> => ({ source: null, data });
 
-/** News has its own way to choose between samples and the real thing. */
-export const samplePageData: Omit<PageData, "news" | "results"> = {
+/** The ones left out have their own way to choose between samples and the real thing. */
+export const samplePageData: Omit<PageData, "news" | "results" | "realPools"> = {
   testRuns: () => madeUp(sampleRuns()),
   session: (symbol, day) => madeUp(sampleSession(symbol, day)),
   priceData: () => madeUp(samplePriceData()),

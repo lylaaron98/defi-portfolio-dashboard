@@ -151,6 +151,7 @@ def delete_source(databases: Databases, store: OriginalStore, source: str) -> No
             connection.execute("DELETE FROM engine.price WHERE source = %s", (source,))
             # Without this, a later download would think it already had these prices.
             connection.execute("DELETE FROM engine.download WHERE source = %s", (source,))
+            connection.execute("DELETE FROM engine.pool WHERE source = %s", (source,))
     store.delete(source)
 
 
