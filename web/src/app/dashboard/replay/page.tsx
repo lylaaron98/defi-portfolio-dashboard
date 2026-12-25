@@ -3,6 +3,7 @@ import { ReplayPage } from "@/features/replay/components/replay-page";
 import { pageData } from "@/server/page-data";
 import { z } from "zod";
 import { ROUTES } from "@/lib/constants/routes";
+import { accountInUse } from "@/server/account-in-use";
 import { guardPage } from "@/server/accounts";
 
 export const metadata = { title: "Replay" };
@@ -21,5 +22,5 @@ export default async function ReplayRoute({
   await guardPage(ROUTES.REPLAY);
   const { symbol, day } = askedSchema.parse(await searchParams);
   const { source, data } = await pageData().session(symbol, day);
-  return <ReplayPage session={data} source={source} />;
+  return <ReplayPage demo={(await accountInUse()) === "demo"} session={data} source={source} />;
 }

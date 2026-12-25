@@ -104,20 +104,20 @@ export function VaultsPage({ vaults, source }: { vaults: Vault[]; source: string
         Deposits that a program puts to work for you, what they’ve earned, and what could go wrong.
       </PageHead>
 
-      <Panel title="Your deposits">
-        <Figures
-          items={[
-            { label: "Worth now", value: dollars(worth) },
-            { label: "Put in", value: dollars(paid) },
-            {
-              label: "Earned",
-              value: signedDollars(worth - paid),
-              tone: toneOf(worth - paid),
-              note: deposits.length ? `Since ${fullDay(deposits[0].day)}` : undefined,
-            },
-          ]}
-        />
-        {deposits.length ? (
+      {deposits.length ? (
+        <Panel title="Your deposits">
+          <Figures
+            items={[
+              { label: "Worth now", value: dollars(worth) },
+              { label: "Put in", value: dollars(paid) },
+              {
+                label: "Earned",
+                value: signedDollars(worth - paid),
+                tone: toneOf(worth - paid),
+                note: `Since ${fullDay(deposits[0].day)}`,
+              },
+            ]}
+          />
           <LineChart
             at={(index) => fullDay(dayOf(index))}
             axis={wholeDollars}
@@ -127,8 +127,8 @@ export function VaultsPage({ vaults, source }: { vaults: Vault[]; source: string
             label="Worth of your deposits"
             series={[{ name: "Worth", values: history }]}
           />
-        ) : null}
-      </Panel>
+        </Panel>
+      ) : null}
 
       <Panel
         note="A high rate usually pays for a risk. Pick a vault to see what it does."

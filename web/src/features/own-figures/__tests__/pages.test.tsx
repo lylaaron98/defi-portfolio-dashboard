@@ -7,7 +7,12 @@ import { MantineProvider } from "@mantine/core";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { removeAll, KEY } from "../lib/figures";
+import { KEY, ownBook } from "../lib/figures";
+
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/search-params")),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const show = (page: ReactNode) => renderWithProviders(<MantineProvider>{page}</MantineProvider>);
 const click = async (name: string | RegExp) =>
@@ -22,14 +27,19 @@ const upload = async (name: string, text: string) => {
   await userEvent.upload(input, file, { applyAccept: false });
 };
 
+beforeEach(() => {
+  document.cookie = "account-in-use=real";
+});
 afterEach(() => {
-  removeAll();
+  document.cookie = "account-in-use=; max-age=0";
+  ownBook.removeAll();
   vi.unstubAllGlobals();
 });
 
-it("swaps the sample portfolio for a holding typed in, then changes and removes it", async () => {
+it("shows a holding once it's typed in, then changes and removes it", async () => {
   show(await PortfolioRoute());
-  expect(screen.getByText("Sample data")).toBeInTheDocument();
+  expect(screen.getByText("No holdings yet")).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
   await click("Add your own");
   await click("Save");
   expect(await screen.findAllByText("This is missing")).toHaveLength(3);
@@ -57,7 +67,7 @@ it("swaps the sample portfolio for a holding typed in, then changes and removes 
   expect(await screen.findByRole("textbox", { name: /^Amount/ })).toHaveValue("2");
   await click("Remove");
   await click("Yes, remove it");
-  expect(await screen.findByText("Sample data")).toBeInTheDocument();
+  expect(await screen.findByText("No holdings yet")).toBeInTheDocument();
 });
 
 it("shows an uploaded file's lines and problems before saving any of them", async () => {

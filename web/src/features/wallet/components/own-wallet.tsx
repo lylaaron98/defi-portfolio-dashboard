@@ -5,7 +5,6 @@ import { DataTable } from "@/components/page/data-table";
 import { Figures } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
-import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
 import { amount, cents, dollars } from "@/lib/format";
 import { Alert, Anchor, Button, Grid, Group, Skeleton, Stack, Text } from "@mantine/core";
 import { IconRefresh } from "@tabler/icons-react";
@@ -23,7 +22,7 @@ const time = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-/** The owner's own balances, on their own computer. Samples only show until an address is added. */
+/** The owner's own balances, on their own computer. Samples never show here. */
 export function OwnWallet() {
   const { data, error, isFetching, refetch } = useWallet();
 
@@ -58,9 +57,10 @@ export function OwnWallet() {
 
   if (!data.holdings) {
     return (
-      <DashboardOverview>
+      <Stack gap="xl">
+        <PageHead title="Wallet">{ABOUT}</PageHead>
         <Panel
-          note="Add a public address to see its real balances here instead of the samples below."
+          note="Add a public address to see its real balances here. The demo shows how a full wallet looks."
           title="Show your own wallet"
         >
           {data.ready ? (
@@ -72,7 +72,7 @@ export function OwnWallet() {
             </Text>
           )}
         </Panel>
-      </DashboardOverview>
+      </Stack>
     );
   }
 

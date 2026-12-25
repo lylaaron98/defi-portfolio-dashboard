@@ -1,0 +1,28 @@
+import type { PriceSymbol } from "@/features/prices/lib/chart-data";
+import type { Holding } from "./holdings";
+
+export interface SharePrice {
+  now: number;
+  /** When that price was, in seconds since 1970. */
+  at: number;
+  /** The 4 pm price of the day before. */
+  before: number | null;
+}
+
+/** Genuine prices of the shares the demo starts with. */
+export interface SharePrices {
+  source: string;
+  prices: Record<PriceSymbol, SharePrice>;
+}
+
+/** Puts shares at their genuine price. Everything else keeps the one it has. */
+export function atGenuine(holdings: Holding[], found: SharePrices | null): Holding[] {
+  if (!found) return holdings;
+  const prices = new Map(Object.entries(found.prices));
+  return holdings.map((holding) => {
+    const price = prices.get(holding.name.trim().toUpperCase());
+    if (!price || holding.place !== "Shares and options") return holding;
+    const { now, before } = price;
+    return { ...holding, price: now, change: before ? (now / before - 1) * 100 : null };
+  });
+}
