@@ -15,6 +15,8 @@ real source is built.
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools, Swap | `pools` | Issue 19 for pool prices, and 20 to check the sums |
 
+Portfolio and Trading show your own figures instead once you add some. See `own-figures.md`.
+
 Wallet keeps its own sample figures, and Markets already has real prices. See `app-prices.md`.
 
 ## Connecting a real source

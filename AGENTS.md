@@ -69,6 +69,12 @@ Every page except Wallet and Markets gets its figures through `PageData` in
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
+## The owner's own figures
+
+What the owner adds on Portfolio and Trading stays in their browser. Never send it to a server, log it
+or put it in a test. The one exception is text they paste for AI to read, which works on their own
+computer alone. See `docs/own-figures.md`.
+
 ## Commands
 
 | Command | What it does |
