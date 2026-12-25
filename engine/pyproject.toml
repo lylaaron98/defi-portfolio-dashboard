@@ -29,7 +29,7 @@ addopts = "-q --strict-markers"
 [tool.mypy]
 strict = true
 mypy_path = "tests:tests/adapters"
-files = ["src", "tests"]
+files = ["src", "tests", "private-example"]
 
 [tool.ruff]
 line-length = 100

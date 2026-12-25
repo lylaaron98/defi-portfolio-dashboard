@@ -16,7 +16,8 @@ Your real trading rules, account settings and wallet addresses go in a folder ou
 because the repository is public.
 
 1. Make a folder, such as `C:/Users/you/trade-private`.
-2. Copy the files you need from `engine/private-example` into it, and change them.
+2. Copy the files you need from `engine/private-example` into it, and change them. For a trading rule, see
+   [trading-rules.md](trading-rules.md).
 3. In `.env`, put its full path after `PRIVATE_DIR=`, in single quotes:
 
    ```

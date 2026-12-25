@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download download-options rebuild live live-sign-in delete-source backup restore web-check
+.PHONY: setup check format engine up down migrate download download-options rebuild live live-sign-in delete-source backup restore check-rule web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -48,6 +48,10 @@ backup: ## Back up the databases, originals and private folder, and keep the las
 
 restore: ## Put a backup into an empty setup: make restore, or make restore BACKUP=file-name
 	@cd engine && $(RUN) python -m trade_engine restore $(if $(BACKUP),"$(BACKUP)")
+
+check-rule: ## See if a trading rule can be used: make check-rule RULE=name
+	@test -n "$(RULE)" || { echo "Name the rule: make check-rule RULE=example"; exit 1; }
+	@cd engine && $(RUN) python -m trade_engine check-rule "$(RULE)"
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit
