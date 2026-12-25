@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from decimal import Decimal
 from enum import StrEnum
 from functools import cache, lru_cache, partial
-from itertools import groupby
+from itertools import groupby, zip_longest
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -39,6 +39,9 @@ _ALWAYS_TRADES = (Share, CryptoPair)
 _JUMP_IN_A_DAY = Decimal("0.01")
 _JUMP_BETWEEN_DAYS = Decimal("0.10")
 _OPTION_JUMP = Decimal("0.005")
+
+# A price this far from both its neighbours is a mistake, because no real one comes back so exactly.
+_STRAY = Decimal("0.10")
 
 
 class Kind(StrEnum):
@@ -237,7 +240,11 @@ def check_day(
         if not any(start <= price.starts_at < end for start, end in hours)
     ]
     findings += _runs(closed)
-    for price in prices:
+    for price, following in zip_longest(prices, prices[1:]):
+        if previous and following and _is_stray(price, previous, following):
+            reason = "Far from the prices just before and after, which agree with each other."
+            findings.append(Finding(Kind.IMPOSSIBLE, price.starts_at, 1, reason))
+            continue
         problems = list(_check_price(price, previous, share_prices or {}, time_zone(instrument)))
         findings += problems
         # The next price is compared with the last one that could be right.
@@ -438,6 +445,18 @@ def _check_price(
             1,
             f"It sold for {price.high} at most, when using it was worth at least {worth}.",
         )
+
+
+def _is_stray(price: Price, before: Price, after: Price) -> bool:
+    """Whether one minute stands alone. An option's price can do that, so it's never called one."""
+    if isinstance(price.instrument, Option) or not (
+        price.high and price.low and before.close and after.open
+    ):
+        return False
+    low, high = sorted((before.close, after.open))
+    return high / low - 1 <= _JUMP_IN_A_DAY and (
+        price.high / high - 1 > _STRAY or 1 - price.low / low > _STRAY
+    )
 
 
 def _impossible(price: Price, share: Price | None) -> str | None:

@@ -116,11 +116,12 @@ def describe(name: str, summary: Summary) -> Iterator[str]:
     if not summary.skipped:
         yield "  No day needs to be left out of tests."
         return
-    yield f"  {len(summary.skipped):,} days to leave out of tests:"
+    count = len(summary.skipped)
+    yield f"  {count:,} {'day' if count == 1 else 'days'} to leave out of tests:"
     for day, found in sorted(summary.skipped.items())[:_DAYS_SHOWN]:
-        what = ", ".join(f"{count:,} {kind}" for kind, count in found.items())
+        what = ", ".join(f"{minutes:,} {kind}" for kind, minutes in found.items())
         yield f"    {day}: {what}"
-    if (more := len(summary.skipped) - _DAYS_SHOWN) > 0:
+    if (more := count - _DAYS_SHOWN) > 0:
         yield f"    and {more:,} more, in the spreadsheet."
 
 
