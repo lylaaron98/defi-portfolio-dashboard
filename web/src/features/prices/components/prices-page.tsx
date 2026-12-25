@@ -1,5 +1,6 @@
 "use client";
 
+import { SubPages, useTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   Badge,
@@ -11,6 +12,7 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Text,
   Title,
   UnstyledButton,
@@ -21,7 +23,9 @@ import { useAskedPrices } from "../hooks/use-asked-prices";
 import { useChart } from "../hooks/use-chart";
 import { type LivePrices, useLivePrices } from "../hooks/use-live-prices";
 import { useWatchlist } from "../hooks/use-watchlist";
+import { averages, candles } from "../lib/candles";
 import {
+  type Bar,
   type ChartData,
   closeBefore,
   day,
@@ -37,9 +41,12 @@ import {
   SYMBOLS,
   time,
 } from "../lib/chart-data";
+import { chartStyle } from "../lib/chart-style";
 import { sourceName } from "../lib/connection";
 import { pathThrough, scaleFor } from "../lib/scale";
 import { MOST_QUOTES, type Share } from "../lib/shares";
+import { ComparePanel } from "./compare-panel";
+import { HistoryPanels } from "./history-panels";
 import { PriceChart } from "./price-chart";
 import classes from "./prices-page.module.css";
 import { ShareSearch } from "./share-search";
@@ -160,11 +167,21 @@ function SymbolCard({
   );
 }
 
+const AVERAGES = [20, 50];
+
+/** How long an average looks back, counting only the time markets are open. */
+function averaged(count: number, minutes: number | null) {
+  if (minutes === null) return `${count} days`;
+  const all = count * minutes;
+  return all % 60 ? `${all} minutes` : `${all / 60} trading hours`;
+}
+
 function ChartPanel({ symbol, range, live }: { symbol: string; range: Range; live: LivePrices }) {
+  const style = chartStyle.use();
   const { data, error, isPlaceholderData } = useChart(symbol, range);
   // Until the new range arrives, the old chart keeps its own labels.
-  const [drawn, setDrawn] = useState(range);
-  if (!isPlaceholderData && drawn !== range) setDrawn(range);
+  const [ready, setReady] = useState(range);
+  if (!isPlaceholderData && ready !== range) setReady(range);
 
   if (error && !data) {
     return (
@@ -178,8 +195,10 @@ function ChartPanel({ symbol, range, live }: { symbol: string; range: Range; liv
   }
   if (!data) return <Skeleton className={classes.chartWait} radius="xl" />;
 
-  const shown = isPlaceholderData ? drawn : range;
-  const points = pointsToDraw(data, shown, live.prices[symbol]?.trail ?? []);
+  const shown = isPlaceholderData ? ready : range;
+  const trail = live.prices[symbol]?.trail ?? [];
+  const points = pointsToDraw(data, shown, trail);
+  const drawn = style.candles ? candles(data.bars, data.minutes) : null;
   const last = points[points.length - 1];
   const before = shown === "1d" ? closeBefore(data, last.at) : undefined;
   const [startsAt, opened] = data.bars[0];
@@ -207,16 +226,43 @@ function ChartPanel({ symbol, range, live }: { symbol: string; range: Range; liv
         </Text>
       </Group>
       <PriceChart
+        averages={
+          style.averages
+            ? AVERAGES.map((count) => ({
+                name: `Average of the last ${averaged(count, data.minutes)}`,
+                values: spreadOver(averages(data.bars, count), data.bars, drawn?.bars),
+              }))
+            : undefined
+        }
         base={
           before && { price: before.price, label: `the 16:00 price on ${dayNamed(before.day)}` }
         }
+        candles={drawn?.bars}
         loading={isPlaceholderData}
         name={symbol}
-        points={points}
+        note={
+          drawn
+            ? `Each candle covers ${drawn.covers}, and is green when the price rose in it.${
+                last.live ? " A live price joins once its time has ended." : ""
+              }`
+            : undefined
+        }
+        points={drawn ? drawn.bars.map(([at, , , , price]) => ({ at, price })) : points}
         range={shown}
       />
     </Stack>
   );
+}
+
+/** An average for each candle: the one at the last bar the candle covers. */
+function spreadOver(values: (number | null)[], bars: Bar[], joined?: Bar[]) {
+  if (!joined || joined.length === bars.length) return values;
+  let place = 0;
+  return joined.map((_, index) => {
+    const next = joined[index + 1]?.[0] ?? Infinity;
+    while (place + 1 < bars.length && bars[place + 1][0] < next) place++;
+    return values[place];
+  });
 }
 
 /** Its light pulses while prices are moving, and stays still when the market is quiet. */
@@ -261,6 +307,8 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const [name, setName] = useState("");
   const chartRef = useRef<HTMLElement>(null);
   const [range, setRange] = useState<Range>("1d");
+  const tab = useTab(ROUTES.MARKETS);
+  const style = chartStyle.use();
   const charts = { QQQ: useChart("QQQ", "1d"), SPY: useChart("SPY", "1d") };
   const data = charts.QQQ.data ?? charts.SPY.data;
   const madeUp = data !== undefined && (data.source === null || data.source === "sample");
@@ -281,11 +329,13 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const pick = (share: Share) => {
     setSymbol(share.symbol);
     setName(share.name);
-    // On a phone the chart can be far above the list
-    chartRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    // On a phone the chart can be far above what was picked
+    if (tab === "chart") chartRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
   const share = { symbol, name: isSample(symbol) ? FULL_NAMES[symbol] : name };
   const kept = watchlist.own.some((each) => each.symbol === symbol);
+
+  const search = asks ? <ShareSearch label="Look up a US share or fund" onPick={pick} /> : null;
 
   return (
     <Stack gap="xl">
@@ -326,66 +376,122 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
         ) : null}
       </Stack>
 
-      {asks ? <ShareSearch label="Look up a US share or fund" onPick={pick} /> : null}
+      <SubPages
+        label="Markets"
+        page={ROUTES.MARKETS}
+        parts={{
+          chart: (
+            <>
+              {search}
 
-      <SimpleGrid className="arrive" cols={2} spacing={{ base: "sm", sm: "lg" }}>
-        {SYMBOLS.map((each) => (
-          <SymbolCard
-            current={each === symbol}
-            key={each}
-            live={live}
-            onPick={() => setSymbol(each)}
-            symbol={each}
-          />
-        ))}
-      </SimpleGrid>
+              <SimpleGrid className="arrive" cols={2} spacing={{ base: "sm", sm: "lg" }}>
+                {SYMBOLS.map((each) => (
+                  <SymbolCard
+                    current={each === symbol}
+                    key={each}
+                    live={live}
+                    onPick={() => setSymbol(each)}
+                    symbol={each}
+                  />
+                ))}
+              </SimpleGrid>
 
-      <Paper
-        className={`glass-panel arrive ${classes.chart}`}
-        component="section"
-        p={{ base: "md", sm: "xl" }}
-        radius="28px"
-        ref={chartRef}
-        style={{ "--order": 1 } as CSSProperties}
-      >
-        <Stack gap="md">
-          <Group justify="space-between">
-            <Group gap="sm">
-              <Title order={2} size="h3" translate="no">
-                {symbol}{" "}
-                {asks ? (
-                  <Text c="dimmed" fw={400} size="sm" span>
-                    {share.name}
-                  </Text>
-                ) : null}
-              </Title>
-              {asks ? (
-                <Button
-                  onClick={() => watchlist.keep(share, !kept)}
-                  radius="xl"
-                  size="xs"
-                  variant="light"
-                >
-                  {kept ? "Remove from my list" : "Add to my list"}
-                </Button>
-              ) : null}
-            </Group>
-            <SegmentedControl
-              aria-label="Time range"
-              className={classes.ranges}
-              data={RANGES.map((value) => ({ value, label: RANGE_NAMES[value] }))}
-              onChange={setRange}
-              radius="xl"
-              value={range}
+              <Paper
+                className={`glass-panel arrive ${classes.chart}`}
+                component="section"
+                p={{ base: "md", sm: "xl" }}
+                radius="28px"
+                ref={chartRef}
+                style={{ "--order": 1 } as CSSProperties}
+              >
+                <Stack gap="md">
+                  <Group justify="space-between">
+                    <Group gap="sm">
+                      <Title order={2} size="h3" translate="no">
+                        {symbol}{" "}
+                        {asks ? (
+                          <Text c="dimmed" fw={400} size="sm" span>
+                            {share.name}
+                          </Text>
+                        ) : null}
+                      </Title>
+                      {asks ? (
+                        <Button
+                          onClick={() => watchlist.keep(share, !kept)}
+                          radius="xl"
+                          size="xs"
+                          variant="light"
+                        >
+                          {kept ? "Remove from my list" : "Add to my list"}
+                        </Button>
+                      ) : null}
+                    </Group>
+                    <SegmentedControl
+                      aria-label="Time range"
+                      className={classes.ranges}
+                      data={RANGES.map((value) => ({ value, label: RANGE_NAMES[value] }))}
+                      onChange={setRange}
+                      radius="xl"
+                      value={range}
+                    />
+                  </Group>
+                  <Group gap="lg">
+                    <SegmentedControl
+                      aria-label="How prices are drawn"
+                      data={[
+                        { value: "line", label: "Line" },
+                        { value: "candles", label: "Candles" },
+                      ]}
+                      onChange={(next) =>
+                        chartStyle.save({ ...style, candles: next === "candles" })
+                      }
+                      radius="xl"
+                      size="xs"
+                      value={style.candles ? "candles" : "line"}
+                    />
+                    <Switch
+                      checked={style.averages}
+                      label="Average lines"
+                      onChange={({ currentTarget }) =>
+                        chartStyle.save({ ...style, averages: currentTarget.checked })
+                      }
+                      size="sm"
+                    />
+                  </Group>
+                  <ChartPanel key={symbol} live={live} range={range} symbol={symbol} />
+                </Stack>
+              </Paper>
+            </>
+          ),
+          compare: (
+            <ComparePanel
+              asks={asks}
+              known={watchlist.shares}
+              // Starts again from the share picked on the other tabs
+              key={symbol}
+              symbol={symbol}
             />
-          </Group>
-          <ChartPanel key={symbol} live={live} range={range} symbol={symbol} />
-        </Stack>
-      </Paper>
-
-      {wanted && asks ? (
-        <WatchlistPanel live={live} onPick={pick} picked={symbol} watchlist={watchlist} />
-      ) : null}
+          ),
+          history: (
+            <>
+              {search}
+              <HistoryPanels asks={asks} onPick={setSymbol} symbol={symbol} />
+            </>
+          ),
+          watchlist:
+            wanted && asks ? (
+              <WatchlistPanel
+                live={live}
+                onPick={(share) => {
+                  pick(share);
+                  window.history.pushState(null, "", ROUTES.MARKETS);
+                }}
+                picked={symbol}
+                watchlist={watchlist}
+              />
+            ) : null,
+        }}
+      />
     </Stack>
   );
 }

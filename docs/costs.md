@@ -79,3 +79,16 @@ have begun before the decision. With `cash`, an order that costs more is missed.
 A `Fill` has `price`, `gap_cost` and `fee`, which match the columns of `engine.run_trade`. The gap is already
 in the price, and the fee isn't. Missed attempts are saved too, in
 `engine.run_note`. See [results.md](results.md).
+
+## The Strategies tab on the Options page
+
+`web/src/features/options/lib/strategies.ts` works out trades that combine options, and sometimes the shares.
+
+- Every part is bought at the ask or sold at the bid, so the gap is already counted.
+- The most it could make or lose and the break-even prices are exact, for the last day. They include the fees to
+  open it, once you've added your fees.
+- The chance of a profit is an estimate. It takes the expected movement from the option nearest the share price
+  and assumes it stays the same.
+- Fees count as one order for all the options. Some brokers charge the least fee for each part, so check yours.
+  Fees on the shares aren't counted.
+- Being made to buy or sell shares early, dividends and the money a broker holds aren't counted.
