@@ -19,6 +19,7 @@ export async function fromOwnSource(
     return content ? answer(content) : answer({ problem: "That can’t be looked up." }, 400);
   } catch (error) {
     const known = error instanceof PriceProblem;
+    if (!known) console.warn(`moomoo: ${error instanceof Error ? error.name : "unknown problem"}`);
     return answer({ problem: known ? error.message : "Prices can’t be read right now." }, 503);
   }
 }
