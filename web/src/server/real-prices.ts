@@ -18,7 +18,11 @@ export function onOwnComputer(request: { headers: Pick<Headers, "get"> }): boole
 }
 
 /** Asks the engine, which only listens on this computer. */
-export function askEngine(path: string, signal: AbortSignal): Promise<Response> {
+export function askEngine(
+  path: string,
+  signal: AbortSignal,
+  init?: RequestInit,
+): Promise<Response> {
   const port = process.env.ENGINE_PORT || "8765";
-  return fetch(`http://127.0.0.1:${port}${path}`, { cache: "no-store", signal });
+  return fetch(`http://127.0.0.1:${port}${path}`, { ...init, cache: "no-store", signal });
 }

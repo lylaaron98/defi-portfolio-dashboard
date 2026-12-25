@@ -4,3 +4,10 @@
 [[wallet]]
 name = "Example"
 address = "0x1111111111111111111111111111111111111111"
+
+# ETH and ten well-known tokens on Ethereum are always looked for. To look for another, take off the
+# marks below and put in its contract address, from the token's own website. See docs/wallet.md.
+#
+# [[token]]
+# name = "SAMPLE"
+# address = "0x2222222222222222222222222222222222222222"

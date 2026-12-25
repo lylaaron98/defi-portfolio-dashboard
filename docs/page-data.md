@@ -11,13 +11,14 @@ real source is built. News and Trading have real ones, on the owner's computer.
 | Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
 | News | `news` | Built, for the owner's computer. See `news.md` |
-| Portfolio | `holdings` | Issue 18 |
+| Portfolio | `holdings` | Not connected yet. Wallet has the owner's balances |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools, Swap | `pools` | Issue 19 for pool prices, and 20 to check the sums |
 
 Portfolio and Trading show your own figures instead once you add some. See `own-figures.md`.
 
-Wallet keeps its own sample figures, and Markets already has real prices. See `app-prices.md`.
+Wallet has the owner's real balances on their computer, and its own samples anywhere else. See `wallet.md`.
+Markets has real prices. See `app-prices.md`.
 
 ## Connecting a real source
 
