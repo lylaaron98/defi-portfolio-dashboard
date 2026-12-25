@@ -3,6 +3,7 @@
 import argparse
 import os
 import sys
+import threading
 from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
@@ -10,6 +11,8 @@ from datetime import UTC, datetime
 import psycopg
 
 from trade_engine.adapters import (
+    ALERTS,
+    NEWS_SOURCES,
     PRICE_SOURCE,
     READERS,
     chosen_live_source,
@@ -17,6 +20,7 @@ from trade_engine.adapters import (
     open_live_source,
     open_source,
 )
+from trade_engine.alerts import AlertError
 from trade_engine.database import (
     Databases,
     connect,
@@ -37,6 +41,7 @@ from trade_engine.downloads import (
 from trade_engine.instruments import Instrument, InstrumentError, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
+from trade_engine.news_watch import watch
 from trade_engine.option_downloads import (
     Plan,
     download_options,
@@ -71,6 +76,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("serve", help="give prices to the app, on this computer only")
     commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
+    commands.add_parser("news", help="collect official news and send alerts, until stopped")
+    commands.add_parser("news-test", help="send a test alert, or say what's left to set up")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -92,6 +99,11 @@ def main(arguments: Sequence[str] = ()) -> int:
             return _serve()
         if chosen.command == "live-sign-in":
             chosen_live_source(os.environ).sign_in(os.environ, _say)
+            return 0
+        if chosen.command == "news":
+            return _news()
+        if chosen.command == "news-test":
+            _say(ALERTS.check(os.environ))
             return 0
         store = open_store(os.environ)
         if chosen.command == "download":
@@ -115,6 +127,7 @@ def main(arguments: Sequence[str] = ()) -> int:
         OriginalError,
         RebuildError,
         DownloadError,
+        AlertError,
     ) as error:
         problem = str(error)
     except SourceError as error:
@@ -206,6 +219,17 @@ def _live(wanted: Sequence[Instrument]) -> int:
             show(quotes, wanted, sys.stdout)
     except KeyboardInterrupt:
         _say("")
+    return 0
+
+
+def _news() -> int:
+    stop = threading.Event()
+    try:
+        watch(os.environ, NEWS_SOURCES, ALERTS.from_settings(os.environ), _say, stop)
+    except KeyboardInterrupt:
+        _say("")
+    finally:
+        stop.set()
     return 0
 
 

@@ -6,6 +6,8 @@
     "predev": "node -e \"try { require('node:fs').rmSync('.next', { recursive: true, force: true }); } catch {}\"",
     "dev": "node --max-old-space-size=3072 ./node_modules/next/dist/bin/next dev --webpack",
     "local": "node scripts/local.mjs",
+    "news": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine news",
+    "news:test": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine news-test",
     "accounts": "node scripts/accounts.mjs",
     "build": "next build",
     "start": "next start",

@@ -40,7 +40,11 @@ const SOURCES = [
     state: "Not built yet",
   },
   { name: "Pool prices", feeds: "Liquidity pools, Swap", state: "Not built yet" },
-  { name: "Official releases", feeds: "News", state: "Not built yet" },
+  {
+    name: "Official releases",
+    feeds: "News",
+    state: "Shows when the app runs on your own computer, while the news collector is running",
+  },
 ];
 
 export function SettingsPage({ signedIn = false }: { signedIn?: boolean }) {
