@@ -52,7 +52,8 @@ the `engine` folder instead:
   a live price. Average lines cover the last 20 and 50 bars of the range you picked.
 - **Compare** starts two shares at zero on the first day both have a price.
 - **History** uses two years of daily prices. Gains count from the last price on or before the date.
-- **Watchlist** shows once moomoo is connected.
+- **My list** holds shares you add yourself, and **Watchlist** your moomoo lists. Both show once moomoo is
+  connected.
 
 Splits aren't adjusted for. If a price falls 45% or rises 80% in one day, Compare and History warn that it was
 probably a split. Dividends aren't counted either.

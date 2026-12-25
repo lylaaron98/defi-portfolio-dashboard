@@ -5,90 +5,123 @@ import { Panel } from "@/components/page/panel";
 import { dollars, signedPercent, toneOf } from "@/lib/format";
 import { Select, Skeleton, Text } from "@mantine/core";
 import type { LivePrices } from "../hooks/use-live-prices";
-import { type FollowedList, OWN } from "../hooks/use-watchlist";
+import type { FollowedList } from "../hooks/use-watchlist";
 import type { Share } from "../lib/shares";
 
-const OWN_VALUE = "own";
 const FIRST = 25;
 const money = (price: number | null | undefined) => (price ? dollars(price) : "–");
 
-interface WatchlistPanelProps {
-  watchlist: FollowedList;
+interface ShareTableProps {
+  label: string;
+  empty: string;
+  shares: Share[];
   live: LivePrices;
   picked: string;
   onPick: (share: Share) => void;
 }
 
-/** Every share on a watchlist with its price now. Picking one opens its chart. */
-export function WatchlistPanel({ watchlist, live, picked, onPick }: WatchlistPanelProps) {
-  const { name, names, choose, shares, others, loading, problem } = watchlist;
+/** Shares with their prices now. */
+function ShareTable({ label, empty, shares, live, picked, onPick }: ShareTableProps) {
   const quote = ({ symbol }: Share) => live.prices[symbol]?.quote;
   const change = (share: Share) => {
     const { last, before } = quote(share) ?? {};
     return last && before ? (last / before - 1) * 100 : null;
   };
-  // A name can be anything, so the list kept here has a value none of them can have
-  const values = [
-    ...names.map((each) => ({ value: `list:${each}`, label: each })),
-    { value: OWN_VALUE, label: "My list on this device" },
-  ];
+  return (
+    <DataTable<Share>
+      across={4}
+      columns={[
+        { name: "Share", show: ({ symbol }) => symbol, sub: (share) => share.name },
+        { name: "Price", number: true, show: (share) => money(quote(share)?.last) },
+        {
+          name: "Change",
+          number: true,
+          by: (share) => change(share) ?? -Infinity,
+          show: (share) => {
+            const now = change(share);
+            return now === null ? "–" : signedPercent(now);
+          },
+          tone: (share) => toneOf(change(share) ?? 0),
+        },
+        { name: "Bid", number: true, show: (share) => money(quote(share)?.bid) },
+        { name: "Ask", number: true, show: (share) => money(quote(share)?.ask) },
+      ]}
+      empty={empty}
+      first={FIRST}
+      id={({ symbol }) => symbol}
+      label={label}
+      onPick={onPick}
+      picked={picked}
+      rows={shares}
+    />
+  );
+}
 
+interface PanelProps extends Pick<ShareTableProps, "live" | "picked" | "onPick"> {
+  watchlist: FollowedList;
+}
+
+/** The list kept in this browser. Picking a share opens its chart. */
+export function MyListPanel({ watchlist: { own, lasts }, ...table }: PanelProps) {
   return (
     <Panel
-      note="Pick one to see its chart. The change is since the last 16:00 price from an earlier day."
-      order={2}
-      title="Watchlist"
+      note="Shares you added here, saved in this browser only. Pick one to see its chart. The change is since the last 16:00 price from an earlier day."
+      title="My list"
+    >
+      <ShareTable
+        {...table}
+        empty="Nothing here yet. Look up a share on the Chart tab, then press “Add to my list”."
+        label="My list"
+        shares={own}
+      />
+      {lasts ? null : (
+        <Text role="alert" size="sm">
+          This browser won’t save your list, so it’s lost when you close the page. Private browsing
+          or blocked site data can cause this.
+        </Text>
+      )}
+    </Panel>
+  );
+}
+
+/** The lists at the source, which is named as the page names it. Picking a share opens its chart. */
+export function WatchlistPanel({ watchlist, source, ...table }: PanelProps & { source: string }) {
+  const { name, names, choose, shares, others, loading, problem } = watchlist;
+  return (
+    <Panel
+      note={`Read from your ${source} account. To change these, use ${source}’s own app. Pick a share to see its chart.`}
+      title={`${source} lists`}
       tools={
-        <Select
-          allowDeselect={false}
-          aria-label="Which watchlist"
-          data={values}
-          onChange={(next) => next && choose(next === OWN_VALUE ? OWN : next.slice(5))}
-          radius="xl"
-          value={name === OWN ? OWN_VALUE : `list:${name}`}
-          w={220}
-        />
+        name === null ? null : (
+          <Select
+            allowDeselect={false}
+            aria-label={`Which ${source} list`}
+            data={names}
+            onChange={(next) => next && choose(next)}
+            radius="xl"
+            value={name}
+            w={220}
+          />
+        )
       }
     >
       {problem ? (
         <Text c="dimmed" role="alert" size="sm">
-          {problem} You can still follow shares here: look one up above, then press “Add to my
-          list”.
+          {problem}
         </Text>
-      ) : null}
-      {loading ? (
+      ) : loading ? (
         <Skeleton height={180} radius="lg" />
-      ) : problem && name !== OWN ? null : (
-        <DataTable<Share>
-          across={4}
-          columns={[
-            { name: "Share", show: ({ symbol }) => symbol, sub: (share) => share.name },
-            { name: "Price", number: true, show: (share) => money(quote(share)?.last) },
-            {
-              name: "Change",
-              number: true,
-              by: (share) => change(share) ?? -Infinity,
-              show: (share) => {
-                const now = change(share);
-                return now === null ? "–" : signedPercent(now);
-              },
-              tone: (share) => toneOf(change(share) ?? 0),
-            },
-            { name: "Bid", number: true, show: (share) => money(quote(share)?.bid) },
-            { name: "Ask", number: true, show: (share) => money(quote(share)?.ask) },
-          ]}
+      ) : (
+        <ShareTable
+          {...table}
           empty={
-            name === OWN
-              ? "Nothing here yet. Look up a share above, then press “Add to my list”."
+            name === null
+              ? `Your ${source} account has no lists.`
               : "No US shares or funds on this list."
           }
-          first={FIRST}
-          id={({ symbol }) => symbol}
           key={name}
-          label="Watchlist prices"
-          onPick={onPick}
-          picked={picked}
-          rows={shares}
+          label={`${source} list`}
+          shares={shares}
         />
       )}
       {others ? (

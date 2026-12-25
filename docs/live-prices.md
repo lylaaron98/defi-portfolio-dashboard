@@ -70,9 +70,11 @@ copy an address from one page to the other.
   does any preview of the site.
 - **Look up any US share or fund** at the top of Markets or Options, by symbol or name. Charts use up your
   moomoo account's weekly allowance of past prices, so one is only asked for when you pick a share.
-- **Your moomoo watchlists** are on Markets. They're read, never changed or stored. moomoo doesn't say if
-  `quote:read` covers them. If it doesn't, the page says so, and you can keep a list on your device
-  instead. Only US shares and funds show, up to 200 with live prices.
+- **My list** is its own tab on Markets. It holds the shares you add with **Add to my list**. It's saved in
+  that browser only, so another device has its own.
+- **Your moomoo watchlists** are on the Watchlist tab. They're read, never changed or stored. moomoo doesn't say if
+  `quote:read` covers them. If it doesn't, the page says so. Only US shares and funds show, up to 200 with
+  live prices.
 - **Options** shows the 20 strikes nearest the share price for one expiry, asked for every 15 seconds. The
   Greeks are the app's own estimates. moomoo only gives option prices to accounts that qualify.
 - **The Live tag pulses** while something traded in the last two minutes, and stays still otherwise.
