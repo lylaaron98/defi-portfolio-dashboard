@@ -11,12 +11,16 @@ import {
   TextInput,
 } from "@mantine/core";
 import { type FormEvent, useState } from "react";
-import { type Field, FIELDS, readRow, type Texts } from "../lib/fields";
-import { sameName, useBook } from "../lib/figures";
+import { type Field, FIELDS, type Kind, readRow, type Texts } from "../lib/fields";
+import { sameName, today, useBook } from "../lib/figures";
 import type { Asked } from "./add-figures";
 
 export const NOT_SAVED =
   "Your browser didn’t save this. It may be full, or set not to keep anything for this site.";
+
+/** What a new one most often is. A saved one is never filled in for you. */
+const startOf = (kind: Kind): Texts =>
+  kind === "holdings" ? { currency: "USD", asOf: today() } : {};
 
 export function EntryForm({
   asked: { kind, id, texts },
@@ -27,7 +31,7 @@ export function EntryForm({
 }) {
   const book = useBook();
   const figures = book.use();
-  const [filled, setFilled] = useState<Texts>(texts ?? {});
+  const [filled, setFilled] = useState<Texts>(texts ?? startOf(kind));
   const [problems, setProblems] = useState<Texts>({});
   const [failed, setFailed] = useState("");
   const [sure, setSure] = useState(false);

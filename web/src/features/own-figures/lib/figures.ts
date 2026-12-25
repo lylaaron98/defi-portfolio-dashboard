@@ -4,7 +4,8 @@
  * Books of figures: the owner's own, and the demo account's. Each is kept in this browser alone, under
  * its own name, and never sent to the site. A change to one can't reach another.
  */
-import { totalOf } from "@/features/portfolio/lib/holdings";
+import { CODES } from "@/features/money/lib/currencies";
+import { type Amounts, amountsOf } from "@/features/portfolio/lib/holdings";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { isKind, type Kind, KINDS, type Kinds } from "./fields";
 import { holdingsFrom } from "./own-pages";
@@ -15,12 +16,12 @@ export interface Figures {
   holdings: Kept<"holdings">[];
   simulations: Kept<"simulations">[];
   trades: Kept<"trades">[];
-  /** What the holdings came to at the end of each day they were changed. */
-  totals: Record<string, number>;
+  /** What the holdings in each currency came to at the end of each day they were changed. */
+  totals: Record<string, Amounts>;
 }
 
 export const KEY = "own-figures";
-const VERSION = 1;
+const VERSION = 2;
 export const NONE: Figures = { holdings: [], simulations: [], trades: [], totals: {} };
 
 /** `figures` is null when something is saved but can't be read. It's then left alone, not replaced. */
@@ -28,10 +29,35 @@ interface State {
   figures: Figures | null;
 }
 
+/** Before version 2, every figure was in US dollars and none said where it was or how old. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- nothing about it is known until it is checked below
+function broughtUpToDate(saved: any): any {
+  if (saved?.version !== 1) return saved;
+  const { holdings, totals } = saved;
+  return {
+    ...saved,
+    version: VERSION,
+    holdings: Array.isArray(holdings)
+      ? holdings.map((each) => ({ ...each, currency: "USD", asOf: "", account: "" }))
+      : null,
+    totals:
+      typeof totals === "object" && totals !== null
+        ? Object.fromEntries(Object.entries(totals).map(([day, total]) => [day, { USD: total }]))
+        : null,
+  };
+}
+
+const isAmounts = (saved: unknown) =>
+  typeof saved === "object" &&
+  saved !== null &&
+  Object.entries(saved).every(
+    ([code, total]) => (CODES as string[]).includes(code) && Number.isFinite(total),
+  );
+
 /** Reads what was saved, or a backup file. Null when any part of it isn't right. */
 export function figuresFrom(text: string): Figures | null {
   try {
-    const saved = JSON.parse(text);
+    const saved = broughtUpToDate(JSON.parse(text));
     if (saved?.version !== VERSION) return null;
     const whole = KINDS.every(
       (kind) =>
@@ -46,7 +72,7 @@ export function figuresFrom(text: string): Figures | null {
       typeof totals === "object" &&
       totals !== null &&
       Object.entries(totals).every(
-        ([day, total]) => /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(total),
+        ([day, amounts]) => /^\d{4}-\d\d-\d\d$/.test(day) && isAmounts(amounts),
       );
     if (!whole || !days) return null;
     const { holdings, simulations, trades } = saved;
@@ -127,7 +153,7 @@ export function bookAt(key: string, start: Figures = NONE) {
     const next = { ...figures, ...edit(figures) };
     if (kind === "holdings") {
       next.totals = next.holdings.length
-        ? { ...next.totals, [today()]: totalOf(holdingsFrom(next.holdings)) }
+        ? { ...next.totals, [today()]: amountsOf(holdingsFrom(next.holdings)) }
         : {};
     }
     return save(next);
