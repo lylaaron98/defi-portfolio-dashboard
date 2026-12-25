@@ -3,8 +3,8 @@
 The Wallet page can show what a public address really holds on Ethereum. It only looks: nothing here can
 connect to a wallet, sign or move anything.
 
-This works when you run the app on your own computer with `npm run local`. The public site only ever shows
-samples and never takes an address, because anything typed there would leave your computer.
+This works when you run the app on your own computer with `npm run local`. The public site only shows
+made-up balances, in the Demo account, and never takes an address, because anything typed there would leave your computer.
 
 ## Set it up
 
