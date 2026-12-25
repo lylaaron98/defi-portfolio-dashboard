@@ -148,10 +148,17 @@ it("lists only results that compare in one table, and drops the sample mark", as
   expect(within(table).queryByText("made_up_options")).not.toBeInTheDocument();
   await userEvent.click(within(table).getByRole("button", { name: "other" }));
   expect(push).toHaveBeenCalledWith("/dashboard/trading?result=6", { scroll: false });
-  for (const role of ["button", "table", "radio"]) {
-    for (const each of screen.getAllByRole(role)) expect(each).toHaveAccessibleName();
+  for (const [name, roles] of [
+    ["Results", ["button", "table"]],
+    ["Compare", ["button", "table", "combobox"]],
+    ["Trades", ["button", "table", "combobox", "radio"]],
+  ] as const) {
+    await tab(name);
+    for (const each of roles.flatMap((role) => screen.getAllByRole(role))) {
+      expect(each).toHaveAccessibleName();
+    }
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
   }
-  expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
 });
 
 it("shows both gaps of an option result side by side, as estimates", async () => {
@@ -238,16 +245,20 @@ it("filters trades, and opens another result's without leaving the tab", async (
   expect(rows().getAllByRole("row")).toHaveLength(2);
   expect(rows().getByText("LOST")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("combobox", { name: "Whose trades" }));
-  await userEvent.click(await screen.findByRole("option", { name: "Result 6, other" }));
+  await userEvent.click(
+    await screen.findByRole("option", { name: "Result 6, other", hidden: true }),
+  );
   expect(push).toHaveBeenCalledWith("/dashboard/trading?tab=trades&result=6", { scroll: false });
   // The open result stays open on the other tabs
   await tab("Results");
   expect(window.location.search).toBe("?result=7");
 });
 
-it("asks for a result before it shows any trades", async () => {
+it("still offers the other results' trades when one can't be opened", async () => {
+  answers.set("/result?number=8", [{ problem: "SYNTHETIC problem" }, 503]);
   window.history.replaceState(null, "", "/dashboard/trading?tab=trades");
   await show();
+  expect(screen.getByText("SYNTHETIC problem")).toBeInTheDocument();
   expect(screen.getByText("Pick a result to see its trades.")).toBeInTheDocument();
 });
 
@@ -265,10 +276,11 @@ it("only compares results that were tested in the same way", async () => {
   expect(row("Profit after costs, wide gap")).toHaveTextContent("−$116.27−$116.27");
   expect(row("How far to trust it")).toHaveTextContent("Too little to judge");
   expect(screen.getByText(/Both are estimates/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("combobox", { name: "Second result" }));
-  expect(screen.getAllByRole("option").map((each) => each.textContent)).toEqual([
-    "Result 9, second_options",
-  ]);
+  const second = screen.getByRole("combobox", { name: "Second result" });
+  await userEvent.click(second);
+  const choices = screen.getByRole("listbox", { name: "Second result", hidden: true });
+  const offered = within(choices).getAllByRole("option", { hidden: true });
+  expect(offered.map((each) => each.textContent)).toEqual(["Result 9, second_options"]);
 });
 
 it("says when no two results compare", async () => {

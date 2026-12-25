@@ -106,7 +106,7 @@ export function CompareRuns({ runs: all, picked, onPick, gap, tools }: CompareRu
           radius="xl"
           size="md"
           value={first.id}
-          w={320}
+          w={380}
         />
         <Text c="dimmed" size="sm">
           against
@@ -120,7 +120,7 @@ export function CompareRuns({ runs: all, picked, onPick, gap, tools }: CompareRu
           radius="xl"
           size="md"
           value={second.id}
-          w={320}
+          w={380}
         />
         {tools}
       </Group>
@@ -130,7 +130,7 @@ export function CompareRuns({ runs: all, picked, onPick, gap, tools }: CompareRu
             ? "Both were tested on the same prices and dates."
             : "These weren’t tested on the same prices and dates, so the higher line isn’t always the better rule."
         }
-        title={`${names[0]} against ${names[1]}`}
+        title="Two runs side by side"
       >
         <LineChart
           at={(index) => (index ? fullDay(days[index - 1]) : "Before the first trade")}

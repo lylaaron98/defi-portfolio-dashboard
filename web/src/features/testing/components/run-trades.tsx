@@ -90,7 +90,7 @@ export function RunTrades({ runs, run, gap, onPick, onChange, tools }: RunTrades
           radius="xl"
           size="md"
           value={run.id}
-          w={340}
+          w={380}
         />
         {tools}
       </Group>

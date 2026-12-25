@@ -104,7 +104,8 @@ describe("Trading", () => {
     const [one, other] = [first, second].map((each) => (each as HTMLInputElement).value);
     expect(one).not.toBe(other);
     await userEvent.click(first);
-    await userEvent.click(await screen.findByRole("option", { name: other }));
+    const choices = screen.getByRole("listbox", { name: "First run", hidden: true });
+    await userEvent.click(within(choices).getByRole("option", { name: other, hidden: true }));
     expect(first).toHaveValue(other);
     expect(second).toHaveValue(one);
     expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);

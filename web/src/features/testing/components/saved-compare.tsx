@@ -81,7 +81,7 @@ export function CompareSaved({ tests }: { tests: SavedTest[] }) {
           radius="xl"
           size="md"
           value={String(first.number)}
-          w={320}
+          w={380}
         />
         <Text c="dimmed" size="sm">
           against
@@ -95,7 +95,7 @@ export function CompareSaved({ tests }: { tests: SavedTest[] }) {
           radius="xl"
           size="md"
           value={String(second.number)}
-          w={320}
+          w={380}
         />
       </Group>
       <Panel

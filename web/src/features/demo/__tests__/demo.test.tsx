@@ -124,7 +124,8 @@ it("keeps closed practice trades in the demo only, and only once", async () => {
   expect(screen.getByText(/^Kept in your practice record/)).toBeInTheDocument();
   expect(keep).toBeDisabled();
   await userEvent.click(screen.getByRole("link", { name: "Practice record" }));
-  expect(figure("Result so far")).toBe(result);
+  const record = screen.getByRole("region", { name: "How your practice is going" });
+  expect(within(record).getByText("Result so far").nextElementSibling).toHaveTextContent(result!);
   expect(figure("Days practised")).toBe("1");
   expect(screen.getByRole("table", { name: "Days you practised" })).toHaveTextContent(result!);
   unmount();

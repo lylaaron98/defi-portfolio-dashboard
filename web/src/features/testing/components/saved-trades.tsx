@@ -126,7 +126,7 @@ export function SavedTrades({ results: { tests, open, problem } }: { results: Sa
             radius="xl"
             size="md"
             value={open ? String(open.number) : null}
-            w={340}
+            w={380}
           />
           <Text c="dimmed" role="status" size="sm">
             {loading ? "Opening that result" : ""}
