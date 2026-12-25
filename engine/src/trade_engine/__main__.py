@@ -123,11 +123,13 @@ from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import Price, PriceError
 from trade_engine.result_report import check_lines, compare, describe_test, trade_lines
 from trade_engine.result_store import (
+    Saved,
     check_ready,
     list_tests,
     load_test,
     save_test,
     stored_now,
+    trust_in,
     uses,
 )
 from trade_engine.results import Run, record
@@ -657,20 +659,28 @@ def _save_and_show(runs: Sequence[Run]) -> None:
         number = save_test(connection, runs)
         connection.commit()
         saved = load_test(connection, number)
-        for line in describe_test(saved, uses(connection, runs[0].about)):
+        for line in _described(connection, saved):
             _say(line)
+
+
+def _described(
+    connection: psycopg.Connection, tested: Sequence[tuple[Saved, Run]]
+) -> Iterable[str]:
+    used = uses(connection, tested[0][0].about)
+    return describe_test(tested, used, trust_in(connection, [saved for saved, _ in tested]))
 
 
 def _results(rule: str | None) -> int:
     with connect(os.environ) as connection:
         connection.read_only = True
         found = list_tests(connection, rule)
+        trusts = trust_in(connection, found)
     if not found:
         of = f" of the rule {rule}" if rule else ""
         _say(f"No results{of} are saved yet. Run `make simulate RULE=name` first.")
         return 1
     _say("Results under one heading were tested in the same way, so they can be compared.")
-    for line in compare(found):
+    for line in compare(found, trusts):
         _say(line)
     return 0
 
@@ -683,7 +693,7 @@ def _result(number: int, *, trades: bool) -> int:
             _say(f"There's no result {number}. `make results` lists them.")
             return 1
         about = tested[0][0].about
-        for line in describe_test(tested, uses(connection, about)):
+        for line in _described(connection, tested):
             _say(line)
         closes = stored_now(os.environ, connection, tested)
     if trades:
