@@ -28,6 +28,8 @@ class Offers:
 
     instruments: frozenset[type[Instrument]]
     kinds: frozenset[PriceKind]
+    seconds_a_request: float = 0
+    """How far apart it takes requests, to say how long a download will need."""
 
     @property
     def bid_and_ask(self) -> bool:
@@ -55,8 +57,18 @@ class PriceSource(ABC):
         """The earliest start and latest end that `fetch` can be asked for at `now`."""
 
     @abstractmethod
-    def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
-        """The options on one share that expire on one day, including days already past."""
+    def list_options(self, share: Share, expiry: date) -> Iterator[Original]:
+        """Ask for the options on one share that expire on one day, including days already past.
+
+        Gives each response as it arrived, for `keep_and_list` to store and then read. Raises
+        SourceError if the source won't answer.
+        """
+
+    @staticmethod
+    @abstractmethod
+    def read_options(original: Original) -> Iterable[Option]:
+        """Turn one response from `list_options` into options, leaving out any the engine doesn't
+        support. It raises PriceError for a response it can't use."""
 
     def fetch(self, instrument: Instrument, start: datetime, end: datetime) -> Iterator[Original]:
         """Ask for the minutes that start from `start` up to, but not including, `end`.
@@ -80,7 +92,7 @@ class PriceSource(ABC):
     @staticmethod
     @abstractmethod
     def read(original: Original) -> Iterable[Price]:
-        """Turn one stored response into prices.
+        """Turn one stored response into prices. One from `list_options` has none.
 
         It uses nothing but the response, so reading it again always gives the same prices. It
         raises PriceError for a response it can't use.

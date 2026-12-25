@@ -52,7 +52,11 @@ class Daily(PriceSource):
     def list_instruments(self) -> Iterable[Instrument]:
         return [SPY]
 
-    def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
+    def list_options(self, share: Share, expiry: date) -> Iterator[Original]:
+        return iter(())
+
+    @staticmethod
+    def read_options(original: Original) -> Iterable[Option]:
         return []
 
     def _fetch(self, instrument: Instrument, start: datetime, end: datetime) -> Iterator[Original]:

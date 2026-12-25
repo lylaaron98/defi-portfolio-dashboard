@@ -12,7 +12,8 @@ import psycopg
 import pytest
 
 from trade_engine import __main__ as commands
-from trade_engine.database import connect
+from trade_engine import database as databases
+from trade_engine.database import Databases, connect
 from trade_engine.instruments import Share
 from trade_engine.originals import Original, OriginalError, OriginalStore, open_store
 from trade_engine.price_source import Reader
@@ -57,6 +58,11 @@ def never(_: Sequence[Rebuilt]) -> bool:
     pytest.fail("Nothing would be lost, so it shouldn't ask.")
 
 
+def one(connection: psycopg.Connection) -> Databases:
+    """The usual case, where a single local database holds everything."""
+    return Databases(connection, connection)
+
+
 def rows(database: psycopg.Connection, source: str | None = None) -> list[tuple[object, ...]]:
     """Every column of every price, exactly as the database holds it."""
     return database.execute(
@@ -98,11 +104,11 @@ def test_rebuilding_gives_exactly_the_same_prices(
 ) -> None:
     before = rows(saved)
     assert len(before) == 4
-    rebuild(saved, store, READERS, never)
+    rebuild(one(saved), store, READERS, never)
     assert rows(saved) == before
     saved.execute(damage.encode())
     assert rows(saved) != before
-    rebuild(saved, store, READERS, never)
+    rebuild(one(saved), store, READERS, never)
     assert rows(saved) == before
 
 
@@ -112,7 +118,7 @@ def test_a_refused_response_is_kept_and_skipped_again(
     before = rows(saved)
     with pytest.raises(PriceError, match="two different prices"):
         keep_and_save(saved, store, read, response("[[5, 1], [5, 2]]"))
-    results = {result.source: result for result in rebuild(saved, store, READERS, never)}
+    results = {result.source: result for result in rebuild(one(saved), store, READERS, never)}
     assert rows(saved) == before
     assert results["sample"].originals == 3
     assert [refused.path.name for refused in results["sample"].refused] == ["00000003.zip"]
@@ -134,7 +140,7 @@ def test_prices_without_originals_are_left_alone(
     """Such as when the folder is on a drive that isn't plugged in."""
     before = rows(saved)
     store.delete("sample")
-    assert [result.source for result in rebuild(saved, store, READERS, never)] == ["other"]
+    assert [result.source for result in rebuild(one(saved), store, READERS, never)] == ["other"]
     assert rows(saved) == before
 
 
@@ -145,11 +151,11 @@ def test_losing_prices_needs_a_yes(
     before = rows(saved)
     next(store.folder("sample").glob("*2.zip")).unlink()
     if accept:
-        rebuild(saved, store, READERS, lambda _: True)
+        rebuild(one(saved), store, READERS, lambda _: True)
         assert len(rows(saved, "sample")) == 2
     else:
         with pytest.raises(RebuildError, match="Cancelled"):
-            rebuild(saved, store, READERS, lambda _: False)
+            rebuild(one(saved), store, READERS, lambda _: False)
         assert rows(saved) == before
 
 
@@ -158,10 +164,10 @@ def test_a_rebuild_that_fails_changes_nothing(
 ) -> None:
     before = rows(saved)
     with pytest.raises(RebuildError, match="sample"):
-        rebuild(saved, store, {"other": read}, never)
+        rebuild(one(saved), store, {"other": read}, never)
     max(store.folder("sample").glob("*.zip")).write_bytes(b"damaged")
     with pytest.raises(OriginalError):
-        rebuild(saved, store, READERS, never)
+        rebuild(one(saved), store, READERS, never)
     assert rows(saved) == before
 
 
@@ -169,8 +175,8 @@ def test_deleting_inside_a_transaction_is_refused(
     saved: psycopg.Connection, store: OriginalStore
 ) -> None:
     with pytest.raises(ValueError, match="autocommit"):
-        delete_source(saved, store, "sample")
-    assert not holdings(saved, store, "sample").empty
+        delete_source(one(saved), store, "sample")
+    assert not holdings(one(saved), store, "sample").empty
 
 
 # The commands open their own connection, so these tests save for real and tidy up afterwards.
@@ -204,12 +210,12 @@ def answer(monkeypatch: pytest.MonkeyPatch, text: str | None) -> list[str]:
 def test_deleting_one_source_leaves_the_others_alone(
     committed: psycopg.Connection, store: OriginalStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    other = rows(committed, "other"), holdings(committed, store, "other")
+    other = rows(committed, "other"), holdings(one(committed), store, "other")
     answer(monkeypatch, "sample")
     assert commands.main(["delete-source", "sample"]) == 0
-    assert holdings(committed, store, "sample").empty
+    assert holdings(one(committed), store, "sample").empty
     assert not store.folder("sample").exists()
-    assert (rows(committed, "other"), holdings(committed, store, "other")) == other
+    assert (rows(committed, "other"), holdings(one(committed), store, "other")) == other
     assert not other[1].empty
 
 
@@ -221,7 +227,7 @@ def test_deleting_shows_what_will_go_and_needs_the_name(
     capsys: pytest.CaptureFixture[str],
     reply: str | None,
 ) -> None:
-    before = rows(committed), holdings(committed, store, "sample")
+    before = rows(committed), holdings(one(committed), store, "sample")
     asked = answer(monkeypatch, reply)
     assert commands.main(["delete-source", "sample"]) == 1
     assert len(asked) == 1
@@ -232,7 +238,7 @@ def test_deleting_shows_what_will_go_and_needs_the_name(
     assert "in the LOCAL database" in shown
     assert "Download records: 1" in shown
     assert "Nothing was deleted" in shown
-    assert (rows(committed), holdings(committed, store, "sample")) == before
+    assert (rows(committed), holdings(one(committed), store, "sample")) == before
 
 
 def test_the_question_names_the_hosted_database_when_it_is_in_use(
@@ -241,7 +247,9 @@ def test_the_question_names_the_hosted_database_when_it_is_in_use(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     local = dict(os.environ)
-    monkeypatch.setattr(commands, "connect", lambda _: connect(local))
+    for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        monkeypatch.delenv(name)
+    monkeypatch.setattr(databases, "connect", lambda _: connect(local))
     monkeypatch.setenv("HOSTED_DATABASE_URL", "SYNTHETIC-pw")
     answer(monkeypatch, "")
     commands.main(["delete-source", "sample"])
@@ -264,14 +272,14 @@ def test_an_unknown_source_is_never_asked_about(
 def test_originals_stay_if_the_database_refuses_the_delete(
     committed: psycopg.Connection, store: OriginalStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    before = rows(committed), holdings(committed, store, "sample")
+    before = rows(committed), holdings(one(committed), store, "sample")
     committed.execute("CREATE RULE stop AS ON DELETE TO engine.download DO INSTEAD SELECT 1/0")
     try:
         answer(monkeypatch, "sample")
         assert commands.main(["delete-source", "sample"]) == 1
     finally:
         committed.execute("DROP RULE stop ON engine.download")
-    assert (rows(committed), holdings(committed, store, "sample")) == before
+    assert (rows(committed), holdings(one(committed), store, "sample")) == before
 
 
 def test_the_rebuild_command_repairs_the_table(

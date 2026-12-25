@@ -29,13 +29,18 @@ def to_option_symbol(option: Option) -> str:
     return f"{share.symbol:<6}{option.expiry:%y%m%d}{option.type}{strike:08d}"
 
 
+def is_adjusted(symbol: str) -> bool:
+    """Whether a split or merger changed the contract, which adds a digit after the name."""
+    return bool(_ADJUSTED.fullmatch(symbol))
+
+
 def from_option_symbol(symbol: str) -> Option:
     """Read a symbol, with or without the padding after the name.
 
     The name is taken to be the share's own symbol. That holds for SPY and QQQ, but not for
     share classes or for index options.
     """
-    if _ADJUSTED.fullmatch(symbol):
+    if is_adjusted(symbol):
         raise InstrumentError(
             f"{symbol!r} is a contract changed by a split or merger, which isn't supported."
         )

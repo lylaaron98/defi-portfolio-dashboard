@@ -33,7 +33,12 @@ def test_the_share_has_every_minute_of_three_days() -> None:
 def test_no_option_trades_after_it_expires() -> None:
     source = SampleSource()
     start, end = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
-    options = [option for day in DAYS for option in source.list_options(SPY, day)]
+    options = [
+        option
+        for day in DAYS
+        for response in source.list_options(SPY, day)
+        for option in source.read_options(response)
+    ]
     assert len(options) == 8
     for option in options:
         for response in source.fetch(option, start, end):
