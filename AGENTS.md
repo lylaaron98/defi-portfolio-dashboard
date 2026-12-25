@@ -50,6 +50,12 @@ Every price source follows `PriceSource` in `engine/src/trade_engine/price_sourc
 own folder in `adapters`. No engine code outside that folder names a provider, and a test checks
 this. To add one, see `docs/price-sources.md`.
 
+## Market hours and price levels
+
+`engine/src/trade_engine/market_hours.py` says when each market is open, with US holidays and early closes.
+Never write opening times anywhere else. VWAP, the previous day's levels and the opening range come from
+`levels.py`, which takes prices one at a time so it can't see a later one. See `docs/price-levels.md`.
+
 ## Live prices
 
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
