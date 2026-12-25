@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download download-options rebuild live live-sign-in delete-source web-check
+.PHONY: setup check format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in delete-source web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -29,6 +29,12 @@ download: ## Download past prices from the chosen source, or carry on where it s
 
 download-options: ## The same for options, after the share prices
 	@cd engine && $(RUN) python -m trade_engine download-options
+
+check-prices: ## List every gap and odd price in what's stored, apart from options
+	@cd engine && $(RUN) python -m trade_engine check-prices
+
+check-options: ## The same for options, held up against their share's prices
+	@cd engine && $(RUN) python -m trade_engine check-options
 
 rebuild: ## Make the price table again from the original downloads
 	cd engine && $(RUN) python -m trade_engine rebuild
