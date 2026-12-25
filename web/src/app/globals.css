@@ -98,6 +98,11 @@ a {
   text-decoration: none;
 }
 
+/* Tailwind takes the numbers off every list, and steps need theirs */
+ol.mantine-List-root {
+  list-style-type: decimal;
+}
+
 /* A narrow screen shows the side with the calmest top, where the words are */
 @media (max-width: 40rem) {
   body.app-body::before {

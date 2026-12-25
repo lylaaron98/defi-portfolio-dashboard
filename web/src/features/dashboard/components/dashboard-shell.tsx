@@ -1,5 +1,6 @@
 "use client";
 
+import { Mark } from "@/components/brand/mark";
 import { AccountMenu } from "@/features/accounts/components/account-menu";
 import type { Account } from "@/features/accounts/lib/access";
 import { AccountSwitch } from "@/features/demo/components/account-switch";
@@ -32,7 +33,6 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import {
-  IconBrandDatabricks,
   IconChevronLeft,
   IconChevronRight,
   IconDots,
@@ -146,7 +146,7 @@ function Sidebar({
     <aside className={classes.sidebar} inert={place === "dock"}>
       <div className={classes.top}>
         <ThemeIcon className={classes.logo} radius="md" size={42}>
-          <IconBrandDatabricks aria-hidden size={24} />
+          <Mark />
         </ThemeIcon>
         <div className={classes.name}>
           <Text fw={800} lh={1.3} size="xl" translate="no">

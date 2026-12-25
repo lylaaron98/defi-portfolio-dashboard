@@ -1,0 +1,12 @@
+.phones {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+/* Nothing left to install once it's open as an app */
+@media (display-mode: standalone) {
+  .install {
+    display: none;
+  }
+}
