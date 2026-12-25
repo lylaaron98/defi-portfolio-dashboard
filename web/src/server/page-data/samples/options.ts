@@ -2,7 +2,7 @@
 import { samplePrice } from "@/features/prices/lib/sample-prices";
 import { type PriceSymbol, SYMBOLS } from "@/features/prices/lib/chart-data";
 import { type OptionKind, priceOption } from "@/features/options/lib/pricing";
-import type { Contract, OptionChain } from "@/features/options/lib/types";
+import type { OptionChain, Priced } from "@/features/options/lib/types";
 import { cents } from "@/lib/format";
 import { seeded, TODAY } from "./made-up";
 
@@ -22,7 +22,7 @@ function contract(
   days: number,
   strike: number,
   random: () => number,
-): Contract {
+): Priced & { bid: number } {
   const share = samplePrice(symbol, 0);
   const volatility = volatilityAt(share, strike, days);
   const { value } = priceOption({ kind, share, strike, days, volatility, rate: RATE });

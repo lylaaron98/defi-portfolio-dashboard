@@ -1,27 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  type Point,
-  type PriceSymbol,
-  problemSchema,
-  type Quote,
-  quoteSchema,
-} from "../lib/chart-data";
+import { type Point, problemSchema, type Quote, quoteSchema } from "../lib/chart-data";
 
 /** The engine says something at least every 5 seconds, even when no price changes. */
 const SILENCE = 16_000;
 /** Prices can change dozens of times a second, which is more than anyone can read. */
 const REDRAW = 100;
 
-type Prices = Partial<Record<PriceSymbol, { quote: Quote; trail: Point[] }>>;
+type Prices = Partial<Record<string, { quote: Quote; trail: Point[] }>>;
 
 export interface LivePrices {
   status: "starting" | "live" | "off" | "stopped";
   /** Why there are no live prices. */
   problem?: string;
   prices: Prices;
+  /** True while something is trading. Out of hours the last prices still show, but they stay still. */
+  moving?: boolean;
 }
 
 export const STARTING: LivePrices = { status: "starting", prices: {} };
+
+const RECENT = 2 * 60_000;
+
+/** Judged by the last trade's own time, so holidays and early closes need no calendar here. */
+const isMoving = (prices: Prices) =>
+  Object.values(prices).some((each) => Date.now() - (each?.quote.lastAt ?? 0) * 1000 < RECENT);
+
+/** What the page shows once these quotes arrive. */
+export function withQuotes(prices: Prices, quotes: Quote[]): LivePrices {
+  const next = quotes.reduce(addQuote, prices);
+  return { status: "live", prices: next, moving: isMoving(next) };
+}
 
 /** Adds a quote, keeping the last price of each minute for the chart. */
 export function addQuote(prices: Prices, quote: Quote): Prices {
@@ -68,7 +76,10 @@ export function useLivePrices(wanted: boolean) {
       problemSchema.parse(JSON.parse(event.data)).problem;
 
     heard();
-    stream.addEventListener("quiet", heard);
+    stream.addEventListener("quiet", () => {
+      heard();
+      setLive((live) => ({ ...live, moving: isMoving(live.prices) }));
+    });
     stream.addEventListener("quote", (event) => {
       heard();
       waiting.push(quoteSchema.parse(JSON.parse(event.data)));
@@ -76,7 +87,7 @@ export function useLivePrices(wanted: boolean) {
         const quotes = waiting;
         waiting = [];
         redraw = undefined;
-        setLive(({ prices }) => ({ status: "live", prices: quotes.reduce(addQuote, prices) }));
+        setLive(({ prices }) => withQuotes(prices, quotes));
       }, REDRAW);
     });
     stream.addEventListener("off", (event) => end("off", reason(event)));

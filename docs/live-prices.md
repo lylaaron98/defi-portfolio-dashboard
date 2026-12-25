@@ -61,13 +61,21 @@ of your own.
 
 1. On the site, open **Settings**, then **Live prices**, and press **Connect Moomoo**.
 2. Sign in on moomoo's page. **Tick only `quote:read`.** The site refuses anything wider.
-3. moomoo brings you back, and **Markets** shows real QQQ and SPY prices.
+3. moomoo brings you back, and **Markets** and **Options** show real prices.
 
 If moomoo doesn't bring you back, press **Moomoo didn't bring me back** and follow the steps there. You'll
 copy an address from one page to the other.
 
 - **Only you see them.** Each admin connects their own account. Everyone else keeps seeing samples, and so
   does any preview of the site.
+- **Look up any US share or fund** at the top of Markets or Options, by symbol or name. Charts use up your
+  moomoo account's weekly allowance of past prices, so one is only asked for when you pick a share.
+- **Your moomoo watchlists** are on Markets. They're read, never changed or stored. moomoo doesn't say if
+  `quote:read` covers them. If it doesn't, the page says so, and you can keep a list on your device
+  instead. Only US shares and funds show, up to 200 with live prices.
+- **Options** shows the 20 strikes nearest the share price for one expiry, asked for every 15 seconds. The
+  Greeks are the app's own estimates. moomoo only gives option prices to accounts that qualify.
+- **The Live tag pulses** while something traded in the last two minutes, and stays still otherwise.
 - **They're asked for every 3 seconds** while the page is open and in view, and every 30 seconds once
   nothing has changed for 5 minutes. Charts come from moomoo as well. No price is stored.
 - **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes

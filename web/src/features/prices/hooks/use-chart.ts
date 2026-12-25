@@ -1,20 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  type ChartData,
-  chartSchema,
-  type PriceSymbol,
-  problemSchema,
-  type Range,
-} from "../lib/chart-data";
+import { type ChartData, chartSchema, problemSchema, type Range } from "../lib/chart-data";
 
-async function getChart(symbol: PriceSymbol, range: Range, signal: AbortSignal) {
+async function getChart(symbol: string, range: Range, signal: AbortSignal) {
   const answer = await fetch(`/api/prices?symbol=${symbol}&range=${range}`, { signal });
   const content: unknown = await answer.json();
   if (!answer.ok) throw new Error(problemSchema.parse(content).problem);
   return chartSchema.parse(content);
 }
 
-export function useChart(symbol: PriceSymbol, range: Range) {
+export function useChart(symbol: string, range: Range) {
   return useQuery<ChartData, Error>({
     queryKey: ["prices", symbol, range],
     queryFn: ({ signal }) => getChart(symbol, range, signal),

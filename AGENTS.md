@@ -118,7 +118,7 @@ so no rule or test result uses them. The owner signs in with permission to read 
 
 On the live site, an admin can connect their own source, and only that admin sees its prices. That's in
 `web/src/server/site-prices`, which also refuses anything wider than reading prices, keeps the approval encrypted
-and stores no price. Never show one person's prices to another, or read `price_sign_in`.
+and stores no price or watchlist. It reads watchlists and never changes one. Never show one person's prices to another, or read `price_sign_in`.
 
 ## News
 
@@ -131,7 +131,7 @@ address only goes to publishers that ask for one. See `docs/news.md`.
 ## Real prices in the app
 
 Stored prices only show when the app runs on the owner's computer, with `npm run local`. On the live site
-an admin who has connected a source sees its prices on Markets, and everyone else sees samples.
+an admin who has connected a source sees its prices on Markets and Options, and everyone else sees samples.
 `web/src/server/real-prices.ts` and `web/src/server/site-prices` decide, and a missing setting always
 means samples. Every route that gives out real prices must ask one of them first. See `docs/app-prices.md`.
 
