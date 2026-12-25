@@ -61,10 +61,14 @@ class Fill:
         return total(self.fees)
 
     @property
+    def value(self) -> Decimal:
+        """What was paid or received for the whole order, before fees."""
+        return self.price * self._shares
+
+    @property
     def cash(self) -> Decimal:
         """What it does to the account: below zero for a purchase."""
-        value = self.price * self._shares
-        return (value if self.order.side is Side.SELL else -value) - self.fee
+        return (self.value if self.order.side is Side.SELL else -self.value) - self.fee
 
     @property
     def _shares(self) -> Decimal:
@@ -97,10 +101,12 @@ class TradeBook:
         quote: Price | None = None,
         *,
         cash: Decimal | None = None,
+        largest: Decimal | None = None,
     ) -> Fill | Missed:
         """`trade` is the minute to use, or None if it had no trades. `quote` is its real quote.
 
-        With `cash`, an order that would cost more than that is missed.
+        With `cash`, an order that would cost more than that is missed. `largest` does the same
+        for a purchase worth more than that before fees.
         """
         # Asked for first, so a wrong gap or instrument is an error even in an empty minute.
         gap = self._costs.gap(order.instrument, self.gap)
@@ -112,6 +118,13 @@ class TradeBook:
         attempt = self._attempt(order, trade, quote, gap)
         if cash is not None and isinstance(attempt, Fill) and cash + attempt.cash < 0:
             attempt = Missed(order, "There wasn't enough money left at that minute's price.")
+        if (
+            largest is not None
+            and isinstance(attempt, Fill)
+            and order.side is Side.BUY
+            and attempt.value > largest
+        ):
+            attempt = Missed(order, "It had gone above the largest trade allowed.")
         self.attempts.append(attempt)
         return attempt
 

@@ -1,6 +1,7 @@
 # The simulator
 
-The simulator tests a trading rule on past share prices. It keeps a made-up account, and nothing is ever sent
+The simulator tests a trading rule on past prices. For rules that buy calls and puts, read
+[option-tests.md](option-tests.md) too. It keeps a made-up account, and nothing is ever sent
 to a broker.
 
 ## Run a test

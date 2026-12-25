@@ -54,9 +54,9 @@ example to `engine/private-example`. Never print or copy what's in it. A new eng
 ## Trading rules
 
 Every rule follows `Rule` in `engine/src/trade_engine/rule.py` and is one file. It answers BUY, SELL or WAIT
-for each finished minute, and never decides size, price or fees. Load one with `load_rule` in
-`rule_files.py`, which checks it with `rule_check.py` first. Only the test rule,
-`engine/private-example/rules/example.py`, goes in this repository. Never copy, print or describe the
+for each finished minute, or `BuyOption` in a rule for options, and never decides size, price or fees. Load one with `load_rule` in
+`rule_files.py`, which checks it with `rule_check.py` first. Only the test rules,
+`example.py` and `example_options.py` in `engine/private-example/rules`, go in this repository. Never copy, print or describe the
 owner's own. See `docs/trading-rules.md`.
 
 ## Price sources
@@ -72,6 +72,10 @@ A simulator follows `Simulator` in `engine/src/trade_engine/simulator.py`, and h
 through `safety_gate.py`, which uses no AI: never add a way around it. An order only fills in the minute
 after its decision. Never turn off `SecondRun`, which catches a rule that reads ahead. Results are private,
 so they never go in the repository. See `docs/simulator.md`.
+
+A rule that buys calls and puts sets `trades_options` and is tested by `simulate_options` in `option_simulator.py`.
+A contract can only be picked once it has traded, and an option is never valued at an old price in a result. See
+`docs/option-tests.md`.
 
 ## Market hours and price levels
 
@@ -155,7 +159,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |
 | `make check-rule RULE=name` | Says if a trading rule can be used, and its version. `example` is the test rule |
-| `make simulate RULE=name` | Tests a trading rule on the stored share prices, in a container |
+| `make simulate RULE=name` | Tests a trading rule on the stored prices, in a container |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
 | `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
 | `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

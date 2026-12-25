@@ -68,7 +68,7 @@ check-rule: ## See if a trading rule can be used: make check-rule RULE=name
 	@test -n "$(RULE)" || { echo "Name the rule: make check-rule RULE=example"; exit 1; }
 	@cd engine && $(RUN) python -m trade_engine check-rule "$(RULE)"
 
-simulate: ## Test a trading rule on the stored share prices: make simulate RULE=name
+simulate: ## Test a trading rule on the stored prices: make simulate RULE=name
 	@test -n "$(RULE)" || { echo "Name the rule: make simulate RULE=example"; exit 1; }
 	@docker compose run --rm --build simulator simulate "$(RULE)"
 

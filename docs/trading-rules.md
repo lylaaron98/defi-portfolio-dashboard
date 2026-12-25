@@ -5,9 +5,10 @@ A trading rule is one Python file. The engine gives it one finished minute at a 
 
 ## The test rule
 
-`engine/private-example/rules/example.py` is the only rule in the repository. It buys when a minute closes
+`engine/private-example/rules/example.py` is the test rule for shares. It buys when a minute closes
 above VWAP. It sells when one closes below, or in the last five minutes of the session. It's there to prove
-that the engine works, and isn't a suggestion to trade.
+that the engine works, and isn't a suggestion to trade. `example_options.py`, next to it, does the same for
+options. They're the only rules in the repository.
 
 ## Add your own
 
@@ -40,6 +41,7 @@ Every run starts with a new copy of the rule, so nothing is left over from the l
 
 - `BUY` opens a position, and `SELL` closes all of it. A `BUY` while holding, or a `SELL` with nothing held,
   does nothing.
+- A rule can buy calls and puts in place of the share. See [option-tests.md](option-tests.md).
 - A rule can't sell short.
 - A rule isn't asked outside the main session. It should sell before the end if it doesn't want to hold
   overnight.

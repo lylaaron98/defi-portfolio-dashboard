@@ -14,15 +14,17 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from types import CodeType, ModuleType
+from typing import cast
 
 from trade_engine.levels import LevelTracker
 from trade_engine.prices import Price
 from trade_engine.private import EXAMPLES, private_file
-from trade_engine.rule import Action, Minute, Rule
+from trade_engine.rule import Action, Answer, BuyOption, Minute, Rule
 from trade_engine.rule_check import problems
 from trade_engine.settings import PRIVATE_DIR, Settings
 
 TEST_RULE = "example"
+OPTIONS_TEST_RULE = "example_options"
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
@@ -67,8 +69,9 @@ class RuleRun:
         self._name = name
         self._rule = rule
         self._levels = LevelTracker(rule.opening_range)
+        self.trades_options = rule.trades_options
 
-    def decide(self, price: Price, *, holding: bool) -> Action:
+    def decide(self, price: Price, *, holding: bool) -> Answer:
         """What the rule wants once this price is known. Outside the main session it isn't asked."""
         levels = self._levels.add(price)
         if levels is None:
@@ -92,6 +95,15 @@ class RuleRun:
                 f"The rule {self._name} stopped at {price.known_at:%Y-%m-%d %H:%M} UTC."
                 f" {_describe(error)}"
             ) from error
+        if self.trades_options:
+            if type(answer) is BuyOption or answer in (Action.SELL, Action.WAIT):
+                return cast(Answer, answer)
+            raise RuleError(
+                f"The rule {self._name} trades options, so it has to answer BuyOption, SELL or WAIT"
+                " every time."
+            )
+        if type(answer) is BuyOption:
+            raise RuleError(f"The rule {self._name} needs `trades_options = True` to buy options.")
         if not isinstance(answer, Action):
             raise RuleError(f"The rule {self._name} has to answer BUY, SELL or WAIT every time.")
         return answer
@@ -100,7 +112,7 @@ class RuleRun:
 @dataclass(frozen=True, slots=True)
 class Decision:
     decided_at: datetime
-    action: Action
+    action: Answer
 
 
 def decisions(rule: RuleFile, prices: Iterable[Price]) -> Iterator[Decision]:
@@ -112,18 +124,19 @@ def decisions(rule: RuleFile, prices: Iterable[Price]) -> Iterator[Decision]:
     holding = False
     for price in prices:
         action = run.decide(price, holding=holding)
-        if action is (Action.SELL if holding else Action.BUY):
+        buys = action is Action.BUY or isinstance(action, BuyOption)
+        if action is Action.SELL if holding else buys:
             holding = not holding
             yield Decision(price.known_at, action)
 
 
 def load_rule(settings: Settings, name: str) -> RuleFile:
-    """A rule from the private folder. The test rule is always there, for checking the engine."""
+    """A rule from the private folder. The test rules are always there, for checking the engine."""
     if not _NAME.fullmatch(name):
         raise RuleError("A rule's name is its file name without .py: small letters, digits and _.")
     file = f"rules/{name}.py"
     own = settings.private_folder / file if settings.private_folder else None
-    if name == TEST_RULE and not (own and own.is_file()):
+    if name in (TEST_RULE, OPTIONS_TEST_RULE) and not (own and own.is_file()):
         return read_rule(EXAMPLES / file)
     if own is None:
         raise RuleError(f"Your own rules need a private folder. Set {PRIVATE_DIR} in .env first.")

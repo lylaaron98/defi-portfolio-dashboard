@@ -12,7 +12,7 @@ from types import TracebackType
 from typing import Self
 
 from trade_engine.prices import Price
-from trade_engine.rule import Action
+from trade_engine.rule import Answer
 from trade_engine.rule_files import RuleError, RuleFile, read_rule
 
 _WAIT_SECONDS = 60
@@ -51,7 +51,7 @@ class SecondRun:
             self._process.kill()
             self._process.join()
 
-    def check(self, price: Price, holding: bool, answer: Action) -> None:
+    def check(self, price: Price, holding: bool, answer: Answer) -> None:
         """Ask the same again. A difference can come to light a few minutes later."""
         try:
             self._ours.send((price, holding))
@@ -105,6 +105,6 @@ def _first_difference(pipe: Connection, path: Path, version: str) -> str | None:
             return f"Run again without later prices, it stopped. {error}"
         # Only sent once the rule has answered.
         first = pipe.recv()
-        if answer is not first:
+        if answer != first:
             return f"At {when} it said {first}, and {answer} when later prices were out of reach."
     return None
