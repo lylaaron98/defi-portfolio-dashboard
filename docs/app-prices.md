@@ -58,6 +58,13 @@ the `engine` folder instead:
 Splits aren't adjusted for. If a price falls 45% or rises 80% in one day, Compare and History warn that it was
 probably a split. Dividends aren't counted either.
 
+## The bar at the top of every page
+
+On a wide screen, prices move past between the search box and the account switch. Here it shows QQQ and SPY: live
+prices when they're on, and otherwise the last stored ones, with their date. Without real prices it says
+**Sample**. It uses the same routes as Markets, so the same people see real prices in it. The code is
+`price-ticker.tsx` in `web/src/features/prices/components`.
+
 ## How real prices stay private
 
 The price providers don't allow their prices to be shown to others. Stored prices need all of these, and

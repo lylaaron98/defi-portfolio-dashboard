@@ -1,0 +1,225 @@
+.bar {
+  align-items: center;
+  animation: appear 500ms ease;
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── What kind of prices these are, which also stops and starts them ── */
+.tag {
+  align-items: center;
+  border-radius: 999px;
+  color: var(--app-muted);
+  display: flex;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  gap: 7px;
+  height: 36px;
+  padding-inline: 10px 12px;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+  white-space: nowrap;
+}
+
+.tag:hover {
+  background: rgb(var(--app-ink) / 0.06);
+  color: var(--app-text);
+}
+
+.tag:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
+
+.tag[data-moving] {
+  color: var(--app-gain);
+}
+
+.sign {
+  display: grid;
+  height: 12px;
+  place-items: center;
+  width: 12px;
+}
+
+.sign > * {
+  grid-area: 1 / 1;
+  transition: opacity 180ms ease;
+}
+
+.icon {
+  opacity: 0;
+}
+
+.tag:is(:hover, :focus-visible, [data-still]) .icon {
+  opacity: 1;
+}
+
+.tag:is(:hover, :focus-visible, [data-still]) .light {
+  opacity: 0;
+}
+
+.light {
+  background: currentColor;
+  border-radius: 50%;
+  height: 7px;
+  position: relative;
+  width: 7px;
+}
+
+.light::after {
+  background: inherit;
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.tag[data-moving] .light::after {
+  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.7;
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+/* ── The prices going by, which fade away at both ends ── */
+.window {
+  flex: 1;
+  mask-image: linear-gradient(to right, transparent, #000 48px calc(100% - 48px), transparent);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Moves by one list, and the next is then exactly where the first one was */
+.track {
+  animation: pass var(--round) linear infinite;
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+@keyframes pass {
+  to {
+    transform: translateX(calc(-100% / var(--copies)));
+  }
+}
+
+.list {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  align-items: baseline;
+  display: flex;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  line-height: 36px;
+  padding-inline: 18px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.item::after {
+  background: var(--app-border);
+  content: "";
+  height: 14px;
+  inset: 11px 0 auto auto;
+  position: absolute;
+  width: 1px;
+}
+
+.symbol {
+  font-weight: 700;
+}
+
+.price {
+  color: var(--app-muted);
+}
+
+.price[data-went="up"] {
+  --from: 9px;
+  --went: var(--app-gain);
+}
+
+.price[data-went="down"] {
+  --from: -9px;
+  --went: var(--app-loss);
+}
+
+/* A new price rises or drops into place, and its colour lingers a moment */
+.price[data-went] {
+  animation:
+    settle 360ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    linger 1.6s ease;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from));
+  }
+}
+
+@keyframes linger {
+  from,
+  40% {
+    color: var(--went);
+  }
+}
+
+.price {
+  display: inline-block;
+}
+
+.change[data-tone="gain"] {
+  color: var(--app-gain);
+}
+
+.change[data-tone="loss"] {
+  color: var(--app-loss);
+}
+
+.problem {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Nothing moves for those who ask for less motion, so the list scrolls by hand */
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .list[aria-hidden] {
+    display: none;
+  }
+}

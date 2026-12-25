@@ -78,6 +78,10 @@ copy an address from one page to the other.
 - **Options** shows the 20 strikes nearest the share price for one expiry, asked for every 15 seconds. The
   Greeks are the app's own estimates. moomoo only gives option prices to accounts that qualify.
 - **The Live tag pulses** while something traded in the last two minutes, and stays still otherwise.
+- **The bar at the top of every page** shows QQQ, SPY, your list and seven large companies moving past, on
+  screens at least 992 pixels wide. It pauses under the pointer. The tag at its left says what the prices are, and
+  pressing it stops the bar and its requests until you press it again. It says **Latest** once nothing has traded
+  for two minutes.
 - **They're asked for every 3 seconds** while the page is open and in view, and every 30 seconds once
   nothing has changed for 5 minutes. Charts come from moomoo as well. No price is stored.
 - **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes
@@ -85,7 +89,8 @@ copy an address from one page to the other.
   To end it at moomoo too, remove it in moomoo's own settings.
 - **moomoo asks again after about 14 days.** The page says so when it happens.
 - **Your moomoo app** may lose its best prices while the site is using them. moomoo doesn't say if its
-  online service does this. Close the Markets page to stop asking.
+  online service does this. The bar of prices asks on every page, so press the tag at its left and close Markets to
+  stop asking.
 - **On days the market closes early,** prices between the close and 16:00 stay at the closing price.
 
 ## Add another source
