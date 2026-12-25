@@ -1,14 +1,14 @@
 # Where each page gets its figures
 
 The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
-real source is built. News has a real one everywhere it's hosted, and Trading and
-Liquidity pools on the owner's computer.
+real source is built. News has one on the live site and the owner's computer. Trading, Price data and Liquidity
+pools have theirs on the owner's computer only.
 
 | Page | `PageData` method | Real source comes with |
 | --- | --- | --- |
 | Trading | `results`, or `testRuns` for samples | Built, for the owner's computer. See `results.md` |
 | Replay | `session` | Not connected yet. Issues 10 and 15 have what it needs |
-| Price data | `priceData` | Issue 8 |
+| Price data | `priceData` | Built, for the owner's computer. See `data-check.md` |
 | Options | `options` | Issue 7 for prices. An admin who has connected moomoo sees its prices instead. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
 | News | `news` | Built, for the live site and, with more in it, the owner's computer. See `news.md` |
