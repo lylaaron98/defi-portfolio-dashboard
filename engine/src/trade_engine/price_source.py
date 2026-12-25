@@ -12,6 +12,7 @@ from typing import ClassVar, Self
 
 from trade_engine.instruments import Instrument, InstrumentError, Option, Share
 from trade_engine.originals import Original
+from trade_engine.pools import PoolDetails
 from trade_engine.prices import Price, PriceError, PriceKind
 
 type Reader = Callable[[Original], Iterable[Price]]
@@ -30,6 +31,10 @@ class Offers:
     kinds: frozenset[PriceKind]
     seconds_a_request: float = 0
     """How far apart it takes requests, to say how long a download will need."""
+    megabytes_a_day: int = 0
+    """How much has to be fetched for each day, for a source with one big file a day that holds
+    every instrument. It's then downloaded a day at a time, with every instrument, so each file is
+    fetched once."""
 
     @property
     def bid_and_ask(self) -> bool:
@@ -40,6 +45,8 @@ class PriceSource(ABC):
     name: ClassVar[str]
     """Stored with every price and original, so it can't change once either exists."""
     offers: ClassVar[Offers]
+    credit: ClassVar[str] = ""
+    """Who to thank wherever the app shows its prices, if it asks for that or deserves it."""
 
     @classmethod
     @abstractmethod
@@ -51,6 +58,11 @@ class PriceSource(ABC):
     def list_instruments(self) -> Iterable[Instrument]:
         """What the engine downloads from it. Options are too many to list at once, so they're
         left to `list_options`."""
+
+    @classmethod
+    def describe_pools(cls) -> Iterable[PoolDetails]:
+        """What each pool in `list_instruments` holds and charges."""
+        return ()
 
     @abstractmethod
     def available(self, now: datetime) -> tuple[datetime, datetime]:

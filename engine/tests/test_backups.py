@@ -33,6 +33,7 @@ from trade_engine.database import HOSTED_URL, connect, open_databases
 from trade_engine.final_check import Part
 from trade_engine.instruments import Option, OptionType, Share
 from trade_engine.originals import Original, open_news_store
+from trade_engine.pools import load_pools
 from trade_engine.result_store import list_tests, load_test, save_test
 from trade_engine.results import About, Note, NoteKind, Run, RunDay, Trade
 from trade_engine.settings import PRIVATE_DIR, REPOSITORY
@@ -304,6 +305,31 @@ def test_one_database_can_be_restored_into_two(
     with pytest.raises(ValueError, match="kept in the local database"):
         restore(path)
     assert everything(hosted)["prices"] == []
+
+
+@pytest.mark.usefixtures("folder")
+def test_what_pools_charge_comes_back_beside_their_prices(
+    pair: Pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hosted, local = pair
+    pool, one, other = (f"0x{digit * 40}" for digit in "abc")
+    add_price(local, f"pool:1:{pool}")
+    local.execute(
+        "INSERT INTO engine.pool (instrument_id, source, base, base_name, quote, quote_name,"
+        " exchange, type, fee) SELECT id, 'sample', %s, 'ONE', %s, 'OTHER', 'SYNTHETIC', 'simple',"
+        " 0.003 FROM engine.instrument WHERE name = %s",
+        (f"token:1:{one}", f"token:1:{other}", f"pool:1:{pool}"),
+    )
+    before = load_pools(local, 30)
+    assert before[0].days
+    path = back_up()
+    empty(*pair)
+    restore(path)
+    assert (load_pools(hosted, 30), load_pools(local, 30)) == ([], before)
+    empty(*pair)
+    monkeypatch.setenv(HOSTED_URL, "")
+    restore(path)
+    assert load_pools(local, 30) == before
 
 
 @pytest.mark.usefixtures("folder")

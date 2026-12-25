@@ -7,6 +7,7 @@ dependencies = [
     "alembic>=1.17",
     "certifi>=2026.11.20",
     "psycopg[binary]>=3.2",
+    "pyarrow>=27",
     "tzdata>=2025.2; sys_platform == 'win32'",
     "websockets>=17.4",
 ]
@@ -32,6 +33,10 @@ addopts = "-q --strict-markers"
 strict = true
 mypy_path = "tests:tests/adapters"
 files = ["src", "tests", "private-example"]
+
+[[tool.mypy.overrides]]
+module = "pyarrow.*"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "nautilus_trader.*"

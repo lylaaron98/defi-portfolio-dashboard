@@ -8,12 +8,15 @@ database's space. They go in `data/originals`, with one folder for each source a
 each response. To keep them somewhere else, such as an external drive, put the folder's full path
 after `DATA_DIR=` in `.env`. Move any files you already have there yourself.
 
+The one exception is pool prices. Each day's records come in a file of over a gigabyte, so only the pools' own
+records are kept, each exactly as published, with the file's name and version. The full files stay public.
+
 This is the only copy until you [make a backup](backups.md).
 
 ## Rebuild the prices
 
 `make rebuild` makes the price table again from the originals. Shares go in the hosted database if
-there is one, and options and crypto always go in the local one. It either finishes or changes nothing. If the
+there is one, and options, crypto and pools always go in the local one. It either finishes or changes nothing. If the
 originals would give fewer prices than you have now, it asks first. A source with no originals on this
 computer is left as it is.
 
