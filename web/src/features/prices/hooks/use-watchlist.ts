@@ -7,10 +7,8 @@ import { type Share, watchlistSchema } from "../lib/shares";
 
 const namesSchema = z.object({ names: z.array(z.string()) });
 const NONE: Share[] = [];
-/** The list kept in this browser. No list at the source can have an empty name. */
-export const OWN = "";
 
-/** The lists kept at the source, and one kept here. `wanted` is false where there's no source to ask. */
+/** The list kept in this browser, and the ones kept at the source. `wanted` is false where there's no source to ask. */
 export function useWatchlist(wanted: boolean) {
   const own = useOwnList();
   const [chosen, choose] = useState<string | null>(null);
@@ -22,26 +20,33 @@ export function useWatchlist(wanted: boolean) {
   });
   const names = lists.data?.names ?? [];
   // The source's own list of everything comes first
-  const usual = names.find((each) => each === "All") ?? names[0] ?? OWN;
+  const usual = names.find((each) => each === "All") ?? names[0] ?? null;
   const name = chosen ?? usual;
   const list = useQuery({
     ...settings,
-    enabled: wanted && name !== OWN,
+    enabled: wanted && name !== null,
     queryKey: ["watchlists", name],
     queryFn: ({ signal }) =>
-      askSite(`/api/prices/watchlists?${new URLSearchParams({ name })}`, watchlistSchema, signal),
+      askSite(
+        `/api/prices/watchlists?${new URLSearchParams({ name: name ?? "" })}`,
+        watchlistSchema,
+        signal,
+      ),
   });
 
+  const shares = list.data?.shares ?? NONE;
   return {
     name,
     names,
     choose,
     own,
     keep,
-    shares: name === OWN ? own : (list.data?.shares ?? NONE),
-    others: name === OWN ? 0 : (list.data?.others ?? 0),
-    loading: wanted && (lists.isPending || (name !== OWN && list.isPending)),
-    problem: (lists.error ?? (name === OWN ? null : list.error))?.message ?? null,
+    shares,
+    /** Both together, each share once. */
+    all: [...new Map([...own, ...shares].map((share) => [share.symbol, share])).values()],
+    others: list.data?.others ?? 0,
+    loading: wanted && (lists.isPending || (name !== null && list.isPending)),
+    problem: (lists.error ?? list.error)?.message ?? null,
   };
 }
 export type FollowedList = ReturnType<typeof useWatchlist>;

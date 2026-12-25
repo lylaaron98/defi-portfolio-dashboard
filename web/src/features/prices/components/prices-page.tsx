@@ -1,6 +1,6 @@
 "use client";
 
-import { SubPages, useTab } from "@/components/page/sub-pages";
+import { openTab, SubPages, useTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   Badge,
@@ -50,7 +50,7 @@ import { HistoryPanels } from "./history-panels";
 import { PriceChart } from "./price-chart";
 import classes from "./prices-page.module.css";
 import { ShareSearch } from "./share-search";
-import { WatchlistPanel } from "./watchlist-panel";
+import { WatchlistPanels } from "./watchlist-panel";
 
 const RANGE_NAMES: Record<Range, string> = {
   "1d": "1D",
@@ -318,11 +318,7 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const sent = useLivePrices(wanted && !asks);
   const watchlist = useWatchlist(wanted && asks);
   // What's on the page, starting with what has to be there
-  const shown = new Set<string>([
-    ...SYMBOLS,
-    symbol,
-    ...watchlist.shares.map((each) => each.symbol),
-  ]);
+  const shown = new Set<string>([...SYMBOLS, symbol, ...watchlist.all.map((each) => each.symbol)]);
   const asked = useAskedPrices(wanted && asks, [...shown].slice(0, MOST_QUOTES).join(","));
   const { live, tryAgain } = asks ? asked : sent;
 
@@ -425,6 +421,16 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
                           {kept ? "Remove from my list" : "Add to my list"}
                         </Button>
                       ) : null}
+                      {asks && kept ? (
+                        <Button
+                          onClick={() => openTab(ROUTES.MARKETS, "watchlist")}
+                          radius="xl"
+                          size="xs"
+                          variant="subtle"
+                        >
+                          See my list
+                        </Button>
+                      ) : null}
                     </Group>
                     <SegmentedControl
                       aria-label="Time range"
@@ -466,7 +472,7 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
           compare: (
             <ComparePanel
               asks={asks}
-              known={watchlist.shares}
+              known={watchlist.all}
               // Starts again from the share picked on the other tabs
               key={symbol}
               symbol={symbol}
@@ -479,14 +485,15 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
             </>
           ),
           watchlist:
-            wanted && asks ? (
-              <WatchlistPanel
+            wanted && data.source && asks ? (
+              <WatchlistPanels
                 live={live}
                 onPick={(share) => {
                   pick(share);
                   window.history.pushState(null, "", ROUTES.MARKETS);
                 }}
                 picked={symbol}
+                source={sourceName(data.source)}
                 watchlist={watchlist}
               />
             ) : null,

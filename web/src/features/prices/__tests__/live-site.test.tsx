@@ -150,11 +150,11 @@ describe("shares beyond the two funds", () => {
   it("shows the moomoo watchlist with live prices, and charts the one picked", async () => {
     show(<PricesPage />);
     await openTab("Watchlist");
-    const table = await screen.findByRole("table", { name: "Watchlist prices" });
+    const table = await screen.findByRole("table", { name: "Moomoo list" });
     await waitFor(() => expect(table).toHaveTextContent("$210.00"));
     expect(table).toHaveTextContent("+5.00%");
     expect(symbols).toBe("QQQ,SPY,AAPL");
-    expect(screen.getByRole("combobox", { name: "Which watchlist" })).toHaveValue("All");
+    expect(screen.getByRole("combobox", { name: "Which Moomoo list" })).toHaveValue("All");
     expect(screen.getByText(/2 more on this list/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "AAPL" }));
     expect(await screen.findByRole("slider", { name: "AAPL price" })).toBeInTheDocument();
@@ -180,13 +180,33 @@ describe("shares beyond the two funds", () => {
     await user.click(await screen.findByRole("option", { name: /AAPL/, hidden: true }));
     await user.click(screen.getByRole("button", { name: "Add to my list" }));
     await openTab("Watchlist");
-    const table = await screen.findByRole("table", { name: "Watchlist prices" });
+    const table = await screen.findByRole("table", { name: "My list" });
     expect(table).toHaveTextContent("Made-up Apple");
     expect(localStorage.getItem("own-watchlist")).toContain("AAPL");
     await openTab("Chart");
     await user.click(screen.getByRole("button", { name: "Remove from my list" }));
     await openTab("Watchlist");
     expect(screen.getByText(/Nothing here yet/)).toBeVisible();
+  });
+
+  it("shows a saved share at once, beside moomoo's own lists", async () => {
+    watchlists = (url) =>
+      Response.json(
+        url.includes("name=")
+          ? { shares: [{ symbol: "MSFT", name: "Made-up Microsoft" }], others: 0 }
+          : { names: ["All"] },
+      );
+    show(<PricesPage />);
+    await user.type(await screen.findByRole("combobox", { name: /Look up/ }), "apple");
+    await user.click(await screen.findByRole("option", { name: /AAPL/, hidden: true }));
+    await user.click(screen.getByRole("button", { name: "Add to my list" }));
+    await user.click(screen.getByRole("button", { name: "See my list" }));
+    const mine = await screen.findByRole("table", { name: "My list" });
+    expect(mine).toBeVisible();
+    await waitFor(() => expect(mine).toHaveTextContent(/Made-up Apple.*\$210\.00/));
+    expect(await screen.findByRole("table", { name: "Moomoo list" })).toHaveTextContent("MSFT");
+    // Both lists' prices are asked for, the saved ones first
+    await waitFor(() => expect(symbols).toBe("QQQ,SPY,AAPL,MSFT"));
   });
 
   it("pulses only while something has just traded", async () => {

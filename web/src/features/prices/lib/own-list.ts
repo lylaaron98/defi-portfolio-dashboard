@@ -1,6 +1,6 @@
 "use client";
 
-/* Shares someone picked to follow, for when their source has no watchlist to read. Kept in this browser. */
+/* Shares someone picked to follow here, apart from the watchlists at their source. Kept in this browser. */
 import { kept } from "@/lib/kept";
 import { z } from "zod";
 import { type Share, shareSchema } from "./shares";
