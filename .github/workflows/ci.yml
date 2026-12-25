@@ -16,6 +16,17 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # An empty database for the sign-in tests, removed with the job. The password protects nothing.
+    services:
+      db:
+        image: postgres:16
+        env: &database
+          POSTGRES_USER: trade
+          POSTGRES_PASSWORD: checks-only
+          POSTGRES_DB: trade
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env: *database
     defaults:
       run:
         working-directory: ./web
@@ -26,7 +37,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: web/package-lock.json
 

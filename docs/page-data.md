@@ -24,8 +24,7 @@ Wallet keeps its own sample figures, and Markets already has real prices. See `a
 1. Write the method so that it returns the same type as the sample, with its name in `source`. The page
    then drops its Sample data mark by itself.
 2. Ask `realPricesAllowed` before fetching anything, because real figures are for the owner's computer
-   alone. The pages are drawn once when the app is built, so one with real figures has to be drawn for
-   each visit instead.
+   alone. Each page is drawn for each visit, and asks `guardPage` who's there first. See `sign-in.md`.
 3. Check what the source sends with a schema, as `/api/prices` does.
 4. Show a failure as one. Never fall back to samples.
 

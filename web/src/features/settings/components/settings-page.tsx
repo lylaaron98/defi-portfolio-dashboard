@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/page/data-table";
 import { Panel } from "@/components/page/panel";
+import { PasswordPanel } from "@/features/accounts/components/password-panel";
 import { type MenuPlace, setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { BackupPanel } from "@/features/own-figures/components/backup-panel";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
@@ -42,7 +43,7 @@ const SOURCES = [
   { name: "Official releases", feeds: "News", state: "Not built yet" },
 ];
 
-export function SettingsPage() {
+export function SettingsPage({ signedIn = false }: { signedIn?: boolean }) {
   const place = useMenuPlace();
   return (
     <Stack gap="xl">
@@ -78,10 +79,11 @@ export function SettingsPage() {
           />
         </Group>
       </Panel>
-      <BackupPanel order={2} />
+      {signedIn ? <PasswordPanel order={2} /> : null}
+      <BackupPanel order={signedIn ? 3 : 2} />
       <Panel
         note="Until a source is connected, its pages show made-up figures and say so. Keys and passwords never go in this app’s pages."
-        order={3}
+        order={signedIn ? 4 : 3}
         title="Where figures come from"
       >
         <DataTable

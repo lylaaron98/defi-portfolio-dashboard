@@ -54,7 +54,7 @@ this. To add one, see `docs/price-sources.md`.
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
 so no rule or test result uses them. The owner signs in with permission to read prices only, and
 `adapters/moomoo/sign_in.py` refuses anything wider. Never ask for more. The sign-in is saved in
-`sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site until it has a login. See `docs/live-prices.md`.
+`sign-ins` in the data folder: never read it, copy it or print it. Live prices stay off the public site, even with sign-in on. See `docs/live-prices.md`.
 
 ## Real prices in the app
 
@@ -75,6 +75,13 @@ What the owner adds on Portfolio and Trading stays in their browser. Never send 
 or put it in a test. The one exception is text they paste for AI to read, which works on their own
 computer alone. See `docs/own-figures.md`.
 
+## Signing in
+
+Roles decide who opens what, in `web/src/features/accounts/lib/access.ts`. Every page starts with
+`guardPage` and every route with `refusal`, both in `web/src/server/accounts`. Never check a role only in
+the menu or a layout. Only the owner runs `npm run accounts` and types passwords. Never ask for one, and
+never read the accounts tables. See `docs/sign-in.md`.
+
 ## Commands
 
 | Command | What it does |
@@ -91,4 +98,5 @@ computer alone. See `docs/own-figures.md`.
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `npm run local`, in `web/` | Runs the app with real prices, on this computer only |
-| `make web-check` | Runs the app's own checks, after `npm ci` in `web/` |
+| `npm run accounts`, in `web/` | Sets up sign-in, or lets a locked-out admin back in. Only the owner does this |
+| `make web-check` | Runs the app's own checks, after `npm ci` in `web/`. Needs `make up` first |

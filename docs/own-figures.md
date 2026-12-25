@@ -19,12 +19,12 @@ All amounts are in US dollars.
 
 ## Where they're kept
 
-In the browser you typed them into, and nowhere else. They're never sent to the site, which has no
-login, and never put in this repository.
+In the browser you typed them into, and nowhere else. They're never sent to the site, even
+when you're signed in, and never put in this repository.
 
 - Your phone, your computer and each browser have their own. So do the public site and
   `localhost`, even on the same computer.
-- Anyone who can use that browser can see them.
+- Anyone who can use that browser can see them, whoever is signed in. Signing out leaves them there.
 - Clearing the browser's data removes them. Safari can also clear them after a week of use without a
   visit.
 - **Settings** has a backup file. Download it to keep a copy or to move everything to another device.
