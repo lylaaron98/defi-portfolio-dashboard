@@ -1,0 +1,117 @@
+.month {
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.month th {
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding-bottom: 6px;
+}
+
+.month td {
+  height: 84px;
+  padding: 0;
+  vertical-align: top;
+}
+
+.day {
+  border-radius: 12px;
+  display: grid;
+  gap: 3px;
+  grid-auto-rows: min-content;
+  height: 100%;
+  overflow: hidden;
+  padding: 8px;
+  width: 100%;
+}
+
+.day b {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.day span {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  font-size: 0.6875rem;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.3;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+button.day {
+  background: color-mix(in srgb, var(--app-accent) 12%, transparent);
+  transition: background-color 180ms ease;
+}
+
+button.day b {
+  font-weight: 700;
+}
+
+button.day:hover,
+button.day[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--app-accent) 26%, transparent);
+}
+
+button.day[aria-pressed="true"] {
+  outline: 1px solid var(--app-accent);
+  outline-offset: -1px;
+}
+
+button.day:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
+
+.month td[data-past] {
+  color: var(--app-muted);
+}
+
+.month td[aria-current="date"] b {
+  text-decoration: underline;
+  text-decoration-color: var(--app-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* Too narrow for names, so each release is a dot. They're in the list below, and read out */
+@media (max-width: 48rem) {
+  .month {
+    border-spacing: 2px;
+  }
+
+  .month td {
+    height: 48px;
+  }
+
+  .day {
+    align-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: center;
+    padding: 7px 0;
+  }
+
+  .day b {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .day span {
+    background: var(--app-accent);
+    border-radius: 50%;
+    color: transparent;
+    display: block;
+    font-size: 0;
+    height: 5px;
+    width: 5px;
+  }
+}

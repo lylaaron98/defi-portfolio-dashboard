@@ -2,14 +2,17 @@
 import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { readFeed, readTimetable } from "../feed";
 import { DECISIONS } from "../publishers";
 
 const router = { refresh: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/search-params")),
+  useRouter: () => router,
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "localhost:3000" }),
   cookies: async () => ({ get: () => undefined }),
@@ -59,9 +62,11 @@ const answers = async (address: string) =>
   );
 const show = async () =>
   renderWithProviders(<MantineProvider>{await NewsRoute()}</MantineProvider>);
+const openSources = () => fireEvent.click(screen.getByRole("link", { name: "Sources" }));
 let day = 0;
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/dashboard/news");
   vi.useFakeTimers({ toFake: ["Date"] });
   // Later each time, so that nothing kept from the last test is still fresh
   vi.setSystemTime(Date.UTC(2028, 2, 16 + day++, 15));
@@ -118,6 +123,7 @@ it.each(["", "not an address", `${CONTACT}\r\nX-Other: 1`])(
     vi.stubEnv("NEWS_CONTACT", given);
     await show();
     expect(online.mock.calls.every(([address]) => address.includes("federalreserve"))).toBe(true);
+    openSources();
     expect(screen.getByRole("table", { name: /last checked/ })).toHaveTextContent("Not set up yet");
   },
 );
@@ -144,6 +150,7 @@ it.each([
   online.mockImplementation(failing);
   await show();
   expect(screen.getAllByText("SYNTHETIC index rises 9.9%")).not.toHaveLength(0);
+  openSources();
   const checks = screen.getByRole("table", { name: /last checked/ });
   expect(checks).toHaveTextContent(problem);
   expect(checks).toHaveTextContent("11:00:00");
@@ -154,6 +161,7 @@ it.each([
 it("says when a page comes instead of a feed, and never shows samples", async () => {
   online.mockImplementation(async () => new Response("<html>Access denied</html>"));
   await show();
+  openSources();
   expect(screen.getByRole("table", { name: /last checked/ })).toHaveTextContent("can’t be read");
   expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
   expect(screen.queryByText(/Example:/)).not.toBeInTheDocument();
