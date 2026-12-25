@@ -220,48 +220,23 @@ test("a trade opens the day it was made on", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: /^SPY on .* 2025$/ })).toBeVisible();
 });
 
-test("a wallet connects, comes back after a reload, and disconnects", async ({ page }) => {
-  // SYNTHETIC: a stand-in for a wallet extension. It only gives out a made-up address
+test("nothing asks a wallet for anything", async ({ page }) => {
+  // SYNTHETIC: a stand-in for a wallet extension, which only counts what it's asked
   await page.addInitScript(() => {
-    const account = `0x${"12".repeat(20)}`;
+    const asked: string[] = [];
     Object.assign(window, {
+      asked,
       ethereum: {
         on: () => {},
         removeListener: () => {},
-        request: async ({ method }: { method: string }) => {
-          if (method === "eth_requestAccounts" || method === "eth_accounts") return [account];
-          if (method === "eth_chainId") return "0x1";
-          if (method === "wallet_requestPermissions" || method === "wallet_getPermissions") {
-            return [{ caveats: [{ type: "restrictReturnedAccounts", value: [account] }] }];
-          }
-          return null;
-        },
+        request: async ({ method }: { method: string }) => void asked.push(method),
       },
     });
   });
-  await page.goto("/dashboard/trading");
-  const header = page.locator("header");
-  await header.getByRole("button", { name: "Connect Wallet" }).click();
-  await expect(header.getByRole("button", { name: "0x1212...1212" })).toBeVisible();
-  await page.reload();
-  await header.getByRole("button", { name: "0x1212...1212" }).click();
-  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
-  await page.reload();
-  await expect(header.getByRole("button", { name: "Connect Wallet" })).toBeVisible();
-});
-
-test("the wallet code waits until it's needed", async ({ page }) => {
-  // How much code the page has fetched, unpacked
-  const code = () =>
-    page.evaluate(() =>
-      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-        .filter(({ name }) => name.endsWith(".js"))
-        .reduce((sum, { decodedBodySize }) => sum + decodedBodySize, 0),
-    );
-  await page.goto("/dashboard/trading", { waitUntil: "networkidle" });
-  const before = await code();
-  await page.locator("header").getByRole("button", { name: "Connect Wallet" }).click();
-  await expect.poll(code).toBeGreaterThan(before + 300_000);
+  await page.goto("/dashboard/wallet", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1, name: "Wallet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /connect/i })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
 });
 
 test("the server draws the wallet's real totals", async ({ request }) => {

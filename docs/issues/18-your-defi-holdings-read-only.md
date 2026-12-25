@@ -2,9 +2,10 @@
 
 Step 4: add DeFi
 
-- **Build:** replace Connect Wallet with a box for a public wallet address, and remove the wallet connection code. Read balances of ETH and chosen tokens through one adapter for a blockchain data service. Show real balances on the wallet page, with sample figures only in a clearly marked demo.
+- **Already done:** Connect Wallet, its code and its packages were removed early. `web/src/test/no-wallet-code.test.ts` fails if any of them comes back. The Wallet page shows sample figures until the rest of this issue is built.
+- **Build:** a box on the Wallet page for a public wallet address. Read balances of ETH and chosen tokens through one adapter for a blockchain data service. Show real balances on the wallet page, with sample figures only in a clearly marked demo.
 - **Done when:**
-  - No code or library that can ask a wallet to sign remains in the app.
+  - The test for wallet code still passes, unchanged.
   - Balances for an address match a public block explorer.
   - A token with no known price shows “no price”, not zero.
   - Addresses are kept only in the private folder and the local database.

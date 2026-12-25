@@ -5,7 +5,6 @@ import "./globals.css";
 import { ColorSchemeScript } from "@mantine/core";
 import { MENU_PLACE_SCRIPT } from "@/features/dashboard/lib/menu-place-script";
 import { ThemeProvider } from "@/features/theme/components/theme-provider";
-import { WalletProvider } from "@/features/wallet/components/WalletProvider";
 import { PAGE_COLOR } from "@/lib/theme/mantine-theme";
 
 const sora = Sora({
@@ -44,9 +43,7 @@ export default function RootLayout({
         {/* Both run before the page is drawn, so it never flashes the other theme or menu */}
         <ColorSchemeScript defaultColorScheme="dark" />
         <script dangerouslySetInnerHTML={{ __html: MENU_PLACE_SCRIPT }} />
-        <ThemeProvider>
-          <WalletProvider>{children}</WalletProvider>
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

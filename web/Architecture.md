@@ -9,11 +9,11 @@ only database holds the accounts people sign in with.
 | `src/features`   | One folder for each part of the app, with its components, sums and tests |
 | `src/components` | Tables, panels and charts that several pages share                       |
 | `src/server`     | What only runs on the server: accounts, page figures, real prices and AI |
-| `src/lib`        | Small helpers, the theme and the wallet settings                         |
+| `src/lib`        | Small helpers, the theme and the page addresses                          |
 | `src/test`       | Test setup                                                               |
 
 - Most pages get their figures through `PageData`. See `docs/page-data.md`.
 - Every page and address checks who's signed in. See `docs/sign-in.md`.
 - Markets shows real prices only on the owner's computer. See `docs/app-prices.md`.
 - Figures you add yourself stay in the browser. See `docs/own-figures.md`.
-- Wallet code is large, so it's fetched only when someone connects. Issue 18 removes it.
+- Nothing here can connect to a wallet, and a test keeps it that way.
