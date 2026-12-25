@@ -170,9 +170,10 @@ it("sorts the portfolio by value", async () => {
   expect(rows[rows.length - 1]).toHaveTextContent("No price");
 });
 
-it("shows only the gaps nothing explains", async () => {
+it("shows only the gaps that tests skip a day for", async () => {
   await show(PriceDataRoute());
-  await userEvent.click(screen.getByRole("radio", { name: "No reason found" }));
+  await userEvent.click(screen.getByRole("link", { name: "Gaps" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Tests skip" }));
   const rows = within(screen.getByRole("table", { name: "Gaps" }))
     .getAllByRole("row")
     .slice(1);

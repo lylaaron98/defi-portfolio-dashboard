@@ -1,144 +1,71 @@
 "use client";
 
-import { DataTable } from "@/components/page/data-table";
-import { Figures } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
-import { Panel } from "@/components/page/panel";
-import { amount, fullDay, shortDay } from "@/lib/format";
-import { SegmentedControl, Stack } from "@mantine/core";
+import { SubPages } from "@/components/page/sub-pages";
+import { ROUTES } from "@/lib/constants/routes";
+import { tabAddress } from "@/lib/constants/tabs";
+import { Alert, Stack } from "@mantine/core";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { useState } from "react";
-import type { Coverage, DayState, Gap, PriceDataReport } from "../lib/types";
-import classes from "./price-data-page.module.css";
+import type { PriceDataReport } from "../lib/stored";
+import { CoveragePanel } from "./coverage-panel";
+import { EVERYTHING, FindingsPanel } from "./findings-panel";
+import { StoredPanels } from "./stored-panels";
 
-const STATES: Record<DayState, string> = {
-  complete: "Nothing missing",
-  explained: "Missing, with a reason",
-  unexplained: "Missing, no reason found",
-};
-
-const Cell = ({ state, title }: { state: DayState; title?: string }) => (
-  <span aria-hidden className={classes.cell} data-state={state} title={title}>
-    {state === "unexplained" ? "!" : null}
-  </span>
-);
-
-function Row({ name, kind, days }: Coverage) {
-  const missing = days.filter(({ state }) => state !== "complete").length;
-  return (
-    <div className={classes.row}>
-      <div>
-        <b>{name}</b>
-        <small>{kind}</small>
-      </div>
-      <div className={classes.days}>
-        {days.map(({ day, state }) => (
-          <Cell key={day} state={state} title={`${shortDay(day)}: ${STATES[state]}`} />
-        ))}
-      </div>
-      <span className={classes.count}>{missing ? `${missing} with gaps` : "No gaps"}</span>
-    </div>
-  );
-}
-
-export function PriceDataPage({
-  report: { coverage, gaps },
-  source,
-}: {
+interface PriceDataPageProps {
   report: PriceDataReport;
   source: string | null;
-}) {
-  const [which, setWhich] = useState("all");
-  const unexplained = gaps.filter(({ reason }) => reason === null);
-  const skipped = new Set(unexplained.map(({ name, day }) => `${name} ${day}`)).size;
+}
+
+export function PriceDataPage({ report, source }: PriceDataPageProps) {
+  const { coverage, gaps, odd, problem } = report;
+  const [which, setWhich] = useState(EVERYTHING);
+  const shared = { coverage, which, onWhich: setWhich };
+
+  const showGaps = (id: string) => {
+    setWhich(id);
+    window.history.pushState(null, "", tabAddress(ROUTES.PRICE_DATA, "gaps"));
+  };
 
   return (
     <Stack gap="xl">
       <PageHead source={source} title="Price data">
-        What has been downloaded, and every minute that’s missing from it.
+        What has been downloaded, what’s missing from it, and which prices look odd.
       </PageHead>
-
-      <Panel title="Last 30 days">
-        <Figures
-          items={[
-            {
-              label: "Prices stored",
-              value: amount(coverage.reduce((sum, { prices }) => sum + prices, 0)),
-            },
-            { label: "Gaps with a reason", value: String(gaps.length - unexplained.length) },
-            { label: "Gaps without one", value: String(unexplained.length) },
-            { label: "Days tests skip", value: String(skipped), note: "Across every instrument" },
-          ]}
+      {problem ? (
+        <Alert icon={<IconAlertTriangle />} title="Price data can’t be shown" variant="light">
+          {problem}
+        </Alert>
+      ) : (
+        <SubPages
+          label="Price data"
+          page={ROUTES.PRICE_DATA}
+          parts={{
+            coverage: <CoveragePanel onGaps={showGaps} report={report} />,
+            gaps: (
+              <FindingsPanel
+                {...shared}
+                empty="No gaps found."
+                found={gaps}
+                note="Missing minutes in the latest 30 days, in New York time, or UTC for crypto and pools. A quiet minute isn’t a fault. Shares also go quiet early and late, which isn’t listed."
+                time="Missing"
+                title="Gaps"
+              />
+            ),
+            odd: (
+              <FindingsPanel
+                {...shared}
+                empty="No odd prices found."
+                found={odd}
+                note="Prices from the latest 30 days that can’t be right, or are worth a look. Real markets jump too, so tests only skip a day when a price can’t be right."
+                time="When"
+                title="Odd prices"
+              />
+            ),
+            stored: <StoredPanels coverage={coverage} />,
+          }}
         />
-        <div className={classes.rows}>
-          {coverage.map((each) => (
-            <Row key={each.name} {...each} />
-          ))}
-        </div>
-        <ul className={classes.key}>
-          {(Object.keys(STATES) as DayState[]).map((state) => (
-            <li key={state}>
-              <Cell state={state} />
-              {STATES[state]}
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel
-        note="A quiet option isn’t a fault. A gap with no reason is, so tests leave that day out."
-        order={2}
-        title="Every gap"
-        tools={
-          <SegmentedControl
-            aria-label="Which gaps"
-            data={[
-              { value: "all", label: "All" },
-              { value: "unexplained", label: "No reason found" },
-            ]}
-            onChange={setWhich}
-            radius="xl"
-            value={which}
-          />
-        }
-      >
-        <DataTable<Gap>
-          columns={[
-            { name: "Instrument", show: ({ name }) => name, sub: ({ day }) => fullDay(day) },
-            { name: "Missing", show: ({ from, to }) => `${from} to ${to}` },
-            {
-              name: "Minutes",
-              number: true,
-              by: ({ minutes }) => minutes,
-              show: ({ minutes }) => minutes,
-            },
-            { name: "Reason", show: ({ reason }) => reason ?? "None found" },
-            { name: "Tests", show: ({ reason }) => (reason ? "Use this day" : "Skip this day") },
-          ]}
-          empty="No gaps found."
-          id={({ id }) => id}
-          label="Gaps"
-          rows={which === "all" ? gaps : unexplained}
-        />
-      </Panel>
-
-      <Panel order={3} title="What’s stored">
-        <DataTable<Coverage>
-          columns={[
-            { name: "Instrument", show: ({ name }) => name, sub: ({ kind }) => kind },
-            { name: "Since", show: ({ from }) => fullDay(from) },
-            { name: "Trading hours", show: ({ hours }) => hours },
-            {
-              name: "Prices",
-              number: true,
-              by: ({ prices }) => prices,
-              show: ({ prices }) => amount(prices),
-            },
-          ]}
-          id={({ name }) => name}
-          label="Stored prices"
-          rows={coverage}
-        />
-      </Panel>
+      )}
     </Stack>
   );
 }

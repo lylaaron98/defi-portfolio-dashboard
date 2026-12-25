@@ -141,7 +141,7 @@ means samples. Every route that gives out real prices must ask one of them first
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in
-`web/src/server/page-data`. News, test results and pool prices are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
+`web/src/server/page-data`. News, price data, test results and pool prices are real on the owner's computer, and the rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
