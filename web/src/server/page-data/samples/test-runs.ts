@@ -2,10 +2,12 @@
 import { priceOption } from "@/features/options/lib/pricing";
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
 import { samplePrice, SESSION } from "@/features/prices/lib/sample-prices";
-import type { TestRun, Trade } from "@/features/testing/lib/types";
+import type { RuleTest } from "@/features/testing/lib/types";
 import { cents } from "@/lib/format";
 import { seeded, tradingDays } from "./made-up";
 import { RATE } from "./options";
+
+type Trade = RuleTest["trades"][number];
 
 const DAYS = tradingDays(252);
 /** The most recent quarter is kept apart, so no sample trade falls in it. */
@@ -16,7 +18,7 @@ interface Plan {
   rule: string;
   version: number;
   symbol: PriceSymbol;
-  kind: TestRun["kind"];
+  kind: RuleTest["kind"];
   trades: number;
   seed: number;
   /** Out of ten trades, how many get the better of two made-up tries, or the worse if below 0. */
@@ -118,7 +120,7 @@ function trade(plan: Plan, dayIndex: number, number: number, random: () => numbe
   };
 }
 
-export function sampleRuns(): TestRun[] {
+export function sampleRuns(): RuleTest[] {
   const usable = DAYS.length - KEPT_APART;
   return PLANS.map((plan) => {
     const random = seeded(plan.seed);

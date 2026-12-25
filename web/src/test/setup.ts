@@ -8,19 +8,23 @@ afterEach(() => {
   cleanup();
 });
 
-// jsdom has no matchMedia, ResizeObserver or scrollIntoView, and Mantine needs them
-window.matchMedia ??= (query: string) =>
-  ({
-    matches: false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-  }) as unknown as MediaQueryList;
-window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-Element.prototype.scrollIntoView ??= () => {};
+// jsdom has no matchMedia, ResizeObserver, scrollIntoView or fonts, and Mantine needs them.
+// A test can ask to run without a page, and then there's nothing to add to
+if (typeof window !== "undefined") {
+  window.matchMedia ??= (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }) as unknown as MediaQueryList;
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView ??= () => {};
+  if (!document.fonts) Object.defineProperty(document, "fonts", { value: new EventTarget() });
+}

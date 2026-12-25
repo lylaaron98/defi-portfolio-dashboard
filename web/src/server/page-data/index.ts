@@ -14,7 +14,7 @@ import type { Pool } from "@/features/pools/lib/pools";
 import type { PriceDataReport } from "@/features/price-data/lib/types";
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
 import type { Session } from "@/features/replay/lib/types";
-import type { TestRun } from "@/features/testing/lib/types";
+import type { RuleTest } from "@/features/testing/lib/types";
 import type { Loan } from "@/features/loans/lib/loans";
 import type { Vault } from "@/features/vaults/lib/vaults";
 import { samplePageData } from "./samples";
@@ -26,7 +26,7 @@ export interface Sourced<Data> {
 }
 
 export interface PageData {
-  testRuns(): Promise<Sourced<TestRun[]>>;
+  testRuns(): Promise<Sourced<RuleTest[]>>;
   /** One day to replay. A day it doesn't have gives the latest one. */
   session(symbol: PriceSymbol, day?: string): Promise<Sourced<Session>>;
   priceData(): Promise<Sourced<PriceDataReport>>;

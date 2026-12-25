@@ -3,6 +3,7 @@
 import { DataTable } from "@/components/page/data-table";
 import { Panel } from "@/components/page/panel";
 import { type MenuPlace, setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
+import { BackupPanel } from "@/features/own-figures/components/backup-panel";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { Group, SegmentedControl, Stack, Text, Title } from "@mantine/core";
 
@@ -27,7 +28,16 @@ const SOURCES = [
   { name: "Futures prices", feeds: "Futures", state: "Not built yet" },
   { name: "Test results", feeds: "Trading, Replay", state: "Not built yet" },
   { name: "Gap report", feeds: "Price data", state: "Not built yet" },
-  { name: "Your holdings", feeds: "Wallet, Portfolio, Loans, Vaults", state: "Not built yet" },
+  {
+    name: "Holdings and simulations you add",
+    feeds: "Portfolio, Trading",
+    state: "Shows once you add some, on this device only",
+  },
+  {
+    name: "Holdings read from the blockchain",
+    feeds: "Wallet, Portfolio, Loans, Vaults",
+    state: "Not built yet",
+  },
   { name: "Pool prices", feeds: "Liquidity pools, Swap", state: "Not built yet" },
   { name: "Official releases", feeds: "News", state: "Not built yet" },
 ];
@@ -68,9 +78,10 @@ export function SettingsPage() {
           />
         </Group>
       </Panel>
+      <BackupPanel order={2} />
       <Panel
         note="Until a source is connected, its pages show made-up figures and say so. Keys and passwords never go in this app’s pages."
-        order={2}
+        order={3}
         title="Where figures come from"
       >
         <DataTable

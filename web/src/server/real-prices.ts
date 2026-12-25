@@ -4,7 +4,10 @@
  */
 const OWN_NAMES = ["localhost", "127.0.0.1"];
 
-export function realPricesAllowed(request: Request): boolean {
+export const realPricesAllowed = onOwnComputer;
+
+/** Also asked before anything that uses the owner's keys. */
+export function onOwnComputer(request: Request): boolean {
   // `npm run local` sets this, and nothing else should.
   if (process.env.REAL_PRICES !== "on") return false;
   // Vercel sets this on everything it runs.
