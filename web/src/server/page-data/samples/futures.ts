@@ -2,10 +2,10 @@
 // dates are the exchange's real ones. The June contract ends on a Thursday, before a holiday.
 import { fairValue, type Size, toTick } from "@/features/futures/lib/futures";
 import type { FuturesMarket } from "@/features/futures/lib/types";
+import { RATE } from "@/features/options/lib/pricing";
 import { samplePrice, SESSION } from "@/features/prices/lib/sample-prices";
 import { cents } from "@/lib/format";
 import { seeded, TODAY, tradingDays } from "./made-up";
-import { RATE } from "./options";
 
 const MONTHS = [
   { expires: "2026-03-20", code: "H26", busy: 1 },

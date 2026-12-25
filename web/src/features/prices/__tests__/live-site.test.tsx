@@ -226,10 +226,22 @@ describe("real options", () => {
     expect(screen.getByText(/Nobody is offering the \$110\.00 call/)).toBeInTheDocument();
   });
 
+  it("works out the cost from the live bid and ask", async () => {
+    options = () => chain();
+    show(<LiveOptions source="moomoo" />);
+    const cost = await screen.findByRole("region", { name: /\$100\.00 call costs to trade/ });
+    // 2.60 less 2.40, for 100 shares
+    expect(cost).toHaveTextContent("Gap between bid and ask$20.00");
+    options = () => chain({ bid: null });
+    await pass(16);
+    expect(cost).toHaveTextContent("Nobody is offering to buy this right now");
+  });
+
   it("asks again, and shows nothing old after two failures", async () => {
     options = () => chain();
     show(<LiveOptions source="moomoo" />);
     await screen.findByRole("table", { name: /QQQ calls/ });
+    fireEvent.change(screen.getByRole("textbox", { name: "Strike" }), { target: { value: "95" } });
     options = () => chain({ ask: 3.1 });
     await pass(16);
     expect(screen.getByRole("table", { name: /QQQ calls/ })).toHaveTextContent("$3.10");
@@ -237,6 +249,8 @@ describe("real options", () => {
     await pass(20);
     expect(screen.getByRole("alert")).toHaveTextContent("No option prices.");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // Typing prices in still works, and keeps what was there
+    expect(screen.getByRole("textbox", { name: "Strike" })).toHaveValue("$95");
   });
 });
 
