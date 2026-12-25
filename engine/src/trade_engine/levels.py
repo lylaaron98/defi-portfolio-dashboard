@@ -139,8 +139,11 @@ class LevelTracker:
         if price.volume is None:
             day.volume = None
         elif day.volume is not None:
-            # The source's own average is exact. Without one, the middle of the minute stands in.
-            average = (high + low + close) / 3 if price.average is None else price.average
+            # The source's own average is the best figure. One outside the minute's high and low
+            # seems to include trades that they leave out, so the middle stands in for it.
+            average = price.average
+            if average is None or not low <= average <= high:
+                average = (high + low + close) / 3
             day.paid += average * price.volume
             day.volume += price.volume
         return day
