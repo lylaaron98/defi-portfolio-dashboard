@@ -2,6 +2,8 @@
 
 import { AccountMenu } from "@/features/accounts/components/account-menu";
 import type { Account } from "@/features/accounts/lib/access";
+import { AccountSwitch } from "@/features/demo/components/account-switch";
+import type { AccountInUse } from "@/features/demo/lib/account";
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
 import { useMenuSide } from "@/features/dashboard/lib/menu-side";
 import {
@@ -328,10 +330,13 @@ function Guest() {
 
 export function DashboardShell({
   account = null,
+  inUse = "demo",
   children,
 }: {
   /** Null when sign-in isn't set up. */
   account?: Account | null;
+  /** Whether the pages show the demo's money or the person's own. */
+  inUse?: AccountInUse;
   children: ReactNode;
 }) {
   const place = useMenuPlace();
@@ -346,6 +351,7 @@ export function DashboardShell({
       </a>
       <header className={`${classes.header} glass-shell-header`}>
         <PageSearch menu={menu} />
+        <AccountSwitch account={inUse} className={classes.inUse} />
         <Group className={classes.tools} gap="sm" wrap="nowrap">
           <ThemeSwitch />
           {account ? <AccountMenu account={account} /> : <Guest />}

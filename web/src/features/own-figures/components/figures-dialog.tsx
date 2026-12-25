@@ -4,6 +4,7 @@ import { Modal, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import type { Kind } from "../lib/fields";
+import { ownBook, useBook } from "../lib/figures";
 import type { Asked } from "./add-figures";
 import { AskAi } from "./ask-ai";
 import { EntryForm } from "./entry-form";
@@ -32,6 +33,7 @@ export function FiguresDialog({ asked, kinds, open, onClose }: FiguresDialogProp
   const phone = useMediaQuery("(max-width: 40rem)");
   const [way, setWay] = useState("type");
   const [kind, setKind] = useState(asked.kind);
+  const demo = useBook() !== ownBook;
   const changing = asked.id !== undefined;
 
   return (
@@ -47,7 +49,13 @@ export function FiguresDialog({ asked, kinds, open, onClose }: FiguresDialogProp
         header: { background: "var(--app-raised)" },
         title: { fontSize: "1.25rem", fontWeight: 700 },
       }}
-      title={changing ? `Change this ${ONE[asked.kind]}` : "Add your own figures"}
+      title={
+        changing
+          ? `Change this ${ONE[asked.kind]}`
+          : demo
+            ? "Add to the demo"
+            : "Add your own figures"
+      }
       closeButtonProps={{ "aria-label": "Close" }}
     >
       <Stack gap="lg">
@@ -78,8 +86,9 @@ export function FiguresDialog({ asked, kinds, open, onClose }: FiguresDialogProp
           <AskAi key={kind} kind={kind} onDone={onClose} />
         )}
         <Text c="dimmed" size="xs">
-          Saved in this browser on this device only. Settings has a backup you can move to another
-          device.
+          {demo
+            ? "Only the demo changes. It’s saved in this browser on this device, and a reset clears it."
+            : "Saved in this browser on this device only. Settings has a backup you can move to another device."}
         </Text>
       </Stack>
     </Modal>

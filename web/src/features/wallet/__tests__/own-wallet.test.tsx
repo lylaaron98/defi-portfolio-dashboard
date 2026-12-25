@@ -10,6 +10,11 @@ import { looksSecret, type Wallet } from "../lib/wallet";
 
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/search-params")),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 const ADDRESS = `0x${"a".repeat(40)}`;
 const EMPTY: Wallet = { ready: true, wallets: [], holdings: null };
 const HELD: Wallet = {
@@ -58,9 +63,10 @@ const open = () =>
     </MantineProvider>,
   );
 
-it("shows marked samples until an address is added, then only real balances", async () => {
+it("asks for an address first, with no samples, then shows its real balances", async () => {
   open();
-  expect(await screen.findByText("Sample data")).toBeInTheDocument();
+  expect(await screen.findByText("Show your own wallet")).toBeInTheDocument();
+  expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
   await userEvent.type(screen.getByRole("textbox", { name: "Public address" }), ADDRESS);
   await userEvent.click(screen.getByRole("button", { name: "Add address" }));
   const table = await screen.findByRole("table", { name: "Balances" });
@@ -109,7 +115,7 @@ it("removes an address only after asking", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Remove Main" }));
   expect(sent).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Yes, remove Main" }));
-  expect(await screen.findByText("Sample data")).toBeInTheDocument();
+  expect(await screen.findByText("Show your own wallet")).toBeInTheDocument();
   expect(sent).toEqual([["DELETE", { address: ADDRESS }]]);
 });
 
@@ -142,10 +148,15 @@ it("opens on the owner's computer with everything it needs", async () => {
   vi.mocked(headers).mockResolvedValue(new Headers() as never);
 });
 
-it("shows samples and no box for an address on the public site", async () => {
+it.each([
+  ["demo", /Every figure is made up/],
+  ["real", /only show when you run the app on your own computer/],
+])("asks for no address on the public site in the %s account", async (account, says) => {
   vi.stubGlobal("fetch", () => expect.fail("It asked for real balances."));
+  vi.mocked(headers).mockResolvedValueOnce(
+    new Headers({ cookie: `account-in-use=${account}` }) as never,
+  );
   renderWithProviders(<MantineProvider>{await WalletForVisitor()}</MantineProvider>);
-  expect(screen.getByText("Sample data")).toBeInTheDocument();
-  expect(screen.getByText(/only show when the owner runs the app/)).toBeInTheDocument();
+  expect(screen.getByText(says)).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Public address" })).not.toBeInTheDocument();
 });

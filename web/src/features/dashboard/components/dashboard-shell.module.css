@@ -33,6 +33,11 @@
   min-width: 0;
 }
 
+.inUse {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
 .tools {
   flex-shrink: 0;
 }
@@ -513,8 +518,26 @@
 
 /* On a phone the dock spans the screen, with the switch on top and each name under its icon */
 @media (max-width: 40rem) {
+  .shell,
+  :global(html[data-menu]) .shell {
+    --header: 116px;
+  }
+
+  /* The account in use has a row of its own, under the search box */
   .header {
+    align-content: center;
+    flex-wrap: wrap;
     padding-inline: 16px;
+    row-gap: 8px;
+  }
+
+  .search {
+    flex: 1 1 0;
+  }
+
+  .inUse {
+    flex: 1 0 100%;
+    order: 1;
   }
 
   .main,

@@ -1,8 +1,10 @@
 // SYNTHETIC: every holding and trade here is made up
 import type { Kinds } from "../lib/fields";
-import { add, backupOf, type Figures, figuresFrom, KEY, remove, update } from "../lib/figures";
+import { backupOf, type Figures, figuresFrom, KEY, ownBook } from "../lib/figures";
 import { gainOn, historyOf, holdingsFrom, runsFrom } from "../lib/own-pages";
 import { totalOf } from "@/features/portfolio/lib/holdings";
+
+const { add, remove, update } = ownBook;
 
 const holding = (more: Partial<Kinds["holdings"]> = {}): Kinds["holdings"] => ({
   name: "TEST",
