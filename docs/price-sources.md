@@ -32,7 +32,8 @@ If it stops, or you press Ctrl+C, run `make download` again and it carries on. T
 adds only the days since. The free plan has a day's prices from 20:15 in New York.
 
 Prices cover all trading hours, not just the main session, and a minute with no trades is left out.
-They aren't adjusted for splits.
+They aren't adjusted for splits. To list any gaps or odd prices, run `make check-prices`. See
+[Checking stored prices](data-check.md).
 
 If you change databases, use `make rebuild` to fill the new one from your original downloads. The
 next `make download` there asks for everything again, because each database keeps its own record of

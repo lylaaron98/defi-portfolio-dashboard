@@ -3,7 +3,7 @@
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -16,6 +16,16 @@ from trade_engine.adapters import (
     chosen_source,
     open_live_source,
     open_source,
+)
+from trade_engine.data_check import DayReport, check_options, check_prices
+from trade_engine.data_report import (
+    Summary,
+    comparison,
+    delete_reports,
+    describe,
+    report_files,
+    report_folder,
+    write_report,
 )
 from trade_engine.database import (
     Databases,
@@ -37,6 +47,7 @@ from trade_engine.downloads import (
 from trade_engine.instruments import Instrument, InstrumentError, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
+from trade_engine.market_hours import MarketHoursError
 from trade_engine.option_downloads import (
     Plan,
     download_options,
@@ -64,6 +75,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("download", help="download past prices, or carry on where it stopped")
     commands.add_parser("download-options", help="the same for options, after the share prices")
+    commands.add_parser("check-prices", help="list gaps and odd prices, apart from options")
+    commands.add_parser("check-options", help="the same for options")
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
@@ -93,6 +106,16 @@ def main(arguments: Sequence[str] = ()) -> int:
         if chosen.command == "live-sign-in":
             chosen_live_source(os.environ).sign_in(os.environ, _say)
             return 0
+        if chosen.command == "check-prices":
+            # Options are left out, so the local database needn't be running for hosted prices.
+            with connect(os.environ) as connection:
+                connection.read_only = True
+                name = chosen_source(os.environ).name
+                return _show_check("prices", name, check_prices(connection, name))
+        if chosen.command == "check-options":
+            with open_databases(os.environ) as databases:
+                name = chosen_source(os.environ).name
+                return _show_check("options", name, check_options(databases, name))
         store = open_store(os.environ)
         if chosen.command == "download":
             source = open_source(os.environ)
@@ -115,6 +138,7 @@ def main(arguments: Sequence[str] = ()) -> int:
         OriginalError,
         RebuildError,
         DownloadError,
+        MarketHoursError,
     ) as error:
         problem = str(error)
     except SourceError as error:
@@ -200,6 +224,33 @@ def _summary(found: Stored) -> str:
     )
 
 
+def _show_check(what: str, source: str, reports: Iterable[DayReport]) -> int:
+    folder = report_folder(os.environ, source)
+    _say(f"Checking the {what} stored from {source}.")
+    summaries = write_report(folder, what, reports)
+    if not summaries:
+        _say(f"No {what} from {source} are stored, and no download was started.")
+        return 1
+    for name, summary in summaries.items():
+        for line in describe(name, summary):
+            _say(line)
+    _show_comparison(summaries)
+    _say("Every gap and problem, with its reason:")
+    for file in report_files(folder, what):
+        _say(f"  {file}")
+    return 0
+
+
+def _show_comparison(summaries: Mapping[str, Summary]) -> None:
+    rows = [line for name, summary in summaries.items() for line in comparison(name, summary)]
+    if rows:
+        _say("To compare with another chart's daily candles, main session only and unadjusted:")
+        _say(f"  {'':<16}{'day':<10}  {'high':>9}  {'low':>9}  {'close':>9}")
+        for row in rows:
+            _say(row)
+        _say("  The close is the last minute's, so an official close can differ by a few cents.")
+
+
 def _live(wanted: Sequence[Instrument]) -> int:
     try:
         with closing(open_live_source(os.environ).watch(wanted)) as quotes:
@@ -257,12 +308,14 @@ def _delete(databases: Databases, store: OriginalStore, source: str) -> int:
         _say(f"  Prices: {held.prices:,}{dates}")
         _say(f"    in the {held.place.upper()} database")
         _say(f"  Download records: {held.downloads:,}, also in the {held.place} database")
+    _say("  Reports on its gaps and odd prices, if there are any")
     _say("Other sources, simulation results and any other database aren't touched.")
     _say("It can't be undone.")
     if _ask(f"Type {source} to delete it. Anything else changes nothing: ") != source:
         _say("Nothing was deleted.")
         return 1
     delete_source(databases, store, source)
+    delete_reports(os.environ, source)
     _say(f"Deleted everything from {source}.")
     return 0
 

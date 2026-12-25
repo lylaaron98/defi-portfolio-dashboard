@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
 from zoneinfo import ZoneInfo
 
-from trade_engine.instruments import Coin, CryptoPair, Instrument, Pool, Share, Token
+from trade_engine.instruments import Coin, CryptoPair, Instrument, Option, Pool, Share, Token
 
 _NEW_YORK = ZoneInfo("America/New_York")
 _OPENS = time(9, 30)
@@ -38,6 +38,24 @@ _US_CLOSES_EARLY = {
     2027: "11-26",
     2028: "07-03 11-24",
 }
+
+
+# Shares also trade before and after the main session. Nasdaq and NYSE Arca added the overnight
+# hours, which belong to the next day: https://www.nyse.com/trade/hours-calendars
+_EARLY_HOURS = time(4)
+_LATE_HOURS_END = time(20)
+_LATE_HOURS_END_EARLY = time(17)
+_OVERNIGHT = time(21)
+_FIRST_OVERNIGHT_DAY = date(2026, 12, 7)
+
+# Options on these funds trade 15 minutes past the main close, and since October 2026 also in the
+# morning: https://www.tradinghours.com/publications/nyse-american-options-extended-trading-hours
+_LATE_OPTIONS = frozenset({"GLD", "IWM", "QQQ", "SPY", "XLF"})
+_MORNING_OPTIONS = (time(7, 30), time(9, 25))
+_FIRST_MORNING_OPTIONS_DAY = date(2026, 10, 19)
+
+type Hours = tuple[datetime, datetime]
+"""From the first moment up to, but not including, the second."""
 
 
 class MarketHoursError(ValueError):
@@ -76,11 +94,34 @@ def previous_session(instrument: Instrument, day: date) -> Session:
             return session
 
 
+def closes_early(instrument: Instrument, session: Session) -> bool:
+    return not _never_closes(instrument) and session.closes < _new_york(session.day, _CLOSES)
+
+
+def all_hours(instrument: Instrument, session: Session) -> tuple[Hours, ...]:
+    """Every stretch when a day's trading can happen: the main session and any hours around it."""
+    day = session.day
+    if isinstance(instrument, Option):
+        late = instrument.underlying.symbol in _LATE_OPTIONS
+        main = session.opens, session.closes + timedelta(minutes=15 if late else 0)
+        if not late or day < _FIRST_MORNING_OPTIONS_DAY:
+            return (main,)
+        starts, ends = _MORNING_OPTIONS
+        return (_new_york(day, starts), _new_york(day, ends)), main
+    if isinstance(instrument, Share):
+        early = closes_early(instrument, session)
+        starts_at = _new_york(day, _EARLY_HOURS)
+        if day >= _FIRST_OVERNIGHT_DAY:
+            starts_at = _new_york(day - timedelta(days=1), _OVERNIGHT)
+        return ((starts_at, _new_york(day, _LATE_HOURS_END_EARLY if early else _LATE_HOURS_END)),)
+    return ((session.opens, session.closes),)
+
+
 def _never_closes(instrument: Instrument) -> bool:
     match instrument:
         case CryptoPair() | Coin() | Token() | Pool():
             return True
-        case Share(market="US"):
+        case Share(market="US") | Option(underlying=Share(market="US")):
             return False
         case _:
             raise MarketHoursError(f"The market hours for {instrument.id} aren't known.")
@@ -101,6 +142,10 @@ def _us_session(day: date) -> Session | None:
     early = month_and_day in _US_CLOSES_EARLY[day.year].split()
     return Session(
         day,
-        datetime.combine(day, _OPENS, _NEW_YORK).astimezone(UTC),
-        datetime.combine(day, _CLOSES_EARLY if early else _CLOSES, _NEW_YORK).astimezone(UTC),
+        _new_york(day, _OPENS),
+        _new_york(day, _CLOSES_EARLY if early else _CLOSES),
     )
+
+
+def _new_york(day: date, clock: time) -> datetime:
+    return datetime.combine(day, clock, _NEW_YORK).astimezone(UTC)

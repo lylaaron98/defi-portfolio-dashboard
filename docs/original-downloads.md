@@ -22,8 +22,9 @@ free space.
 
 ## Delete a source
 
-`make delete-source SOURCE=name` deletes one source's originals, prices and download records. It
-shows what will go and which databases it's in, and waits for you to type the source's name.
+`make delete-source SOURCE=name` deletes one source's originals, prices, download records and check
+reports. It shows what will go and which databases it's in, and waits for you to type the source's
+name.
 
 It deletes from every database in use, which is both the hosted and the local one if `.env` has
 settings for both. Simulation results stay.
