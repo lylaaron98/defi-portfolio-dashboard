@@ -46,6 +46,17 @@ the `engine` folder instead:
 - **One day** covers 04:00 to 20:00 in New York. Longer ranges cover the main session, 09:30 to 16:00.
 - Prices aren't adjusted for splits.
 
+## The tabs on Markets
+
+- **Chart** draws a line or candles. Candles join short bars until there are 150 or fewer, and never include
+  a live price. Average lines cover the last 20 and 50 bars of the range you picked.
+- **Compare** starts two shares at zero on the first day both have a price.
+- **History** uses two years of daily prices. Gains count from the last price on or before the date.
+- **Watchlist** shows once moomoo is connected.
+
+Splits aren't adjusted for. If a price falls 45% or rises 80% in one day, Compare and History warn that it was
+probably a split. Dividends aren't counted either.
+
 ## How real prices stay private
 
 The price providers don't allow their prices to be shown to others. Stored prices need all of these, and

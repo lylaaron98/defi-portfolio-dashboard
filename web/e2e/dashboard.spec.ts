@@ -172,6 +172,12 @@ test.describe("on a phone", () => {
 });
 
 const PAGES = [
+  ["markets", "Markets"],
+  ["markets?tab=compare", "Markets"],
+  ["markets?tab=history", "Markets"],
+  ["options?tab=strategies", "Options"],
+  ["options?tab=volatility", "Options"],
+  ["options?tab=cost", "Options"],
   ["trading", "Trading"],
   ["replay", "Replay"],
   ["price-data", "Price data"],
@@ -187,7 +193,7 @@ const PAGES = [
 ];
 
 for (const [path, name] of PAGES) {
-  test(`${name} fits every screen and draws the same twice`, async ({ page }) => {
+  test(`${path} fits every screen and draws the same twice`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`/dashboard/${path}`);
@@ -209,6 +215,29 @@ for (const [path, name] of PAGES) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a page's tabs have their own addresses, and the back button returns to the last", async ({
+  page,
+}) => {
+  await page.goto("/dashboard/options");
+  const tab = (name: string) =>
+    page.getByRole("navigation", { name: "Options pages" }).getByRole("link", { name });
+  await page.getByRole("radio", { name: "SPY" }).locator("..").click();
+  await tab("Strategies").click();
+  await expect(page).toHaveURL(/options\?tab=strategies/);
+  await expect(page.getByRole("heading", { name: "SPY strategies" })).toBeVisible();
+  await page.getByText("Iron condor").click();
+  await tab("Volatility").click();
+  await page.goBack();
+  await expect(tab("Strategies")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: /^Iron condor until/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "QQQ strategies" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Search pages" }).fill("compare");
+  await page.getByRole("option", { name: "Markets: Compare" }).click();
+  await expect(page).toHaveURL(/markets\?tab=compare/);
+  await expect(page.getByRole("heading", { name: "QQQ against SPY" })).toBeVisible();
+});
 
 test("a trade opens the day it was made on", async ({ page }) => {
   await page.goto("/dashboard/trading");

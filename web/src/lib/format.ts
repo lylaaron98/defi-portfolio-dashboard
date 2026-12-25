@@ -48,6 +48,7 @@ const named = (options: Intl.DateTimeFormatOptions) => {
 /** These take a date such as 2026-01-07. */
 export const shortDay = named({ day: "numeric", month: "short" });
 export const fullDay = named({ day: "numeric", month: "short", year: "numeric" });
+export const monthYear = named({ month: "short", year: "numeric" });
 export const weekday = named({ weekday: "short", day: "numeric", month: "short" });
 
 export type Tone = "gain" | "loss" | undefined;

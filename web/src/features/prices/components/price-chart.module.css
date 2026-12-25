@@ -40,6 +40,65 @@
   vector-effect: non-scaling-stroke;
 }
 
+.candle line {
+  stroke: var(--tone);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.candle rect {
+  fill: var(--tone);
+}
+
+.candle[data-tone="gain"] {
+  --tone: var(--app-gain);
+}
+
+.candle[data-tone="loss"] {
+  --tone: var(--app-loss);
+}
+
+/* The two averages are told apart by their colour and by one being dashed */
+.average {
+  fill: none;
+  stroke: var(--app-sol);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.average ~ .average {
+  stroke: var(--app-btc);
+  stroke-dasharray: 6 4;
+}
+
+.legend {
+  color: var(--app-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 4px 18px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.legend li {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.legend li::before {
+  border-top: 2px solid var(--app-sol);
+  content: "";
+  width: 18px;
+}
+
+.legend li + li::before {
+  border-top: 2px dashed var(--app-btc);
+}
+
 .session {
   fill: rgb(var(--app-ink) / 0.04);
 }

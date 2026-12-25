@@ -18,7 +18,10 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/search-params")),
+  useRouter: () => ({ push }),
+}));
 
 const show = async (page: ReactNode | Promise<ReactNode>) =>
   renderWithProviders(<MantineProvider>{await page}</MantineProvider>);

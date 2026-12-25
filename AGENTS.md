@@ -142,6 +142,12 @@ Every page except Wallet and Markets gets its figures through `PageData` in
 always marked on the page, and never stand in when a real source fails. To connect a real source, see
 `docs/page-data.md`.
 
+## Tabs
+
+A page with several parts shows them with `SubPages` in `web/src/components/page/sub-pages.tsx`, and they're listed
+in `web/src/lib/constants/tabs.ts`, which the page search reads too. Each has its own address. Add one only when
+it has something useful to show, and keep the sample mark above the tabs so it's on every one.
+
 ## The owner's own figures
 
 What the owner adds on Portfolio and Trading, and their fees on Options, stays in their browser. Never send it to a server, log it

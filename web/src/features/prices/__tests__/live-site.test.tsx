@@ -72,6 +72,7 @@ afterEach(() => {
 });
 
 const card = () => screen.getByRole("button", { name: /^QQQ/ });
+const openTab = async (name: string) => fireEvent.click(await screen.findByRole("link", { name }));
 const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
 const look = (away: boolean) => {
   hidden = away;
@@ -148,6 +149,7 @@ describe("shares beyond the two funds", () => {
 
   it("shows the moomoo watchlist with live prices, and charts the one picked", async () => {
     show(<PricesPage />);
+    await openTab("Watchlist");
     const table = await screen.findByRole("table", { name: "Watchlist prices" });
     await waitFor(() => expect(table).toHaveTextContent("$210.00"));
     expect(table).toHaveTextContent("+5.00%");
@@ -170,16 +172,21 @@ describe("shares beyond the two funds", () => {
   it("keeps a list here when moomoo's can't be read", async () => {
     watchlists = () => Response.json({ problem: "Not allowed." }, { status: 503 });
     show(<PricesPage />);
+    await openTab("Watchlist");
     expect(await screen.findByText(/Not allowed\./)).toBeInTheDocument();
     expect(screen.getByText(/Nothing here yet/)).toBeInTheDocument();
+    await openTab("Chart");
     await user.type(screen.getByRole("combobox", { name: /Look up/ }), "apple");
     await user.click(await screen.findByRole("option", { name: /AAPL/, hidden: true }));
     await user.click(screen.getByRole("button", { name: "Add to my list" }));
+    await openTab("Watchlist");
     const table = await screen.findByRole("table", { name: "Watchlist prices" });
     expect(table).toHaveTextContent("Made-up Apple");
     expect(localStorage.getItem("own-watchlist")).toContain("AAPL");
+    await openTab("Chart");
     await user.click(screen.getByRole("button", { name: "Remove from my list" }));
-    expect(screen.getByText(/Nothing here yet/)).toBeInTheDocument();
+    await openTab("Watchlist");
+    expect(screen.getByText(/Nothing here yet/)).toBeVisible();
   });
 
   it("pulses only while something has just traded", async () => {
@@ -241,7 +248,9 @@ describe("real options", () => {
     options = () => chain();
     show(<LiveOptions source="moomoo" />);
     await screen.findByRole("table", { name: /QQQ calls/ });
+    await openTab("Cost check");
     fireEvent.change(screen.getByRole("textbox", { name: "Strike" }), { target: { value: "95" } });
+    await openTab("Chain");
     options = () => chain({ ask: 3.1 });
     await pass(16);
     expect(screen.getByRole("table", { name: /QQQ calls/ })).toHaveTextContent("$3.10");
@@ -250,8 +259,31 @@ describe("real options", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("No option prices.");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     // Typing prices in still works, and keeps what was there
+    await openTab("Cost check");
     expect(screen.getByRole("textbox", { name: "Strike" })).toHaveValue("$95");
   });
+});
+
+it("asks for no option prices while the cost check is open", async () => {
+  const asks = vi.fn();
+  options = () => {
+    asks();
+    return Response.json({ problem: "None." }, { status: 503 });
+  };
+  window.history.replaceState(null, "", "/dashboard/options?tab=cost");
+  show(<LiveOptions source="moomoo" />);
+  await pass(40);
+  expect(asks).not.toHaveBeenCalled();
+});
+
+it("compares and looks back on any share with real prices", async () => {
+  show(<PricesPage />);
+  await openTab("Watchlist");
+  await openTab("Compare");
+  fireEvent.click(await screen.findByRole("radio", { name: "AAPL" }));
+  expect(await screen.findByRole("slider", { name: "Change in QQQ and AAPL" })).toBeVisible();
+  await openTab("History");
+  expect(await screen.findByRole("heading", { name: "QQQ gains" })).toBeVisible();
 });
 
 describe("connecting from Settings", () => {

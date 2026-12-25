@@ -15,6 +15,7 @@ import {
 } from "@/features/dashboard/lib/navigation";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ROUTES } from "@/lib/constants/routes";
+import { tabsToFind } from "@/lib/constants/tabs";
 import { useGlide } from "@/lib/motion/use-glide";
 import {
   Avatar,
@@ -288,7 +289,10 @@ function PageSearch({ menu }: { menu: Menu }) {
         hideDetached: false,
         transitionProps: { transition: "pop-top-left", duration: 180 },
       }}
-      data={menu.all.map(({ label, href }) => ({ label, value: href }))}
+      data={menu.all.flatMap(({ label, href }) => [
+        { label, value: href },
+        ...tabsToFind(href).map((tab) => ({ label: `${label}: ${tab.label}`, value: tab.href })),
+      ])}
       leftSection={<IconSearch aria-hidden size={16} />}
       nothingFoundMessage="No page with that name"
       onChange={(href) => href && router.push(href)}

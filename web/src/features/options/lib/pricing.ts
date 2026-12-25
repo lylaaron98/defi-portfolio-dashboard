@@ -20,7 +20,7 @@ export interface Terms {
 }
 
 /** The chance of a normal value below `x`, by Abramowitz and Stegun 26.2.17. */
-function below(x: number): number {
+export function below(x: number): number {
   if (x < 0) return 1 - below(-x);
   const k = 1 / (1 + 0.2316419 * x);
   const tail =

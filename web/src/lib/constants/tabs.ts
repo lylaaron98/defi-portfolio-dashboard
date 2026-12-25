@@ -1,0 +1,40 @@
+import { ROUTES } from "./routes";
+
+export interface Tab {
+  /** What it's called in the page's address. */
+  id: string;
+  label: string;
+  /** Only there for some people, so the page search leaves it out. */
+  sometimes?: boolean;
+}
+
+/** The parts of each page that has more than one, in order. A page opens on its first. */
+export const TABS = {
+  [ROUTES.MARKETS]: [
+    { id: "chart", label: "Chart" },
+    { id: "compare", label: "Compare" },
+    { id: "history", label: "History" },
+    { id: "watchlist", label: "Watchlist", sometimes: true },
+  ],
+  [ROUTES.OPTIONS]: [
+    { id: "chain", label: "Chain" },
+    { id: "strategies", label: "Strategies" },
+    { id: "volatility", label: "Volatility" },
+    { id: "cost", label: "Cost check" },
+  ],
+} as const satisfies Record<string, readonly Tab[]>;
+export type TabbedPage = keyof typeof TABS;
+export type TabOf<Page extends TabbedPage> = (typeof TABS)[Page][number]["id"];
+
+/** The first part keeps the page's own address. */
+export const tabAddress = (page: TabbedPage, id: string) =>
+  id === TABS[page][0].id ? page : `${page}?tab=${id}`;
+
+/** Every part that can be looked up by name, apart from the ones a page opens on. */
+export const tabsToFind = (page: string) =>
+  Object.hasOwn(TABS, page)
+    ? (TABS[page as TabbedPage] as readonly Tab[])
+        .slice(1)
+        .filter(({ sometimes }) => !sometimes)
+        .map(({ id, label }) => ({ label, href: tabAddress(page as TabbedPage, id) }))
+    : [];
