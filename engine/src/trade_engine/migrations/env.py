@@ -2,12 +2,21 @@
 
 import os
 import sys
+from functools import partial
 
 from alembic import context
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
-from trade_engine.database import SCHEMA, connect, connection_string, place
+from trade_engine.database import (
+    SCHEMA,
+    connect,
+    connect_local,
+    connection_string,
+    has_local,
+    place,
+    uses_hosted,
+)
 from trade_engine.settings import SettingsError
 
 if context.is_offline_mode():
@@ -18,14 +27,19 @@ try:
 except SettingsError as error:
     raise SystemExit(str(error)) from None
 
-sys.stdout.write(f"Updating the tables in the {place(os.environ)} database.\n")
+# Every database has the same tables, though each only fills the ones it needs.
+databases = [(place(os.environ), connect)]
+if uses_hosted(os.environ) and has_local(os.environ):
+    databases.append(("local", connect_local))
 
-engine = create_engine(
-    "postgresql+psycopg://", creator=lambda: connect(os.environ), poolclass=NullPool
-)
-with engine.begin() as connection:
-    connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
-    context.configure(connection=connection, version_table_schema=SCHEMA)
-    with context.begin_transaction():
-        context.run_migrations()
+for where, opener in databases:
+    sys.stdout.write(f"Updating the tables in the {where} database.\n")
+    engine = create_engine(
+        "postgresql+psycopg://", creator=partial(opener, os.environ), poolclass=NullPool
+    )
+    with engine.begin() as connection:
+        connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
+        context.configure(connection=connection, version_table_schema=SCHEMA)
+        with context.begin_transaction():
+            context.run_migrations()
 sys.stdout.write("Done.\n")

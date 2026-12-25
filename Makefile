@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download rebuild live live-sign-in delete-source web-check
+.PHONY: setup check format engine up down migrate download download-options rebuild live live-sign-in delete-source web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -21,11 +21,14 @@ up: ## Start the local database
 down: ## Stop the local database, keeping its data
 	docker compose down
 
-migrate: ## Bring the tables up to date, in the hosted database if .env has one
+migrate: ## Bring the tables up to date, in every database .env has settings for
 	cd engine && $(RUN) alembic upgrade head
 
 download: ## Download past prices from the chosen source, or carry on where it stopped
 	@cd engine && $(RUN) python -m trade_engine download
+
+download-options: ## The same for options, after the share prices
+	@cd engine && $(RUN) python -m trade_engine download-options
 
 rebuild: ## Make the price table again from the original downloads
 	cd engine && $(RUN) python -m trade_engine rebuild

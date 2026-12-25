@@ -15,8 +15,10 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
-from trade_engine.database import HOSTED_URL, connect
+from trade_engine import database as engine_database
+from trade_engine.database import HOSTED_URL, connect, connection_string
 from trade_engine.originals import DATA_DIR
 
 # Tests create and delete databases, so they can't be allowed to find the hosted one.
@@ -65,3 +67,27 @@ def database(empty_database: str, alembic_config: Config) -> Iterator[psycopg.Co
         assert connection.info.dbname == empty_database
         with connection.transaction(force_rollback=True):
             yield connection
+
+
+@pytest.fixture
+def hosted_and_local(
+    empty_database: str, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[psycopg.Connection, psycopg.Connection]]:
+    """Two databases on this computer, with one standing in for the hosted one."""
+    local = connection_string(os.environ)
+    stand_in = f"{empty_database}_hosted"
+    with psycopg.connect(local, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(stand_in)))
+        hosted = make_conninfo(local, dbname=stand_in)
+        monkeypatch.setenv(HOSTED_URL, "SYNTHETIC-pw")
+        monkeypatch.setattr(engine_database, "_hosted", lambda _: hosted)
+        try:
+            command.upgrade(alembic_config, "head")
+            with (
+                psycopg.connect(hosted, autocommit=True) as first,
+                psycopg.connect(local, autocommit=True) as second,
+            ):
+                yield first, second
+                second.execute("TRUNCATE engine.instrument CASCADE")
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(stand_in)))

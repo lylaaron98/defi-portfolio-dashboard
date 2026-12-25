@@ -17,17 +17,33 @@ from trade_engine.adapters import (
     open_live_source,
     open_source,
 )
-from trade_engine.database import connect, place
+from trade_engine.database import (
+    Databases,
+    connect,
+    connect_local,
+    has_local,
+    open_databases,
+    place,
+    uses_hosted,
+)
 from trade_engine.downloads import (
     DownloadError,
+    Stored,
     download,
     start_downloading,
     still_needed,
     stored,
 )
-from trade_engine.instruments import Instrument, InstrumentError
+from trade_engine.instruments import Instrument, InstrumentError, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
+from trade_engine.option_downloads import (
+    Plan,
+    download_options,
+    load_choice,
+    make_plan,
+    stored_options,
+)
 from trade_engine.originals import OriginalError, OriginalStore, open_store
 from trade_engine.price_source import PriceSource, SourceError
 from trade_engine.prices import PriceError
@@ -47,6 +63,7 @@ def main(arguments: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(prog="python -m trade_engine")
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("download", help="download past prices, or carry on where it stopped")
+    commands.add_parser("download-options", help="the same for options, after the share prices")
     commands.add_parser("rebuild", help="make the price table again from the originals")
     delete = commands.add_parser("delete-source", help="delete everything from one source")
     delete.add_argument("source")
@@ -65,6 +82,9 @@ def main(arguments: Sequence[str] = ()) -> int:
             _say(f"Engine ready in {settings.trading_mode} mode.")
             _say(prices)
             _say(f"Prices are saved in the {place(os.environ)} database.")
+            if uses_hosted(os.environ):
+                ready = "" if has_local(os.environ) else ", which isn't set up yet"
+                _say(f"Option prices are saved in the local database{ready}.")
             return 0
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
@@ -74,16 +94,19 @@ def main(arguments: Sequence[str] = ()) -> int:
             chosen_live_source(os.environ).sign_in(os.environ, _say)
             return 0
         store = open_store(os.environ)
-        source = open_source(os.environ) if chosen.command == "download" else None
-        with connect(os.environ) as connection:
-            connection.autocommit = True
-            if source:
+        if chosen.command == "download":
+            source = open_source(os.environ)
+            with connect(os.environ) as connection:
+                connection.autocommit = True
                 return _download(connection, store, source)
+        if chosen.command == "download-options":
+            return _download_options(store, open_source(os.environ))
+        with open_databases(os.environ) as databases:
             if chosen.command == "rebuild":
-                return _rebuild(connection, store)
-            return _delete(connection, store, chosen.source)
+                return _rebuild(databases, store)
+            return _delete(databases, store, chosen.source)
     except psycopg.errors.UndefinedTable:
-        problem = f"The {place(os.environ)} database has no tables yet. Run `make migrate` first."
+        problem = "A database in use has no tables yet. Run `make migrate` first."
     except (
         SettingsError,
         InstrumentError,
@@ -120,12 +143,61 @@ def _download(connection: psycopg.Connection, store: OriginalStore, source: Pric
     _say("Now stored, with times in UTC:")
     for instrument in instruments:
         found = stored(connection, source, instrument)
-        if found.prices:
-            dates = f", from {found.first:%Y-%m-%d %H:%M} to {found.last:%Y-%m-%d %H:%M}"
-        else:
-            dates = ""
-        _say(f"  {instrument.id}: {found.prices:,} prices{dates}")
+        _say(f"  {instrument.id}: {_summary(found)}")
     return 0
+
+
+def _download_options(store: OriginalStore, source: PriceSource) -> int:
+    choice = load_choice(os.environ)
+    shares = [share for share in source.list_instruments() if isinstance(share, Share)]
+    _say(
+        f"Options from {source.name}: the {choice.strikes} strikes nearest each day's opening"
+        f" price, their last {choice.sessions} trading days, for the last full"
+        f" {'month' if choice.months == 1 else f'{choice.months} months'}."
+    )
+    with connect_local(os.environ) as options:
+        options.autocommit = True
+        # The share prices are only needed to plan, so a hosted database can sleep after this.
+        with connect(os.environ) as connection:
+            now = datetime.now(UTC)
+            plans = [make_plan(connection, options, source, share, choice, now) for share in shares]
+        for plan in plans:
+            _say(f"  {plan.share.symbol}: {_describe(plan, source)}")
+        seconds = sum(plan.requests for plan in plans) * source.offers.seconds_a_request
+        if seconds:
+            _say(
+                f"That's about {_duration(seconds)} in all. If it stops, run it again to carry on."
+            )
+        download_options(options, store, source, plans, choice, _say)
+        _say("Now stored in the LOCAL database, with times in UTC:")
+        for share in shares:
+            contracts, found = stored_options(options, source, share)
+            _say(f"  {share.symbol}: {contracts:,} contracts with {_summary(found)}")
+    return 0
+
+
+def _describe(plan: Plan, source: PriceSource) -> str:
+    if not plan.expiries:
+        return f"all {plan.finished} expiry days are finished."
+    done = f", {plan.finished} finished" if plan.finished else ""
+    seconds = plan.requests * source.offers.seconds_a_request
+    return (
+        f"{len(plan.expiries)} expiry days to do{done}. Up to {plan.requests:,} requests,"
+        f" about {_duration(seconds)}."
+    )
+
+
+def _duration(seconds: float) -> str:
+    hours, minutes = divmod(max(1, round(seconds / 60)), 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def _summary(found: Stored) -> str:
+    if not found.prices:
+        return "0 prices"
+    return (
+        f"{found.prices:,} prices, from {found.first:%Y-%m-%d %H:%M} to {found.last:%Y-%m-%d %H:%M}"
+    )
 
 
 def _live(wanted: Sequence[Instrument]) -> int:
@@ -147,15 +219,16 @@ def _serve() -> int:
     return 0
 
 
-def _rebuild(connection: psycopg.Connection, store: OriginalStore) -> int:
-    _say(f"Rebuilding prices in the {place(os.environ)} database.")
-    results = rebuild(connection, store, READERS, _accept_fewer)
+def _rebuild(databases: Databases, store: OriginalStore) -> int:
+    for where, _ in databases.each:
+        _say(f"Rebuilding prices in the {where} database.")
+    results = rebuild(databases, store, READERS, _accept_fewer)
     for result in results:
         _say(f"{result.source}: {result.after:,} prices from {result.originals:,} originals.")
         for refused in result.refused:
             _say(f"  Skipped {refused.path.name}: {refused.reason}")
     rebuilt = {result.source for result in results}
-    for source in sources_with_prices(connection):
+    for source in sources_with_prices(databases):
         if source not in rebuilt:
             _say(f"{source}: left as it was, because it has no originals here.")
     _say("Done.")
@@ -170,25 +243,26 @@ def _accept_fewer(results: Sequence[Rebuilt]) -> bool:
     return _ask("Type yes to keep the smaller set. Anything else changes nothing: ") == "yes"
 
 
-def _delete(connection: psycopg.Connection, store: OriginalStore, source: str) -> int:
-    found = holdings(connection, store, source)
-    where = place(os.environ)
+def _delete(databases: Databases, store: OriginalStore, source: str) -> int:
+    found = holdings(databases, store, source)
     if found.empty:
-        _say(f"Nothing from {source} is stored here or in the {where} database.")
+        places = " or ".join(held.place for held in found.databases)
+        _say(f"Nothing from {source} is stored here or in the {places} database.")
         return 1
-    dates = f", from {found.first:%Y-%m-%d} to {found.last:%Y-%m-%d}" if found.prices else ""
     _say(f"This deletes everything from {source}:")
     _say(f"  Originals: {found.originals.files:,} ({found.originals.bytes / 1e6:,.1f} MB)")
     _say(f"    in {store.folder(source)}")
-    _say(f"  Prices: {found.prices:,}{dates}")
-    _say(f"    in the {where.upper()} database")
-    _say(f"  Download records: {found.downloads:,}, also in the {where} database")
+    for held in found.databases:
+        dates = f", from {held.first:%Y-%m-%d} to {held.last:%Y-%m-%d}" if held.prices else ""
+        _say(f"  Prices: {held.prices:,}{dates}")
+        _say(f"    in the {held.place.upper()} database")
+        _say(f"  Download records: {held.downloads:,}, also in the {held.place} database")
     _say("Other sources, simulation results and any other database aren't touched.")
     _say("It can't be undone.")
     if _ask(f"Type {source} to delete it. Anything else changes nothing: ") != source:
         _say("Nothing was deleted.")
         return 1
-    delete_source(connection, store, source)
+    delete_source(databases, store, source)
     _say(f"Deleted everything from {source}.")
     return 0
 

@@ -18,7 +18,7 @@ KEY = "MASSIVE_API_KEY"
 BASE = "https://api.massive.com"
 
 # The free plan allows 5 requests in a minute. This far apart, no minute ever holds a sixth.
-_SECONDS_APART = 12.5
+SECONDS_APART = 12.5
 _ATTEMPTS = 5
 _USABLE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
@@ -93,7 +93,7 @@ class Client:
         early = self._next_at - self._clock()
         if early > 0:
             self._wait(early)
-        self._next_at = self._clock() + _SECONDS_APART
+        self._next_at = self._clock() + SECONDS_APART
 
 
 def _refusal(code: int) -> str:
@@ -101,7 +101,7 @@ def _refusal(code: int) -> str:
         case 401:
             return f"Massive refused the key. Check {KEY} in .env."
         case 403:
-            return "Massive says your plan doesn't include these dates."
+            return "Massive says your plan doesn't include these prices or dates."
         case 429:
             return "Massive says there were too many requests."
         case _:

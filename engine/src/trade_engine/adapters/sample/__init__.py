@@ -21,6 +21,7 @@ _HEADING = [
     "# SYNTHETIC: made-up prices, not from any market",
     "instrument,starts_at,open,high,low,close,volume,average,trades",
 ]
+_OPTION_HEADING = ["# SYNTHETIC: made-up options, not from any market", "option"]
 
 
 class SampleSource(PriceSource):
@@ -40,13 +41,30 @@ class SampleSource(PriceSource):
         times = [_starts_at(line.split(",")[1]) for line in _lines()]
         return min(times), max(times) + timedelta(minutes=1)
 
-    def list_options(self, share: Share, expiry: date) -> Iterable[Option]:
-        return [
-            instrument
+    def list_options(self, share: Share, expiry: date) -> Iterator[Original]:
+        found = [
+            instrument.id
             for instrument in _instruments()
             if isinstance(instrument, Option)
             and (instrument.underlying, instrument.expiry) == (share, expiry)
         ]
+        yield Original(
+            source=self.name,
+            request=f"options on {share.id} expiring {expiry}",
+            received_at=datetime.now(UTC),
+            body="\n".join([*_OPTION_HEADING, *found, ""]).encode(),
+        )
+
+    @staticmethod
+    def read_options(original: Original) -> Iterable[Option]:
+        try:
+            lines = original.body.decode().splitlines()
+            if lines[:2] != _OPTION_HEADING:
+                raise PriceError("This isn't a list of options from the sample source.")
+            options = [parse_id(name) for name in lines[2:]]
+        except UnicodeDecodeError as error:
+            raise PriceError("The sample source gave a list that can't be read.") from error
+        return [option for option in options if isinstance(option, Option)]
 
     def _fetch(self, instrument: Instrument, start: datetime, end: datetime) -> Iterator[Original]:
         found = [
@@ -65,6 +83,8 @@ class SampleSource(PriceSource):
     def read(original: Original) -> Iterable[Price]:
         try:
             lines = original.body.decode().splitlines()
+            if lines[:2] == _OPTION_HEADING:
+                return []
             if lines[:2] != _HEADING:
                 raise PriceError("This isn't a response from the sample source.")
             return [_price(original.source, row) for row in csv.reader(lines[2:], strict=True)]

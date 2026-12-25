@@ -1,21 +1,28 @@
-"""Connects to the engine's database, using the settings in the environment.
+"""Connects to the engine's databases, using the settings in the environment.
 
-That's the hosted database when `HOSTED_DATABASE_URL` is set, and the local one when it isn't.
+The main one holds share prices and results. It's the hosted database when `HOSTED_DATABASE_URL` is
+set, and the local one when it isn't. Option prices are too big for a free hosted database, so they
+always go in the local one.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 import certifi
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
+from trade_engine.instruments import Instrument, Option
 from trade_engine.settings import SettingsError
 
 # The engine's tables live in their own schema, apart from the web app's.
 SCHEMA = "engine"
 
 HOSTED_URL = "HOSTED_DATABASE_URL"
+
+_LOCAL = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
 
 # Times always come back in UTC, whatever the computer's own time zone is.
 _OPTIONS = "-c timezone=UTC"
@@ -26,8 +33,13 @@ def uses_hosted(env: Mapping[str, str]) -> bool:
 
 
 def place(env: Mapping[str, str]) -> str:
-    """Which database is in use, in a word to show the owner."""
+    """Which database is the main one, in a word to show the owner."""
     return "hosted" if uses_hosted(env) else "local"
+
+
+def has_local(env: Mapping[str, str]) -> bool:
+    """Whether the local database's settings are filled in. It may still not be running."""
+    return all(env.get(name) for name in _LOCAL)
 
 
 def connection_string(env: Mapping[str, str]) -> str:
@@ -35,13 +47,61 @@ def connection_string(env: Mapping[str, str]) -> str:
 
 
 def connect(env: Mapping[str, str]) -> psycopg.Connection:
+    """Connect to the main database."""
     return psycopg.connect(connection_string(env))
 
 
+def connect_local(env: Mapping[str, str]) -> psycopg.Connection:
+    """Connect to the local database, where option prices always are."""
+    return psycopg.connect(_local(env))
+
+
+@dataclass(frozen=True, slots=True)
+class Databases:
+    """Every database in use. With no hosted one, `main` and `options` are the same connection."""
+
+    main: psycopg.Connection
+    options: psycopg.Connection | None
+    """None when shares are hosted and the local database isn't set up."""
+    main_place: str = "local"
+
+    @property
+    def each(self) -> tuple[tuple[str, psycopg.Connection], ...]:
+        """Each separate database, after a word for where it is."""
+        main = (self.main_place, self.main)
+        if self.options is None or self.options is self.main:
+            return (main,)
+        return (main, ("local", self.options))
+
+    def holding(self, instrument: Instrument) -> psycopg.Connection:
+        """The database that holds this instrument's prices."""
+        if not isinstance(instrument, Option):
+            return self.main
+        if self.options is None:
+            raise SettingsError(
+                "Option prices are kept in the local database, which isn't set up."
+                f" Set {', '.join(_LOCAL)} in .env."
+            )
+        return self.options
+
+
+@contextmanager
+def open_databases(env: Mapping[str, str]) -> Iterator[Databases]:
+    """Connect to every database in use, saving each change as it's made."""
+    with connect(env) as main:
+        main.autocommit = True
+        if not uses_hosted(env):
+            yield Databases(main, main)
+        elif not has_local(env):
+            yield Databases(main, None, place(env))
+        else:
+            with connect_local(env) as options:
+                options.autocommit = True
+                yield Databases(main, options, place(env))
+
+
 def _local(env: Mapping[str, str]) -> str:
-    missing = [
-        name for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB") if not env.get(name)
-    ]
+    missing = [name for name in _LOCAL if not env.get(name)]
     if missing:
         raise SettingsError(f"Set {', '.join(missing)} in .env. See .env.example.")
     return make_conninfo(

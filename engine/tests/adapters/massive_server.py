@@ -1,16 +1,17 @@
 """A stand-in for Massive on this computer, giving SYNTHETIC prices near 100.
 
 It follows the public documentation: the key in a header, both ends of the range included, pages
-linked by `next_url`, and no prices outside the free plan's two years.
+linked by `next_url`, expired options listed only when asked for, and no prices outside the free
+plan's two years.
 """
 
 import json
 import threading
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from trade_engine.adapters.massive import MassiveSource
 from trade_engine.adapters.massive.client import Client
@@ -36,6 +37,21 @@ def bar(at: int) -> dict[str, object]:
 def has_trades(at: int) -> bool:
     """One minute in 17, on weekdays only."""
     return at // MINUTE % 17 == 0 and datetime.fromtimestamp(at / 1000, UTC).weekday() < 5
+
+
+def contract(name: str, expiry: date, kind: str, strike: int) -> dict[str, object]:
+    return {
+        "ticker": f"O:{name}{expiry:%y%m%d}{kind[0].upper()}{strike * 1000:08d}",
+        "underlying_ticker": name,
+        "contract_type": kind,
+        "expiration_date": expiry.isoformat(),
+        "strike_price": strike,
+        "shares_per_contract": 100,
+        "exercise_style": "american",
+    }
+
+
+STRIKES = range(90, 116)
 
 
 class SyntheticMassive:
@@ -82,6 +98,8 @@ class SyntheticMassive:
         if key != f"Bearer {KEY}":
             return 401, {"status": "ERROR"}
         parts = urlsplit(path)
+        if parts.path == "/v3/reference/options/contracts":
+            return self.list_options(parse_qs(parts.query))
         ticker, _, multiplier, timespan, first, last = parts.path.split("/")[4:]
         asked = parse_qs(parts.query)
         assert (multiplier, timespan) == ("1", "minute")
@@ -104,4 +122,21 @@ class SyntheticMassive:
         if len(times) > self.page:
             rest = f"{parts.path.rpartition('/')[0].rpartition('/')[0]}/{times[self.page]}/{last}"
             answer["next_url"] = f"https://api.massive.com{rest}?{parts.query}"
+        return 200, answer
+
+    def list_options(self, asked: dict[str, list[str]]) -> tuple[int, dict[str, object]]:
+        """In pages of 30, so that every list needs two."""
+        [name], [day] = asked["underlying_ticker"], asked["expiration_date"]
+        assert asked["limit"] == ["1000"]
+        expiry = date.fromisoformat(day)
+        found = []
+        past = expiry < datetime.now(UTC).date()
+        if name in ("QQQ", "SPY") and asked["expired"] == [str(past).lower()]:
+            found = [contract(name, expiry, kind, at) for kind in ("call", "put") for at in STRIKES]
+        start = int(asked.get("cursor", ["0"])[0])
+        answer: dict[str, object] = {"status": "OK", "results": found[start : start + 30]}
+        if start + 30 < len(found):
+            first = {name: values[0] for name, values in asked.items()}
+            query = urlencode(first | {"cursor": str(start + 30)})
+            answer["next_url"] = f"https://api.massive.com/v3/reference/options/contracts?{query}"
         return 200, answer
