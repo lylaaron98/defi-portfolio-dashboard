@@ -3,8 +3,11 @@ import "@testing-library/jest-dom";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-// There's no visitor in a test, unless it says so
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// There's no visitor in a test, unless it says so. Its cookies are the page's own
+vi.mock("next/headers", () => ({
+  headers: async () =>
+    new Headers({ cookie: typeof document === "undefined" ? "" : document.cookie }),
+}));
 
 vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),

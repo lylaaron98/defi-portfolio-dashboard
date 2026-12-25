@@ -5,6 +5,8 @@ import { DataTable } from "@/components/page/data-table";
 import { Figures } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
+import { demoTests } from "@/features/demo/lib/demo-books";
+import { NOT_SAVED } from "@/features/own-figures/components/entry-form";
 import { type PriceSymbol, SYMBOLS } from "@/features/prices/lib/chart-data";
 import { down, scaleFor } from "@/features/prices/lib/scale";
 import { ROUTES } from "@/lib/constants/routes";
@@ -22,7 +24,7 @@ import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { minuteEnd, OPENING_MINUTES, openingRange, volumeByPrice, vwap } from "../lib/levels";
-import { type Order, SHARES, standing } from "../lib/practice";
+import { type Order, PRACTICE, SHARES, standing, tradesFrom } from "../lib/practice";
 import type { Session } from "../lib/types";
 import classes from "./replay-page.module.css";
 
@@ -38,7 +40,7 @@ type Shown = (typeof SHOWN)[number];
 const TIMES = [60, 150, 240, 330].map((index) => ({ index, text: minuteEnd(index - 1) }));
 
 /** One day, a minute at a time. Everything here is worked out from `seen` alone. */
-function Replay({ session }: { session: Session }) {
+function Replay({ session, demo }: { session: Session; demo: boolean }) {
   const { minutes, before, symbol } = session;
   const last = minutes.length - 1;
   const [now, setNow] = useState(OPENING_MINUTES + 15);
@@ -46,6 +48,8 @@ function Replay({ session }: { session: Session }) {
   const [speed, setSpeed] = useState("10");
   const [shown, setShown] = useState<string[]>(["VWAP", "Volume by price", "Rule trades"]);
   const [orders, setOrders] = useState<Order[]>([]);
+  /** What became of the last trades kept in the demo. */
+  const [kept, setKept] = useState("");
   const running = playing && now < last;
   const has = (name: Shown) => shown.includes(name);
 
@@ -101,7 +105,16 @@ function Replay({ session }: { session: Session }) {
 
   const volumes = volumeByPrice(seen);
   const most = Math.max(...volumes.map(({ volume }) => volume));
-  const place = (side: Order["side"]) => setOrders((placed) => [...placed, { seen: now, side }]);
+  const place = (side: Order["side"]) => {
+    setKept("");
+    setOrders((placed) => [...placed, { seen: now, side }]);
+  };
+  /** Moves them to Trading in the demo account, so the same trades can't be kept twice. */
+  const keep = () => {
+    if (!demoTests.add("trades", tradesFrom(practice.fills, session))) return setKept(NOT_SAVED);
+    setOrders([]);
+    setKept(`Kept on Trading in the demo, under ${PRACTICE}.`);
+  };
 
   return (
     <>
@@ -231,12 +244,26 @@ function Replay({ session }: { session: Session }) {
           >
             Start over
           </Button>
+          {demo ? (
+            <Button
+              disabled={!practice.fills.length || practice.waiting || practice.holding !== 0}
+              onClick={keep}
+              radius="xl"
+              variant="light"
+            >
+              Keep in demo
+            </Button>
+          ) : null}
           <Text c="dimmed" role="status" size="sm">
-            {now >= last
-              ? "The day has ended."
-              : practice.waiting
-                ? "Your order fills when the next minute starts."
-                : "Practice only. Nothing is sent anywhere."}
+            {kept
+              ? kept
+              : now >= last
+                ? "The day has ended."
+                : practice.waiting
+                  ? "Your order fills when the next minute starts."
+                  : demo && practice.holding !== 0
+                    ? "Close your position to keep these trades in the demo."
+                    : "Practice only. Nothing is sent anywhere."}
           </Text>
         </div>
         <Figures
@@ -273,7 +300,14 @@ function Replay({ session }: { session: Session }) {
   );
 }
 
-export function ReplayPage({ session, source }: { session: Session; source: string | null }) {
+interface ReplayPageProps {
+  session: Session;
+  source: string | null;
+  /** True in the demo account, which can keep practice trades. */
+  demo?: boolean;
+}
+
+export function ReplayPage({ session, source, demo = false }: ReplayPageProps) {
   const router = useRouter();
   const [loading, load] = useTransition();
   const { symbol, day, days } = session;
@@ -312,7 +346,7 @@ export function ReplayPage({ session, source }: { session: Session; source: stri
           {loading ? "Opening that day" : ""}
         </Text>
       </Group>
-      <Replay key={`${symbol} ${day}`} session={session} />
+      <Replay demo={demo} key={`${symbol} ${day}`} session={session} />
     </Stack>
   );
 }

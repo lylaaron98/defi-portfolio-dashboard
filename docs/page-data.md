@@ -11,14 +11,15 @@ real source is built. News, Trading, Price data and Liquidity pools have real on
 | Options | `options` | Issue 7 for prices. An admin who has connected moomoo sees its prices instead. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
 | News | `news` | Built, for the owner's computer. See `news.md` |
-| Portfolio | `holdings` | Not connected yet. Wallet has the owner's balances |
+| Portfolio | `holdings`, for the Demo account | The Real account shows what you add. Wallet has the owner's balances |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools | `realPools`, or `pools` for samples | Built, for the owner's computer. It shows prices, trading and fees. See `price-sources.md` |
 | Swap | `pools` | Not connected yet. The engine estimates real swaps in the terminal. See `pool-tests.md` |
 
-Portfolio and Trading show your own figures instead once you add some. See `own-figures.md`.
+Money, holdings and tests are only made up in the Demo account. In the Real one, Portfolio and Trading show your own
+figures, and Loans says there are none. See `demo-account.md` and `own-figures.md`.
 
-Wallet has the owner's real balances on their computer, and its own samples anywhere else. See `wallet.md`.
+Wallet has the owner's real balances on their computer, and made-up ones in the Demo account. See `wallet.md`.
 Markets has real prices. See `app-prices.md`.
 
 ## Connecting a real source
@@ -38,4 +39,4 @@ Markets has real prices. See `app-prices.md`.
   and loan limits are worked out in each feature's `lib` folder and tested.
 - Replay works everything out from the minutes that have ended. A practice order fills at the start of
   the next minute.
-- Practice orders stay in the page. Nothing is sent or saved.
+- Practice orders stay in the page, unless you keep them in the Demo account. Nothing is sent.

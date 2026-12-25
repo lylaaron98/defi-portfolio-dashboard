@@ -17,13 +17,26 @@ import {
   toneOf,
   shortDollars,
 } from "@/lib/format";
-import { AddButton, useFiguresDialog } from "@/features/own-figures/components/add-figures";
+import { NothingYet } from "@/features/demo/components/nothing-yet";
+import { ResetDemo } from "@/features/demo/components/reset-demo";
+import { demoHoldings } from "@/features/demo/lib/demo-books";
+import {
+  AddButton,
+  type Asked,
+  useFiguresDialog,
+} from "@/features/own-figures/components/add-figures";
 import { Unreadable } from "@/features/own-figures/components/unreadable";
 import { textsOf } from "@/features/own-figures/lib/fields";
-import { type Figures as OwnFigures, useFigures } from "@/features/own-figures/lib/figures";
+import {
+  BookProvider,
+  type Figures as OwnFigures,
+  useFigures,
+} from "@/features/own-figures/lib/figures";
 import { gainOn, historyOf, holdingsFrom } from "@/features/own-figures/lib/own-pages";
-import { Button, Grid, SegmentedControl, Select, Stack, Text } from "@mantine/core";
-import { useState } from "react";
+import { dayAndYear } from "@/features/prices/lib/chart-data";
+import { sourceName } from "@/features/prices/lib/connection";
+import { Alert, Button, Grid, SegmentedControl, Select, Stack, Text } from "@mantine/core";
+import { useMemo, useState } from "react";
 import {
   dayChange,
   type Holding,
@@ -33,6 +46,7 @@ import {
   totalOf,
   worth,
 } from "../lib/holdings";
+import { atGenuine, type SharePrices } from "../lib/share-prices";
 
 const RANGES = [
   { value: "31", label: "1M" },
@@ -40,44 +54,117 @@ const RANGES = [
   { value: "366", label: "1Y" },
 ];
 
-interface PortfolioPageProps {
-  portfolio: Holdings;
-  source: string | null;
-}
+const ABOUT = "Everything you hold in one place, and how its value has changed.";
 
-/** The owner's own holdings once they've added any, and samples until then. Never both at once. */
-export function PortfolioPage({ portfolio, source }: PortfolioPageProps) {
+/** The owner's own holdings, or a word that there are none. Samples never show here. */
+export function RealPortfolio() {
   const figures = useFigures();
   const { ask, dialog } = useFiguresDialog(["holdings"]);
-  const own = figures?.holdings.length ? figures : null;
-
   return (
     <Stack gap="xl">
       <PageHead
-        source={own || !figures ? "what you’ve added" : source}
+        source={figures?.holdings.length ? "what you’ve added" : undefined}
         title="Portfolio"
         tools={
           figures ? (
             <AddButton onClick={() => ask({ kind: "holdings" })}>
-              {own ? "Add holdings" : "Add your own"}
+              {figures.holdings.length ? "Add holdings" : "Add your own"}
             </AddButton>
           ) : null
         }
       >
-        Everything you hold in one place, and how its value has changed.
+        {ABOUT}
       </PageHead>
       {!figures ? (
         <Unreadable />
-      ) : own ? (
-        <OwnPortfolio
-          figures={own}
-          onChange={(id) => {
-            const holding = own.holdings.find((each) => each.id === id)!;
-            ask({ kind: "holdings", id, texts: textsOf("holdings", holding) });
-          }}
+      ) : figures.holdings.length ? (
+        <OwnPortfolio figures={figures} onChange={(id) => ask(changing(figures, id))} />
+      ) : (
+        <NothingYet title="No holdings yet">
+          Add what you hold by typing it in or uploading a file, and your total shows here.
+        </NothingYet>
+      )}
+      {dialog}
+    </Stack>
+  );
+}
+
+const changing = ({ holdings }: OwnFigures, id: string): Asked => ({
+  kind: "holdings",
+  id,
+  texts: textsOf("holdings", holdings.find((each) => each.id === id)!),
+});
+
+interface DemoPortfolioProps {
+  start: OwnFigures;
+  /** How far each holding it starts with moved in the last day, in percent. */
+  moved: Record<string, number | null>;
+  /** Genuine share prices, where they may show. */
+  shares: SharePrices | null;
+  /** True when there should have been genuine prices. */
+  failed: boolean;
+}
+
+/** Made-up holdings to change freely. Nothing here reaches the owner's own. */
+export function DemoPortfolio({ start, moved, shares, failed }: DemoPortfolioProps) {
+  const book = useMemo(() => demoHoldings(start), [start]);
+  return (
+    <BookProvider value={book}>
+      <DemoHoldings failed={failed} moved={moved} shares={shares} start={start} />
+    </BookProvider>
+  );
+}
+
+function DemoHoldings({ start, moved, shares, failed }: DemoPortfolioProps) {
+  const figures = useFigures();
+  const { ask, dialog } = useFiguresDialog(["holdings"]);
+  const first = new Map(start.holdings.map((each) => [each.id, each.price]));
+  const holdings = atGenuine(
+    holdingsFrom(figures?.holdings ?? []).map((each) => ({
+      ...each,
+      // What's known about the last day only fits the price it came with
+      change: first.get(each.id) === each.price ? (moved[each.id] ?? null) : null,
+    })),
+    shares,
+  );
+
+  return (
+    <Stack gap="xl">
+      <PageHead
+        madeUp={
+          shares
+            ? `The holdings are made up. QQQ and SPY are at genuine prices from ${sourceName(shares.source)}, ${dayAndYear(shares.prices.QQQ.at)}. Every other price is made up.`
+            : undefined
+        }
+        source={null}
+        title="Portfolio"
+        tools={
+          figures ? (
+            <AddButton onClick={() => ask({ kind: "holdings" })}>Add holdings</AddButton>
+          ) : null
+        }
+      >
+        {ABOUT}
+      </PageHead>
+      <ResetDemo />
+      {failed ? (
+        <Alert
+          color="yellow"
+          radius="lg"
+          title="Genuine share prices can’t be read"
+          variant="light"
+        >
+          QQQ and SPY are at made-up prices until they can.
+        </Alert>
+      ) : null}
+      {figures ? (
+        <DemoFigures
+          history={historyOf(figures)}
+          holdings={holdings}
+          onChange={(id) => ask(changing(figures, id))}
         />
       ) : (
-        <SamplePortfolio {...portfolio} />
+        <Unreadable />
       )}
       {dialog}
     </Stack>
@@ -104,6 +191,21 @@ function ValueChart({ days }: { days: Holdings["history"] }) {
     />
   );
 }
+
+const changeColumn = (onChange: (id: string) => void): Column<Holding> => ({
+  name: "Change",
+  show: ({ id, name }) => (
+    <Button
+      aria-label={`Change ${name}`}
+      onClick={() => onChange(id)}
+      radius="xl"
+      size="compact-sm"
+      variant="light"
+    >
+      Change
+    </Button>
+  ),
+});
 
 function OwnPortfolio({
   figures,
@@ -169,36 +271,32 @@ function OwnPortfolio({
           },
         ]}
         holdings={holdings}
-        last={{
-          name: "Change",
-          show: ({ id, name }) => (
-            <Button
-              aria-label={`Change ${name}`}
-              onClick={() => onChange(id)}
-              radius="xl"
-              size="compact-sm"
-              variant="light"
-            >
-              Change
-            </Button>
-          ),
-        }}
+        last={changeColumn(onChange)}
       />
     </>
   );
 }
 
-function SamplePortfolio({ holdings, history }: Holdings) {
+function DemoFigures({
+  holdings,
+  history,
+  onChange,
+}: Holdings & { onChange: (id: string) => void }) {
   const [range, setRange] = useState("183");
 
   const total = totalOf(holdings);
   const today = cents(holdings.reduce((sum, holding) => sum + (dayChange(holding) ?? 0), 0));
-  const days = history.slice(-Number(range));
-  const change = cents(days[days.length - 1].total - days[0].total);
+  // The last point is now, at the latest prices
+  const days = history
+    .slice(-Number(range))
+    .map((each, index, all) => (index === all.length - 1 ? { ...each, total } : each));
+  const from = days[0];
+  const change = from ? cents(total - from.total) : 0;
 
   return (
     <>
       <Panel
+        note="It also moves when you add, change or remove a holding."
         title="Total value"
         tools={
           <SegmentedControl
@@ -215,23 +313,27 @@ function SamplePortfolio({ holdings, history }: Holdings) {
             {
               label: "Now",
               value: dollars(total),
-              note: unpricedNote(holdings, "token"),
+              note: unpricedNote(holdings, "holding"),
             },
             {
               label: "Since yesterday",
               value: signedDollars(today),
               tone: toneOf(today),
-              note: signedPercent((today / (total - today)) * 100),
+              note: total === today ? undefined : signedPercent((today / (total - today)) * 100),
             },
-            {
-              label: `Since ${fullDay(days[0].day)}`,
-              value: signedDollars(change),
-              tone: toneOf(change),
-              note: signedPercent((change / days[0].total) * 100),
-            },
+            ...(from
+              ? [
+                  {
+                    label: `Since ${fullDay(from.day)}`,
+                    value: signedDollars(change),
+                    tone: toneOf(change),
+                    note: from.total ? signedPercent((change / from.total) * 100) : undefined,
+                  },
+                ]
+              : []),
           ]}
         />
-        <ValueChart days={days} />
+        {days.length > 1 ? <ValueChart days={days} /> : null}
       </Panel>
 
       <Breakdown
@@ -245,6 +347,7 @@ function SamplePortfolio({ holdings, history }: Holdings) {
           },
         ]}
         holdings={holdings}
+        last={changeColumn(onChange)}
       />
     </>
   );

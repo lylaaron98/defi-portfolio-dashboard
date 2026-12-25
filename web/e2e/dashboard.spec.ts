@@ -242,6 +242,75 @@ test("a page's tabs have their own addresses, and the back button returns to the
   await expect(page.getByRole("heading", { name: "QQQ against SPY" })).toBeVisible();
 });
 
+for (const path of ["portfolio", "trading", "wallet", "loans", "vaults", "liquidity-pools"]) {
+  test(`the real account's ${path} page fits every screen`, async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "account-in-use", value: "real", url: baseURL! }]);
+    await page.goto(`/dashboard/${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Real", exact: true })).toBeChecked();
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+    }
+  });
+}
+
+test("the account switch changes every page, and a demo reset leaves the real one", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const use = (name: string) =>
+    page.getByRole("radiogroup", { name: "Account in use" }).getByText(name).click();
+  const amountOf = async (text: string) => {
+    await page.getByRole("textbox", { name: /^Amount/ }).fill(text);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  };
+
+  await page.goto("/dashboard/portfolio");
+  await use("Real");
+  await expect(page.getByText("No holdings yet")).toBeVisible();
+  await page.getByRole("button", { name: "Add your own" }).click();
+  await page.getByRole("textbox", { name: /^Name/ }).fill("MINE");
+  await page.getByRole("combobox", { name: /^Kind/ }).click();
+  await page.getByRole("option", { name: "Cash" }).click();
+  await page.getByRole("textbox", { name: /^Price each/ }).fill("1");
+  await amountOf("77");
+  await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
+
+  await use("Demo");
+  await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change MINE" })).toBeHidden();
+  const total = page.getByText("Now", { exact: true }).locator("xpath=following-sibling::*[1]");
+  const start = await total.textContent();
+  await page.getByRole("button", { name: "Change US dollars" }).click();
+  await amountOf("5");
+  await expect(total).not.toHaveText(start!);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Reset demo" })).toBeEnabled();
+  await expect(total).not.toHaveText(start!);
+
+  // A page fetched ahead for the other account isn't shown
+  const menu = page.locator("aside");
+  await menu.getByRole("link", { name: "Crypto" }).click();
+  await menu.getByRole("link", { name: "Loans" }).click();
+  await expect(page.getByRole("heading", { name: "All loans" })).toBeVisible();
+  await use("Real");
+  await expect(page.getByText("No loans here yet")).toBeVisible();
+  await menu.getByRole("link", { name: "Portfolio" }).click();
+  await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
+  await use("Demo");
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await page.getByRole("button", { name: "Yes, reset the demo" }).click();
+  await expect(total).toHaveText(start!);
+  await use("Real");
+  await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a trade opens the day it was made on", async ({ page }) => {
   await page.goto("/dashboard/trading");
   await page
