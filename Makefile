@@ -1,4 +1,4 @@
-.PHONY: setup check format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule web-check
+.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -35,6 +35,9 @@ check-prices: ## List every gap and odd price in what's stored, apart from optio
 
 check-options: ## The same for options, held up against their share's prices
 	@cd engine && $(RUN) python -m trade_engine check-options
+
+check-costs: ## Check your fee settings, and show what example trades would cost
+	@cd engine && $(RUN) python -m trade_engine check-costs
 
 rebuild: ## Make the price table again from the original downloads
 	cd engine && $(RUN) python -m trade_engine rebuild

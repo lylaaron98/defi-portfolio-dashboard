@@ -8,7 +8,7 @@ from trade_engine.__main__ import main
 from trade_engine.private import EXAMPLES, private_file
 from trade_engine.settings import PRIVATE_DIR, REPOSITORY, SettingsError, load_settings
 
-FILES = ["account.toml", "wallets.toml", "rules/example.py"]
+FILES = ["account.toml", "costs.toml", "wallets.toml", "rules/example.py"]
 
 
 @pytest.mark.parametrize("inside", ["", "private", "docs/../data/private"])

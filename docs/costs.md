@@ -1,0 +1,53 @@
+# Fees and the gap
+
+Every made-up trade pays the broker's fees and half the gap between bid and ask. Without them, a trading
+rule can look profitable when it isn't.
+
+## Your settings
+
+Copy `account.toml` and `costs.toml` from `engine/private-example` into your
+[private folder](backups.md#your-private-folder), and put your own figures there. Never add an account
+number. The ones in the repository are made up and match no broker.
+
+Then run `make check-costs`. It names any mistake in the files, and shows the gap and each fee on example
+trades, so you can compare them with your broker's own order screen. Without `make`, run this in the `engine`
+folder: `uv run --locked --env-file ../.env python -m trade_engine check-costs`
+
+Everything is in US dollars, and percentages are written as `8` for 8%.
+
+| In a fee | What it means |
+| --- | --- |
+| `per` and `rate` | `rate` is charged for each `"share"` or `"contract"`, for each `"order"`, or for each `"dollar"` of the trade's value |
+| `side` | `"buy"` or `"sell"`. Leave it out for both |
+| `minimum`, `maximum` | The least and most for one order |
+| `maximum_percent` | The most, as a percentage of the trade's value. If a small trade meets both this and the minimum, the minimum is charged |
+| `price_from`, `price_below` | Charges it only at prices from the first up to, but not including, the second. For commissions that depend on an option's price |
+| `taxed` | `true` if sales tax is added to it, at `tax_percent` |
+
+## The gap
+
+Stored prices are trades, not quotes, so the gap around them is an assumption. `amount` and `percent` give
+the whole distance from bid to ask, and the larger one counts. You pay half when you buy and half when you
+sell. Shares have one gap. Options have a narrow and a wide one, and every option test runs twice.
+
+- Buying never costs less than the last trade, and selling never earns more. Part of a cent goes against you.
+- A real bid and ask from the same minute is used instead of the assumed gap. If it's better than the last
+  trade, the last trade's price is used, so a test never gains from the difference.
+- An option with no trade in the minute can't be bought or sold, and the attempt is kept with its reason.
+
+## What it leaves out
+
+- Today's fees are used for every past date, so a result shows what the rule would cost now.
+- Commissions that fall as you trade more in a month aren't worked out. Put in the rate for your usual level.
+- An order fills in one go at one price, however large it is.
+- Fees for holding, borrowing, changing currency and exercising an option aren't included.
+
+## Using it
+
+`trade_books(costs, instruments)` in `engine/src/trade_engine/fills.py` gives one `TradeBook` for shares, or a
+narrow and a wide one if there's any option. `fill` takes an order and the minute to fill it in, which can't
+have begun before the decision. It gives a `Fill` or a `Missed`, and keeps both in `attempts`.
+
+A `Fill` has `price`, `gap_cost` and `fee`, which match the columns of `engine.run_trade`. The gap is already
+in the price, and the fee isn't. Missed attempts have no table yet. Issue 15 saves the results, and needs to
+save those too.

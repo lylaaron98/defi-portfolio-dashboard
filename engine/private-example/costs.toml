@@ -1,0 +1,64 @@
+# SYNTHETIC: made-up figures, not any broker's prices. Copy this file to your private folder and put
+# your own there. Never add an account number. docs/costs.md explains each setting.
+# Amounts are in US dollars. Percentages are written as 8 for 8%.
+
+# Sales tax, charged on each fee marked `taxed = true`.
+tax_percent = 8
+
+# The whole distance from bid to ask, as an amount or a percentage of the price, whichever is more.
+# You pay half of it when you buy and half when you sell.
+[gap.share]
+amount = 0.02
+percent = 0
+
+# Every option test runs twice, once with each of these.
+[gap.option.narrow]
+amount = 0.02
+percent = 1
+
+[gap.option.wide]
+amount = 0.10
+percent = 6
+
+# One section for each line of your broker's price list.
+[[share_fee]]
+name = "Commission"
+per = "share"
+rate = 0.01
+minimum = 2
+maximum_percent = 3
+taxed = true
+
+[[share_fee]]
+name = "Regulator's fee"
+per = "dollar"
+rate = 0.00001
+minimum = 0.01
+side = "sell"
+
+[[option_fee]]
+name = "Commission, cheap contracts"
+per = "contract"
+rate = 0.40
+minimum = 2
+price_below = 0.10
+taxed = true
+
+[[option_fee]]
+name = "Commission"
+per = "contract"
+rate = 0.80
+minimum = 2
+price_from = 0.10
+taxed = true
+
+[[option_fee]]
+name = "Platform fee"
+per = "order"
+rate = 0.50
+taxed = true
+
+[[option_fee]]
+name = "Clearing fee"
+per = "contract"
+rate = 0.03
