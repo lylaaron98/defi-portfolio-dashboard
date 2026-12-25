@@ -137,6 +137,25 @@ def instruments_checked(
     return [instrument for instrument in found if isinstance(instrument, Option) == options]
 
 
+def stored_days(
+    connection: psycopg.Connection, instruments: Sequence[Instrument], source: str
+) -> tuple[date, date] | None:
+    """The first and last day with a price for any of these, or None if there are none."""
+    if not instruments:
+        return None
+    row = connection.execute(
+        "SELECT min(starts_at), max(starts_at) FROM engine.price"
+        " JOIN engine.instrument ON instrument.id = instrument_id"
+        " WHERE name = ANY(%s) AND source = %s AND kind = 'trade' AND seconds = 60",
+        ([instrument.id for instrument in instruments], source),
+    ).fetchone()
+    if row is None or row[0] is None:
+        return None
+    zone = time_zone(instruments[0])
+    first, last = (moment.astimezone(zone).date() for moment in row)
+    return first, last
+
+
 def check_prices(connection: psycopg.Connection, source: str) -> Iterator[DayReport]:
     """Every day of everything but options, which need their share's prices too."""
     for instrument in instruments_checked(connection, source, options=False):

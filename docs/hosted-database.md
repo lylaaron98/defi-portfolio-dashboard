@@ -29,6 +29,7 @@ but `make rebuild` fills whichever ones are in use from your [original downloads
 - Share prices and results go in the hosted database. Option and crypto prices are too big for the free
   plan, so they always go in the local one. For those, fill in the `POSTGRES_` settings too and run
   `make up` and `make migrate`. Everything else works without them.
+- Each saved result takes room too, mostly for its trades. See [results.md](results.md).
 - `make rebuild` and `make delete-source` cover both databases.
 - The connection is always encrypted, and the engine checks the server's certificate. An address
   that asks for less doesn't change that.

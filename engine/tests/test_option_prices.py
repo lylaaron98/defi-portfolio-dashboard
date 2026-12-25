@@ -114,10 +114,12 @@ def test_the_command_tests_an_option_rule_with_both_gaps(
     shown = []
     for _ in range(2):
         assert main(["simulate", "example_options"]) == 0
-        shown.append(capsys.readouterr().out)
+        # Only the result's number differs.
+        shown.append(re.sub(r"Result \d+", "Result", capsys.readouterr().out))
     assert shown[0] == shown[1]
-    assert re.findall(r"With the (\w+) gap, which is an estimate", shown[0]) == ["narrow", "wide"]
-    assert len(re.findall(r"Bought [1-9]\d* times", shown[0])) == 2
+    assert "Both are estimates" in shown[0]
+    assert re.search(r"Narrow gap +Wide gap\n", shown[0])
+    assert re.search(r"Finished trades +[1-9]\d* +[1-9]\d*\n", shown[0])
     assert "These prices are made up" in shown[0]
     # Nothing that shows how much is in the account.
     assert "10,000" not in shown[0]

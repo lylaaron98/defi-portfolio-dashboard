@@ -242,8 +242,9 @@ export function apart(names: { name: string; top: number }[], gap = 6) {
 
 /** A few evenly spaced names under a chart, kept clear of its two ends. */
 export function spread(count: number, name: (index: number) => string, places = 5) {
-  return Array.from({ length: places }, (_, place) => {
-    const index = Math.round(((place + 0.5) / places) * (count - 1));
-    return { index, text: name(index) };
-  });
+  const indexes = Array.from({ length: places }, (_, place) =>
+    Math.round(((place + 0.5) / places) * (count - 1)),
+  );
+  // A short chart has fewer places than names
+  return [...new Set(indexes)].map((index) => ({ index, text: name(index) }));
 }

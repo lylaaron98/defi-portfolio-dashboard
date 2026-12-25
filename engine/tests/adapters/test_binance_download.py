@@ -80,9 +80,37 @@ def test_gaps_are_listed_and_the_test_rule_runs_on_the_days_without_one(
 ) -> None:
     gap = frozenset(datetime(2025, 12, 31, 5, minute, tzinfo=UTC) for minute in range(10, 13))
     use(SyntheticBinance(missing=gap), monkeypatch, days=5)
-    # Crypto needs the local database only, so the hosted one can sleep.
-    monkeypatch.setattr("trade_engine.database.connect", refuse)
-    monkeypatch.setattr(commands, "connect", refuse)
+    hosted, local = hosted_and_local
+    # Prices need the local database only, so the hosted one can sleep.
+    with monkeypatch.context() as sleeping:
+        sleeping.setattr("trade_engine.database.connect", refuse)
+        sleeping.setattr(commands, "connect", refuse)
+        download_and_check(capsys)
+
+    # The last two of the five days are kept for a final check.
+    assert commands.main(["simulate", "example", "--source", "binance"]) == 0
+    shown = capsys.readouterr().out
+    assert "pair:BTC:USDT, practice dates 2025-12-29 to 2025-12-30, 2 days" in shown
+    assert "2025-12-31: The data check found a gap or mistake." in shown
+    # Results are saved with the others, and the prices stay where they were.
+    saved = hosted.execute("SELECT id, trades FROM engine.run ORDER BY id").fetchall()
+    assert len(saved) == 2
+    assert all(trades for _, trades in saved)
+    assert local.execute("SELECT count(*) FROM engine.run").fetchone() == (0,)
+    assert stored(hosted) == {}
+
+    # Each one still adds up from its trades here and its prices there, fractions of a coin too.
+    for number, _ in saved:
+        assert commands.main(["result", str(number), "--trades"]) == 0
+        shown = capsys.readouterr().out
+        assert "every price it used is still stored and the same" in shown
+        assert re.search(r"^1\. \d+\.\d+ of pair:(BTC|ETH):USDT:", shown, re.MULTILINE)
+    local.execute("UPDATE engine.price SET close = close + 1, high = high + 1")
+    assert commands.main(["result", str(saved[0][0])]) == 1
+    assert "This result no longer adds up" in capsys.readouterr().out
+
+
+def download_and_check(capsys: pytest.CaptureFixture[str]) -> None:
     assert commands.main(["download", "--source", "binance"]) == 0
     capsys.readouterr()
 
@@ -91,13 +119,6 @@ def test_gaps_are_listed_and_the_test_rule_runs_on_the_days_without_one(
     assert "pair:ETH:USDT: 2025-12-29 to 2026-01-02, 5 days checked." in shown
     assert "7,197 minutes stored, of 7,200 the market was open for." in shown
     assert "2025-12-31: 3 missing, unexplained" in shown
-
-    assert commands.main(["simulate", "example", "--source", "binance"]) == 0
-    shown = capsys.readouterr().out
-    assert "pair:BTC:USDT, 2025-12-29 to 2026-01-02, 4 days:" in shown
-    [eth] = re.findall(r"pair:ETH:USDT,.*?Fingerprint", shown, re.DOTALL)
-    assert "Left out 2025-12-31: The data check found a gap or mistake." in eth
-    assert re.search(r"Bought [1-9]\d* times and sold [1-9]\d* times", eth)
 
 
 def refuse(*_: object) -> None:

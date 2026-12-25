@@ -87,6 +87,17 @@ class Flag:
     reason: str
 
 
+@dataclass(frozen=True, slots=True)
+class Day:
+    """How the whole account did in one session, with what's held at its last price."""
+
+    day: date
+    worth: Decimal
+    """When the session ended."""
+    fall: Decimal
+    """The furthest it was below its highest point so far, at the end of any minute."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Result:
     simulator: str
@@ -109,6 +120,7 @@ class Result:
     attempts: tuple[Fill | Missed, ...]
     refused: tuple[Refused, ...]
     stopped_days: tuple[date, ...]
+    days: tuple[Day, ...]
     settled: tuple[Settled, ...]
     flags: tuple[Flag, ...]
 
@@ -154,6 +166,7 @@ class Trader:
         self.to_settle: Settled | None = None
         self.settled: list[Settled] = []
         self.flags: list[Flag] = []
+        self.days: list[Day] = []
         self.first: Price | None = None
         self.last: Price | None = None
         self._test = test
@@ -164,6 +177,7 @@ class Trader:
         self._second_run = second_run
         self._waiting: Order | None = None
         self._expected: Fill | None = None
+        self._highest = test.account.starting_cash
 
     def order_for(self, price: Price) -> Fill | None:
         """The order to carry out in this minute, with the price and fee it should come to."""
@@ -217,9 +231,18 @@ class Trader:
         answer = self._run.decide(price, holding=holding)
         self._second_run.check(price, holding, answer)
 
-        self.gate.update(session.day, self.balance.cash + self._worth(price, session))
+        worth = self.balance.cash + self._worth(price, session)
+        self.gate.update(session.day, worth)
+        self._keep_day(session.day, worth)
         if not self._waiting:
             self._act(answer, price, session)
+
+    def _keep_day(self, day: date, worth: Decimal) -> None:
+        self._highest = max(self._highest, worth)
+        fall = self._highest - worth
+        if self.days and self.days[-1].day == day:
+            fall = max(fall, self.days.pop().fall)
+        self.days.append(Day(day, worth, fall))
 
     def finish(self, balance: Balance) -> None:
         """Call this last, with the simulator's own account."""
@@ -344,6 +367,7 @@ def simulate(simulator: Simulator, test: Test, kind: type[Trader] = Trader) -> R
         attempts=tuple(trader.book.attempts),
         refused=tuple(trader.refused),
         stopped_days=tuple(trader.gate.stopped_days),
+        days=tuple(trader.days),
         settled=tuple(trader.settled),
         flags=tuple(trader.flags),
     )

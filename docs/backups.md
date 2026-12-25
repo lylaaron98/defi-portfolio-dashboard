@@ -50,7 +50,8 @@ For Google Drive:
 The engine only sees a folder. It never signs in to Google or needs a key.
 
 A backup of two years of QQQ and SPY shares and one month of their options should be under 200 MB. That's an
-estimate from made-up prices, so seven are about 1.4 GB. Google's free 15 GB is shared with Gmail and
+estimate from made-up prices, so seven are about 1.4 GB. Two years of ETH and BTC add about 175 MB to each,
+or 1.2 GB for seven. Google's free 15 GB is shared with Gmail and
 Photos, and [files in Drive's trash count too](https://support.google.com/drive/answer/9312312). Empty
 the trash now and then, because each removed backup goes there.
 

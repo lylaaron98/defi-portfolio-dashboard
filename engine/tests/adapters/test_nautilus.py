@@ -158,8 +158,10 @@ def test_the_command_tests_a_rule_on_the_stored_prices(
     for _ in range(2):
         assert main(["simulate", "example"]) == 0
         shown.append(capsys.readouterr().out)
-    assert shown[0] == shown[1]
-    assert re.search(r"Bought [1-9]\d* times", shown[0])
+    # Only the result's number differs.
+    first, second = (re.sub(r"Result \d+", "Result", text) for text in shown)
+    assert first == second
+    assert re.search(r"Finished trades +[1-9]", first)
     assert "These prices are made up" in shown[0]
     assert "The account and fees are made-up examples" in shown[0]
     # Nothing that shows how much is in the account.

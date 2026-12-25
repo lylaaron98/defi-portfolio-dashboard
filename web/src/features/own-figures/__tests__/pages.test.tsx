@@ -61,7 +61,7 @@ it("swaps the sample portfolio for a holding typed in, then changes and removes 
 });
 
 it("shows an uploaded file's lines and problems before saving any of them", async () => {
-  show(await TradingRoute());
+  show(await TradingRoute({ searchParams: Promise.resolve({}) }));
   await click("Add your own");
   await userEvent.click(await screen.findByRole("radio", { name: "Upload a file" }));
   const head =
@@ -83,7 +83,7 @@ it("shows an uploaded file's lines and problems before saving any of them", asyn
 });
 
 it("says a new simulation can't run by itself yet", async () => {
-  show(await TradingRoute());
+  show(await TradingRoute({ searchParams: Promise.resolve({}) }));
   await click("Add your own");
   await fill(/^Simulation/, "Mine");
   await click("Save");
