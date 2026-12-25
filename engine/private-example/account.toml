@@ -3,3 +3,12 @@
 
 currency = "USD"
 starting_cash = 10000
+
+# About how much each purchase is for. The simulator buys as many whole shares as this covers.
+trade_size = 2000
+
+# The safety gate checks these before every trade, whatever the rule asks for. A purchase above
+# `largest_trade` is refused. Once the account is down by `daily_loss_limit` since the last session
+# ended, it sells what's held and buys nothing more that day.
+largest_trade = 2500
+daily_loss_limit = 100

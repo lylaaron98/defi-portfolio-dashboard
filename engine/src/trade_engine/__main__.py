@@ -4,6 +4,7 @@ import argparse
 import os
 import sys
 import threading
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, date, datetime
@@ -18,6 +19,7 @@ from trade_engine.adapters import (
     NEWS_SOURCES,
     PRICE_SOURCE,
     READERS,
+    SIMULATOR,
     chosen_live_source,
     chosen_source,
     open_live_source,
@@ -39,6 +41,7 @@ from trade_engine.backups import (
     restore_backup,
 )
 from trade_engine.costs import (
+    CostError,
     Costs,
     GapSize,
     Side,
@@ -47,7 +50,13 @@ from trade_engine.costs import (
     total,
     units,
 )
-from trade_engine.data_check import DayReport, check_options, check_prices
+from trade_engine.data_check import (
+    DayReport,
+    check_options,
+    check_prices,
+    checked_days,
+    instruments_checked,
+)
 from trade_engine.data_report import (
     Summary,
     comparison,
@@ -74,6 +83,7 @@ from trade_engine.downloads import (
     still_needed,
     stored,
 )
+from trade_engine.fills import Missed
 from trade_engine.instruments import Instrument, InstrumentError, Option, OptionType, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
@@ -93,6 +103,7 @@ from trade_engine.rule import Action
 from trade_engine.rule_files import RuleError, decisions, load_rule
 from trade_engine.server import PriceServer
 from trade_engine.settings import PRIVATE_DIR, Settings, SettingsError, load_settings
+from trade_engine.simulator import Result, SimulatorError, Test, simulate
 from trade_engine.sources import (
     RebuildError,
     Rebuilt,
@@ -101,6 +112,7 @@ from trade_engine.sources import (
     rebuild,
     sources_with_prices,
 )
+from trade_engine.usable_days import UsableDays
 
 
 def main(arguments: Sequence[str] = ()) -> int:
@@ -118,6 +130,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     restore.add_argument("backup", nargs="?", help="its file name, or nothing for the newest")
     rule = commands.add_parser("check-rule", help="see if a trading rule can be used")
     rule.add_argument("rule", help="its file name in your private folder's rules, without .py")
+    test = commands.add_parser("simulate", help="test a trading rule on the stored share prices")
+    test.add_argument("rule", help="its file name in your private folder's rules, without .py")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
     commands.add_parser("check-costs", help="check your fee settings, with example trades")
@@ -145,10 +159,10 @@ def main(arguments: Sequence[str] = ()) -> int:
                 missing = "" if settings.private_folder.is_dir() else ", which isn't there"
                 _say(f"Your own files come from {settings.private_folder}{missing}.")
             return 0
-        if chosen.command == "check-costs":
-            return _check_costs(settings)
         if chosen.command == "check-rule":
             return _check_rule(settings, chosen.rule)
+        if chosen.command == "check-costs":
+            return _check_costs(settings)
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
         if chosen.command == "serve":
@@ -171,6 +185,10 @@ def main(arguments: Sequence[str] = ()) -> int:
             with open_databases(os.environ) as databases:
                 name = chosen_source(os.environ).name
                 return _show_check("options", name, check_options(databases, name))
+        if chosen.command == "simulate":
+            with connect(os.environ) as connection:
+                connection.read_only = True
+                return _simulate(connection, settings, chosen.rule)
         store = open_store(os.environ)
         if chosen.command == "download":
             source = open_source(os.environ)
@@ -193,6 +211,8 @@ def main(arguments: Sequence[str] = ()) -> int:
         SettingsError,
         BackupError,
         RuleError,
+        CostError,
+        SimulatorError,
         InstrumentError,
         LiveError,
         PriceError,
@@ -328,6 +348,55 @@ def _check_rule(settings: Settings, name: str) -> int:
     _say(f"Its answers on {len(prices):,} made-up prices: BUY {buys}, SELL {len(asked) - buys}.")
     _say("That shows it runs, not whether it's any good.")
     return 0
+
+
+def _simulate(connection: psycopg.Connection, settings: Settings, name: str) -> int:
+    rule = load_rule(settings, name)
+    account, costs = load_account(settings), load_costs(settings)
+    simulator = SIMULATOR()
+    source = chosen_source(os.environ).name
+    found = instruments_checked(connection, source, options=False)
+    shares = [instrument for instrument in found if isinstance(instrument, Share)]
+    if not shares:
+        _say(f"No share prices from {source} are stored. Run `make download` first.")
+        return 1
+    _say(f"Testing the rule {name}, version {rule.version}, with {simulator.name}.")
+    _say(f"Prices from {source}. Each share starts with the whole account.")
+    if source == MADE_UP_SOURCE:
+        _say("These prices are made up, so the result says nothing about the rule.")
+    if settings.private_folder is None:
+        _say(f"The account and fees are made-up examples, because {PRIVATE_DIR} isn't set.")
+    for share in shares:
+        days = UsableDays(checked_days(connection, source, share))
+        test = Test(
+            rule=rule, instrument=share, source=source, prices=days, account=account, costs=costs
+        )
+        _show_result(simulate(simulator, test), days)
+    _say("Every answer was the same when the rule ran again with later prices out of reach.")
+    return 0
+
+
+def _show_result(result: Result, days: UsableDays) -> None:
+    fills = result.fills
+    buys = sum(fill.order.side is Side.BUY for fill in fills)
+    _say(f"{result.instrument.id}, {days.used[0]} to {days.used[-1]}, {len(days.used)} days:")
+    _say(f"  Bought {buys:,} times and sold {len(fills) - buys:,} times")
+    if fills:
+        # An account that runs out of money stops trading long before the prices end.
+        _say(f"  First traded {fills[0].minute:%Y-%m-%d}, and last {fills[-1].minute:%Y-%m-%d}")
+    _say(f"  Fees: {sum((fill.fee for fill in fills), Decimal(0)):,.2f}")
+    _say(f"  Gap: {sum((fill.gap_cost for fill in fills), Decimal(0)):,.2f}")
+    _say(f"  Profit after both: {result.profit:,.2f}")
+    if result.held:
+        _say(f"  Still holding {result.held}, counted at the last price of {result.last_price}")
+    _say(f"  Days stopped by the loss limit: {len(result.stopped_days)}")
+    reasons = [refused.reason for refused in result.refused]
+    reasons += [missed.reason for missed in result.attempts if isinstance(missed, Missed)]
+    for reason, times in sorted(Counter(reasons).items()):
+        _say(f"  Not traded, {times:,} times: {reason}")
+    for left_out in days.left_out:
+        _say(f"  Left out {left_out.day}: {left_out.reason}")
+    _say(f"  Fingerprint: {result.fingerprint}")
 
 
 def _show_check(what: str, source: str, reports: Iterable[DayReport]) -> int:

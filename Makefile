@@ -1,13 +1,13 @@
-.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule web-check
+.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule simulate web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
 
 setup: ## Install the engine and its tools
-	cd engine && uv sync --locked
+	cd engine && uv sync --locked --group simulator
 
 check: ## Everything the engine check runs on a pull request. Needs `make up` first
-	cd engine && $(RUN) ruff check . && $(RUN) ruff format --check . && $(RUN) mypy && $(RUN) pytest
+	cd engine && $(RUN) ruff check . && $(RUN) ruff format --check . && $(RUN) --group simulator mypy && $(RUN) --group simulator pytest
 
 format: ## Tidy the engine code
 	cd engine && $(RUN) ruff check --fix . && $(RUN) ruff format .
@@ -67,6 +67,10 @@ restore: ## Put a backup into an empty setup: make restore, or make restore BACK
 check-rule: ## See if a trading rule can be used: make check-rule RULE=name
 	@test -n "$(RULE)" || { echo "Name the rule: make check-rule RULE=example"; exit 1; }
 	@cd engine && $(RUN) python -m trade_engine check-rule "$(RULE)"
+
+simulate: ## Test a trading rule on the stored share prices: make simulate RULE=name
+	@test -n "$(RULE)" || { echo "Name the rule: make simulate RULE=example"; exit 1; }
+	@docker compose run --rm --build simulator simulate "$(RULE)"
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit

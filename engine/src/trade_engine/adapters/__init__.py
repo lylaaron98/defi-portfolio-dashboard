@@ -7,6 +7,7 @@ from trade_engine.adapters.federal_reserve import FederalReserve
 from trade_engine.adapters.labor_statistics import LaborStatistics
 from trade_engine.adapters.massive import MassiveSource
 from trade_engine.adapters.moomoo import MoomooLive
+from trade_engine.adapters.nautilus import NautilusSimulator
 from trade_engine.adapters.sample import SampleSource
 from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
@@ -14,6 +15,7 @@ from trade_engine.live import LiveSource
 from trade_engine.news import NewsSource
 from trade_engine.price_source import PriceSource, Reader
 from trade_engine.settings import SettingsError
+from trade_engine.simulator import Simulator
 
 PRICE_SOURCE = "PRICE_SOURCE"
 LIVE_SOURCE = "LIVE_SOURCE"
@@ -33,6 +35,9 @@ LIVE_SOURCES: Mapping[str, type[LiveSource]] = {source.name: source for source i
 NEWS_SOURCES: tuple[type[NewsSource], ...] = (FederalReserve, LaborStatistics, Edgar)
 
 ALERTS: type[AlertChannel] = Telegram
+
+# What tests trading rules. Another one that follows `Simulator` can take its place here.
+SIMULATOR: type[Simulator] = NautilusSimulator
 
 # One for each source whose originals the engine can read, whichever source is chosen.
 READERS: Mapping[str, Reader] = {name: source.read for name, source in SOURCES.items()}
