@@ -14,6 +14,12 @@ export function useTab<Page extends TabbedPage>(page: Page): TabOf<Page> {
   return (tabs.find(({ id }) => id === asked) ?? tabs[0]).id as TabOf<Page>;
 }
 
+/** Moves to another part of the page from inside one, starting at its top. */
+export function openTab<Page extends TabbedPage>(page: Page, id: TabOf<Page>) {
+  window.history.pushState(null, "", tabAddress(page, id, window.location.search));
+  document.documentElement.scrollTop = 0;
+}
+
 interface SubPagesProps<Page extends TabbedPage> {
   page: Page;
   label: string;
@@ -30,6 +36,7 @@ export function SubPages<Page extends TabbedPage>({ page, label, parts }: SubPag
   const list = useRef<HTMLDivElement>(null);
   const tabs = (TABS[page] as readonly Tab[]).filter(({ id }) => parts[id as TabOf<Page>] !== null);
   const asked = useTab(page);
+  const now = useSearchParams().toString();
   const current = tabs.some(({ id }) => id === asked) ? asked : tabs[0].id;
   const [opened, setOpened] = useState([current]);
   if (!opened.includes(current)) setOpened([...opened, current]);
@@ -47,7 +54,7 @@ export function SubPages<Page extends TabbedPage>({ page, label, parts }: SubPag
     // Leaves opening in a new tab or window to the browser
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (id !== current) window.history.pushState(null, "", tabAddress(page, id));
+    if (id !== current) window.history.pushState(null, "", tabAddress(page, id, now));
   };
 
   return (
@@ -59,7 +66,7 @@ export function SubPages<Page extends TabbedPage>({ page, label, parts }: SubPag
               aria-current={id === current ? "page" : undefined}
               className={classes.tab}
               data-current={id === current || undefined}
-              href={tabAddress(page, id)}
+              href={tabAddress(page, id, now)}
               key={id}
               onClick={(event) => open(event, id)}
             >

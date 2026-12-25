@@ -4,10 +4,10 @@ import { LineChart, spread } from "@/components/charts/line-chart";
 import { type Column, DataTable } from "@/components/page/data-table";
 import { Figures, Lines } from "@/components/page/figures";
 import { Panel } from "@/components/page/panel";
+import { openTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   amount,
-  dollars,
   fullDay,
   percent,
   shortDay,
@@ -15,7 +15,7 @@ import {
   toneOf,
   wholeDollars,
 } from "@/lib/format";
-import { Alert, Button, SegmentedControl, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -23,27 +23,16 @@ import { ENOUGH_TRADES } from "../lib/results";
 import {
   GAP_NAMES,
   grouped,
-  type SavedGap,
   type SavedResult,
   type SavedResults as Results,
   type SavedRun,
   type SavedTest,
-  type SavedTrade,
 } from "../lib/saved-results";
 import { VERDICTS } from "../lib/trust";
 import { TrustPanel } from "./trust-panel";
 
 const GROUPS_SHOWN = 4;
-const ESTIMATES = "Both are estimates, because the real gap isn’t known.";
-
-const timeInNewYork = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "America/New_York",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+export const ESTIMATES = "Both are estimates, because the real gap isn’t known.";
 
 const signed = (value: number | null, missing = "None") =>
   value === null ? missing : signedDollars(value);
@@ -58,6 +47,9 @@ const dates = ({ from, to }: { from: string; to: string }) =>
   from === to ? fullDay(from) : `${fullDay(from)} to ${fullDay(to)}`;
 const part = (test: Pick<SavedTest, "part">) =>
   test.part === "final" ? "final check" : "practice";
+
+/** What a group of tests that compare have in common. */
+export const groupTitle = (test: SavedTest) => `${what(test)}, ${part(test)}, ${dates(test)}`;
 
 const profitColumn = (index: number, name: string): Column<SavedTest> => ({
   name,
@@ -111,14 +103,14 @@ const listColumns = (options: boolean): Column<SavedTest>[] => [
   { name: "Trust", show: ({ trust }) => VERDICTS[trust.verdict].name },
 ];
 
-interface Measure {
+export interface Measure {
   name: string;
   show: (run: SavedRun) => string;
   note?: (run: SavedRun) => string;
   tone?: (run: SavedRun) => ReturnType<typeof toneOf>;
 }
 
-const MEASURES: Measure[] = [
+export const MEASURES: Measure[] = [
   {
     name: "Profit after costs",
     show: profit,
@@ -141,55 +133,6 @@ const MEASURES: Measure[] = [
   { name: "Cost of the gap", show: ({ gapCost }) => signedDollars(-gapCost) },
 ];
 
-const leg = (price: number, lastTrade: number, word: string) => (
-  <>
-    {dollars(price)}
-    <span style={{ color: "var(--app-muted)", display: "block", fontSize: "0.85em" }}>
-      {word} {dollars(lastTrade)}
-    </span>
-  </>
-);
-
-const TRADE_COLUMNS: Column<SavedTrade>[] = [
-  {
-    name: "Trade",
-    show: ({ name }) => name,
-    sub: ({ bought, end }) => {
-      const from = timeInNewYork.format(new Date(bought.at));
-      if (!end) return `${from}, still held`;
-      return `${from} to ${timeInNewYork.format(new Date(end.at))}${end.how === "expired" ? ", expired" : ""}`;
-    },
-  },
-  {
-    name: "Bought at",
-    number: true,
-    show: ({ bought }) => leg(bought.price, bought.lastTrade, "last trade"),
-  },
-  {
-    name: "Ended at",
-    number: true,
-    show: ({ end }) =>
-      end
-        ? leg(end.price, end.lastTrade, end.how === "sold" ? "last trade" : "share at")
-        : "Still held",
-  },
-  { name: "Quantity", number: true, wide: true, show: ({ quantity }) => amount(quantity) },
-  {
-    name: "Gap",
-    number: true,
-    wide: true,
-    show: ({ gapCost }) => signedDollars(-gapCost),
-  },
-  { name: "Fees", number: true, wide: true, show: ({ fees }) => signedDollars(-fees) },
-  {
-    name: "Result",
-    number: true,
-    by: ({ gain }) => gain ?? 0,
-    show: ({ gain }) => signed(gain, "Not finished"),
-    tone: ({ gain }) => toneOf(gain ?? 0),
-  },
-];
-
 function Warning({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Alert
@@ -205,9 +148,7 @@ function Warning({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Detail({ result }: { result: SavedResult }) {
-  const [asked, setGap] = useState<SavedGap>();
   const { details, runs, uses, final } = result;
-  const detail = details.find(({ gap }) => gap === asked) ?? details[0];
   const tooFew = runs.filter((run) => run.tooFew);
   const [{ days }] = details;
   const uncertain = details.flatMap(({ gap, uncertain: lines }) =>
@@ -220,6 +161,16 @@ function Detail({ result }: { result: SavedResult }) {
         note={`Result ${result.number}, version ${result.version}. A ${part(result)} test on ${what(result)}, ${dates(result)}.${result.options ? ` ${ESTIMATES}` : ""}`}
         order={2}
         title={result.rule}
+        tools={
+          <Button
+            onClick={() => openTab(ROUTES.TRADING, "trades")}
+            radius="xl"
+            size="xs"
+            variant="light"
+          >
+            See every trade
+          </Button>
+        }
       >
         {result.problems.length ? (
           <Warning title="This result no longer adds up">
@@ -327,37 +278,6 @@ function Detail({ result }: { result: SavedResult }) {
           )}
         </Panel>
       </SimpleGrid>
-
-      <Panel
-        note={`Newest first, in New York time. Each price has the gap in it, with the stored trade it came from below.${
-          detail.allTrades > detail.trades.length
-            ? ` These are the latest ${amount(detail.trades.length)} of ${amount(detail.allTrades)}. To see them all, run make result NUMBER=${result.number} TRADES=yes.`
-            : ""
-        }`}
-        order={4}
-        title="Every trade"
-        tools={
-          details.length > 1 ? (
-            <SegmentedControl
-              aria-label="Trades with this gap"
-              data={details.map(({ gap }) => ({ value: gap, label: GAP_NAMES[gap] }))}
-              onChange={setGap}
-              radius="xl"
-              value={detail.gap}
-            />
-          ) : null
-        }
-      >
-        <DataTable<SavedTrade>
-          columns={TRADE_COLUMNS}
-          empty="It never bought anything."
-          first={8}
-          id={({ name, bought }) => `${name} ${bought.at}`}
-          key={`${result.number} ${detail.gap}`}
-          label={`Trades by ${result.rule}`}
-          rows={detail.trades}
-        />
-      </Panel>
     </>
   );
 }
@@ -387,7 +307,7 @@ export function SavedResults({ results }: { results: Results }) {
         <Stack aria-busy={loading} gap="xl">
           {(all ? groups : groups.slice(0, GROUPS_SHOWN)).map((group) => {
             const [first] = group;
-            const title = `${what(first)}, ${part(first)}, ${dates(first)}`;
+            const title = groupTitle(first);
             return (
               <Stack gap="xs" key={first.group}>
                 <Title order={3} size="h5">

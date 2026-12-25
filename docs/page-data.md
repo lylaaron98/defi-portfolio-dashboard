@@ -40,4 +40,4 @@ Markets has real prices. See `app-prices.md`.
   and loan limits are worked out in each feature's `lib` folder and tested.
 - Replay works everything out from the minutes that have ended. A practice order fills at the start of
   the next minute.
-- Practice orders stay in the page, unless you keep them in the Demo account. Nothing is sent.
+- Practice orders stay in the page, unless you keep them in the Demo account, where Practice record adds them up. Nothing is sent.

@@ -5,8 +5,8 @@ import { type Column, DataTable } from "@/components/page/data-table";
 import { Figures, Lines } from "@/components/page/figures";
 import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
+import { openTab, SubPages } from "@/components/page/sub-pages";
 import {
-  amount,
   dollars,
   fullDay,
   percent,
@@ -25,42 +25,22 @@ import { textsOf } from "@/features/own-figures/lib/fields";
 import { BookProvider, useFigures } from "@/features/own-figures/lib/figures";
 import { runsFrom } from "@/features/own-figures/lib/own-pages";
 import { ROUTES } from "@/lib/constants/routes";
-import { Alert, Anchor, Button, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Alert, Button, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
-import Link from "next/link";
 import { useState } from "react";
+import { CompareRuns } from "./compare-runs";
+import { RunTrades } from "./run-trades";
+import { CompareSaved } from "./saved-compare";
 import { SavedResults as SavedResultsPanels } from "./saved-results";
+import { SavedTrades } from "./saved-trades";
 import { TrustPanel } from "./trust-panel";
-import { minuteEnd } from "@/features/replay/lib/levels";
-import { afterCosts, beforeCosts, ENOUGH_TRADES, runningTotal, summarise } from "../lib/results";
+import { ENOUGH_TRADES, runningTotal, summarise } from "../lib/results";
+import { GAPS, summary } from "../lib/runs";
 import type { SavedResults } from "../lib/saved-results";
-import type { Gap, OwnRun, RuleTest, TestRun, Trade } from "../lib/types";
-
-const GAPS: { value: Gap; label: string }[] = [
-  { value: "narrow", label: "Narrow gap" },
-  { value: "wide", label: "Wide gap" },
-];
+import type { Gap, OwnRun, RuleTest, TestRun } from "../lib/types";
 
 const times = (count: number) =>
   count === 0 ? "Not looked at yet" : count === 1 ? "Looked at once" : `Looked at ${count} times`;
-
-/** Minutes after 09:30 as a New York time. */
-const clock = (minutes: number) => minuteEnd(minutes - 1);
-
-function when({ day, boughtAt, soldAt }: Trade) {
-  if (boughtAt !== null && soldAt !== null && soldAt >= boughtAt) {
-    return `${fullDay(day)}, ${clock(boughtAt)} to ${clock(soldAt)}`;
-  }
-  // A short trade is sold first, and a time can be left out
-  const bought = boughtAt === null ? "" : `, bought ${clock(boughtAt)}`;
-  const sold = soldAt === null ? "" : `, sold ${clock(soldAt)}`;
-  return fullDay(day) + bought + sold;
-}
-
-const summary = (run: TestRun) => {
-  if (run.own) return run.own.market || "Added by you";
-  return `Version ${run.version}, ${run.symbol} ${run.kind}`;
-};
 
 interface RunDetailProps {
   run: TestRun;
@@ -68,44 +48,6 @@ interface RunDetailProps {
   /** Opens one of the owner's own to change it. */
   onChange: (kind: "simulations" | "trades", id: string) => void;
 }
-
-const gapColumn = (gap: Gap): Column<Trade> => ({
-  name: "Gap",
-  number: true,
-  wide: true,
-  show: ({ gapCost }) => signedDollars(-gapCost[gap]),
-});
-
-const lookBack = (run: RuleTest): Column<Trade> => ({
-  name: "Look back",
-  show: ({ day }) => (
-    <Anchor
-      c="var(--app-accent)"
-      component={Link}
-      href={`${ROUTES.REPLAY}?symbol=${run.symbol}&day=${day}`}
-      prefetch={false}
-      size="sm"
-      underline="always"
-    >
-      Replay<span className="only-heard"> {fullDay(day)}</span>
-    </Anchor>
-  ),
-});
-
-const ownTrade = (onChange: RunDetailProps["onChange"]): Column<Trade> => ({
-  name: "Change",
-  show: ({ id, name, day }) => (
-    <Button
-      aria-label={`Change ${name} on ${fullDay(day)}`}
-      onClick={() => onChange("trades", id)}
-      radius="xl"
-      size="compact-sm"
-      variant="light"
-    >
-      Change
-    </Button>
-  ),
-});
 
 function OwnDetails({ run, onChange }: { run: OwnRun; onChange: RunDetailProps["onChange"] }) {
   const { about, market, details, start } = run.own;
@@ -149,7 +91,6 @@ function RunDetail({ run, gap, onChange }: RunDetailProps) {
     index === 0 ? "Before the first trade" : `Trade ${index}, ${fullDay(trades[index - 1].day)}`;
 
   if (run.own && !trades.length) return <OwnDetails onChange={onChange} run={run} />;
-  const back = run.own ? ownTrade(onChange) : lookBack(run);
 
   return (
     <>
@@ -162,6 +103,16 @@ function RunDetail({ run, gap, onChange }: RunDetailProps) {
         }
         order={2}
         title={run.own ? "How it did" : run.rule}
+        tools={
+          <Button
+            onClick={() => openTab(ROUTES.TRADING, "trades")}
+            radius="xl"
+            size="xs"
+            variant="light"
+          >
+            See every trade
+          </Button>
+        }
       >
         {result.tooFew ? (
           <Alert
@@ -272,50 +223,6 @@ function RunDetail({ run, gap, onChange }: RunDetailProps) {
           </Panel>
         )}
       </SimpleGrid>
-
-      <Panel
-        note={
-          run.own
-            ? "Each result is its price change, less its fees."
-            : "Each result is its price change, less its gap and its fees. Replay opens that day."
-        }
-        order={4}
-        title="Every trade"
-      >
-        <DataTable<Trade>
-          columns={[
-            {
-              name: "Trade",
-              show: ({ name }) => name,
-              sub: when,
-            },
-            { name: "Bought", number: true, show: ({ bought }) => dollars(bought) },
-            { name: "Sold", number: true, show: ({ sold }) => dollars(sold) },
-            { name: "Shares", number: true, wide: true, show: ({ shares }) => amount(shares) },
-            {
-              name: "Before costs",
-              number: true,
-              by: beforeCosts,
-              show: (trade) => signedDollars(beforeCosts(trade)),
-            },
-            ...(run.own ? [] : [gapColumn(gap)]),
-            { name: "Fees", number: true, wide: true, show: ({ fees }) => signedDollars(-fees) },
-            {
-              name: "Result",
-              number: true,
-              by: (trade) => afterCosts(trade, gap),
-              show: (trade) => signedDollars(afterCosts(trade, gap)),
-              tone: (trade) => toneOf(afterCosts(trade, gap)),
-            },
-            back,
-          ]}
-          first={8}
-          id={({ id }) => id}
-          key={run.id}
-          label={`Trades by ${run.rule}`}
-          rows={trades}
-        />
-      </Panel>
     </>
   );
 }
@@ -419,7 +326,15 @@ export function TestingPage({ demo, saved }: TestingPageProps) {
             value="saved"
           />
         ) : null}
-        <SavedResultsPanels results={saved} />
+        <SubPages
+          label="Trading"
+          page={ROUTES.TRADING}
+          parts={{
+            results: <SavedResultsPanels results={saved} />,
+            compare: <CompareSaved tests={saved.tests} />,
+            trades: <SavedTrades key={saved.open?.number} results={saved} />,
+          }}
+        />
         {dialog}
       </Stack>
     );
@@ -446,21 +361,17 @@ export function TestingPage({ demo, saved }: TestingPageProps) {
     );
   }
 
-  return (
-    <Stack gap="xl">
-      {head}
-      {demo ? <ResetDemo /> : null}
-      {saved ? (
-        <SegmentedControl
-          aria-label="Which results"
-          data={SHOWN}
-          onChange={setShown}
-          radius="xl"
-          style={{ alignSelf: "start" }}
-          value="own"
-        />
-      ) : null}
-
+  const gapSwitch = own ? null : (
+    <SegmentedControl
+      aria-label="Assumed gap"
+      data={GAPS}
+      onChange={setGap}
+      radius="xl"
+      value={gap}
+    />
+  );
+  const results = (
+    <>
       <Panel
         note={
           own
@@ -468,17 +379,7 @@ export function TestingPage({ demo, saved }: TestingPageProps) {
             : "Pick a run to see how it got there. The gap is the assumed distance between the price to buy and the price to sell."
         }
         title={own ? "Your simulations" : "Test runs"}
-        tools={
-          own ? null : (
-            <SegmentedControl
-              aria-label="Assumed gap"
-              data={GAPS}
-              onChange={setGap}
-              radius="xl"
-              value={gap}
-            />
-          )
-        }
+        tools={gapSwitch}
       >
         <DataTable<TestRun>
           columns={[
@@ -524,6 +425,50 @@ export function TestingPage({ demo, saved }: TestingPageProps) {
       </Panel>
 
       {run ? <RunDetail gap={gap} onChange={change} run={run} /> : null}
+    </>
+  );
+
+  return (
+    <Stack gap="xl">
+      {head}
+      {demo ? <ResetDemo /> : null}
+      {saved ? (
+        <SegmentedControl
+          aria-label="Which results"
+          data={SHOWN}
+          onChange={setShown}
+          radius="xl"
+          style={{ alignSelf: "start" }}
+          value="own"
+        />
+      ) : null}
+
+      <SubPages
+        label="Trading"
+        page={ROUTES.TRADING}
+        parts={{
+          results,
+          compare: (
+            <CompareRuns
+              gap={gap}
+              onPick={setPicked}
+              picked={picked}
+              runs={runs}
+              tools={gapSwitch}
+            />
+          ),
+          trades: (
+            <RunTrades
+              gap={gap}
+              onChange={change}
+              onPick={setPicked}
+              run={run}
+              runs={runs}
+              tools={gapSwitch}
+            />
+          ),
+        }}
+      />
       {dialog}
     </Stack>
   );
