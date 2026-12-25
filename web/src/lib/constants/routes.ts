@@ -19,6 +19,7 @@ export const ROUTES = {
   FUTURES: "/dashboard/futures",
   NEWS: "/dashboard/news",
   SETTINGS: "/dashboard/settings",
+  ACCOUNTS: "/dashboard/accounts",
   LOGIN: "/login",
   API: "/api",
   // Add more as needed

@@ -1,5 +1,6 @@
 import { MOST_LETTERS } from "@/features/own-figures/lib/ai";
 import { KINDS } from "@/features/own-figures/lib/fields";
+import { refusal } from "@/server/accounts";
 import { figureReader } from "@/server/ai";
 import { ReaderProblem } from "@/server/ai/reader-problem";
 import { onOwnComputer } from "@/server/real-prices";
@@ -16,7 +17,7 @@ const answer = (content: object, status = 200) =>
 
 /** Whether AI is set up. It never says anything about the key itself. */
 export async function GET(request: Request) {
-  if (!onOwnComputer(request)) return answer({ ready: "elsewhere" });
+  if (!onOwnComputer(request) || (await refusal("owner"))) return answer({ ready: "elsewhere" });
   return answer({ ready: figureReader() ? "yes" : "no key" });
 }
 
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   if (!onOwnComputer(request) || !ours) {
     return answer({ problem: "This only works on the owner’s computer." }, 403);
   }
+  const refused = await refusal("owner");
+  if (refused) return refused;
   const reader = figureReader();
   if (!reader) return answer({ problem: "There’s no AI key in .env yet." }, 403);
 

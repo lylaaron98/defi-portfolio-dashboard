@@ -53,6 +53,7 @@ anything missing means sample prices:
 - `REAL_PRICES` is `on`. Only `npm run local` sets it. Never set it on a hosting service.
 - The app isn't running on Vercel.
 - The page was opened as `localhost` or `127.0.0.1`.
+- Whoever is there is an admin, if [sign-in](sign-in.md) is on.
 
 `npm run local` also keeps the app and the engine to this computer, so other devices on your network
 can't open them. If something goes wrong with real prices, the page says so. It never swaps in sample

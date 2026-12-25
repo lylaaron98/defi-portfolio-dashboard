@@ -3,6 +3,9 @@ import "@testing-library/jest-dom";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
+// There's no visitor in a test, unless it says so
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+
 // Clean up after each test
 afterEach(() => {
   cleanup();

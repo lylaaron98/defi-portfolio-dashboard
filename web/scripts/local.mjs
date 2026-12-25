@@ -16,11 +16,12 @@ const withSettings = existsSync(settings) ? ["--env-file", settings] : [];
 const next = (...words) => ["node_modules/next/dist/bin/next", ...words];
 const app = { cwd: web, env, stdio: "inherit" };
 
-// The app itself only gets the settings for reading figures with AI, never the engine's keys
-const { ANTHROPIC_API_KEY = "", AI_MODEL = "" } = existsSync(settings)
-  ? parseEnv(readFileSync(settings, "utf8"))
-  : {};
-const withAi = { ...app, env: { ...env, ANTHROPIC_API_KEY, AI_MODEL } };
+// The app itself only gets its own settings: reading figures with AI, and sign-in. It never gets the
+// engine's keys
+const saved = existsSync(settings) ? parseEnv(readFileSync(settings, "utf8")) : {};
+const its = ["ANTHROPIC_API_KEY", "AI_MODEL", "SIGN_IN_DATABASE_URL", "SIGN_IN_SECRET"];
+const forApp = Object.fromEntries(its.map((name) => [name, saved[name] ?? ""]));
+const withOwn = { ...app, env: { ...env, ...forApp } };
 
 const built = spawnSync(process.execPath, next("build"), app);
 if (built.status !== 0) process.exit(built.status ?? 1);
@@ -31,7 +32,7 @@ const running = [
     cwd: engine,
   }),
   // 127.0.0.1 keeps the app off the home network. Next.js would otherwise answer every device on it.
-  spawn(process.execPath, next("start", "-H", "127.0.0.1"), withAi),
+  spawn(process.execPath, next("start", "-H", "127.0.0.1"), withOwn),
 ];
 
 let stopping = false;

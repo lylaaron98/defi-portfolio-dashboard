@@ -50,7 +50,7 @@ export function BackupPanel({ order = 1 }: { order?: number }) {
 
   return (
     <Panel
-      note="Kept in this browser on this device, and never sent to the site. Your phone and computer each have their own. Clearing your browser’s data removes them, and Safari can after a week without a visit, so keep a backup."
+      note="Kept in this browser on this device, and never sent to the site. Anyone who uses this browser can see them, whoever is signed in. Your phone and computer each have their own. Clearing your browser’s data removes them, and Safari can after a week without a visit, so keep a backup."
       order={order}
       title="Your own figures"
     >
