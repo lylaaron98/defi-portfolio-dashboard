@@ -14,6 +14,8 @@ vi.mock("next/navigation", async () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
+vi.mock("@/server/exchange-rates", () => import("@/test/rates"));
+
 const show = (page: ReactNode) => renderWithProviders(<MantineProvider>{page}</MantineProvider>);
 const click = async (name: string | RegExp) =>
   userEvent.click(await screen.findByRole("button", { name }));
@@ -57,10 +59,11 @@ it("shows a holding once it's typed in, then changes and removes it", async () =
   await fill(/^Paid each/, "1000");
   await click("Save");
 
+  await userEvent.click(await screen.findByRole("link", { name: "Holdings" }));
   const table = await screen.findByRole("table", { name: "Holdings" });
   expect(within(table).getAllByRole("row")).toHaveLength(2);
-  expect(within(table).getByText("$3,000.00")).toBeInTheDocument();
-  expect(within(table).getByText("+$1,000.00")).toBeInTheDocument();
+  expect(within(table).getByText("S$4,500.00")).toBeInTheDocument();
+  expect(within(table).getByText("+S$1,500.00")).toBeInTheDocument();
   expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
 
   await click("Change TESTCOIN");

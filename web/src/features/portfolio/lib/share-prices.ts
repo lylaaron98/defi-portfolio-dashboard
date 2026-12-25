@@ -23,6 +23,12 @@ export function atGenuine(holdings: Holding[], found: SharePrices | null): Holdi
     const price = prices.get(holding.name.trim().toUpperCase());
     if (!price || holding.place !== "Shares and options") return holding;
     const { now, before } = price;
-    return { ...holding, price: now, change: before ? (now / before - 1) * 100 : null };
+    return {
+      ...holding,
+      price: now,
+      currency: "USD",
+      asOf: new Date(price.at * 1000).toISOString().slice(0, 10),
+      change: before ? (now / before - 1) * 100 : null,
+    };
   });
 }

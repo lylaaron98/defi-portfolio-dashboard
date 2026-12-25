@@ -5,6 +5,7 @@ import { fullDay } from "@/lib/format";
 import { Alert, Button, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import {
+  dateFields,
   type DayOrder,
   type Field,
   FIELDS,
@@ -40,18 +41,17 @@ const restOf = (kind: Kind, value: Kinds[Kind]) => {
 export function Review({ kind, lines, onDone }: { kind: Kind; lines: Line[]; onDone: () => void }) {
   const book = useBook();
   const figures = book.use();
-  const settled = orderOf(lines.map(({ texts }) => texts.day ?? ""));
+  const days = lines.flatMap(({ texts }) => dateFields(kind).map(({ key }) => texts[key] ?? ""));
+  const settled = orderOf(days);
   const [picked, setPicked] = useState<DayOrder | null>(null);
   const [instead, setInstead] = useState("no");
   const [failed, setFailed] = useState(false);
 
   const order = settled === "none" ? undefined : (settled ?? picked ?? undefined);
   const unsure = settled === null;
-  const example = unsure
-    ? lines.map(({ texts }) => texts.day ?? "").find((day) => orderOf([day]) === null)
-    : undefined;
+  const example = unsure ? days.find((day) => orderOf([day]) === null) : undefined;
   const either = (each: DayOrder) => {
-    const answer = FIELDS.trades.find(({ key }) => key === "day")!.read(example ?? "", each);
+    const answer = dateFields(kind)[0].read(example ?? "", each);
     return "value" in answer ? fullDay(String(answer.value)) : each;
   };
 

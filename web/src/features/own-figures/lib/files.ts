@@ -1,4 +1,4 @@
-import { FIELDS, type Kind, KINDS, type Texts } from "./fields";
+import { type Field, FIELDS, type Kind, KINDS, type Texts } from "./fields";
 
 /** Far more than anyone types by hand, and small enough to read at once. */
 export const MOST_ROWS = 5000;
@@ -53,7 +53,9 @@ export function readTemplate(text: string): ReadFile {
   );
   const [headings = [], ...lines] = cellsOf(content, between);
   const found = headings.map(plain);
-  const has = ({ label }: { label: string }) => found.includes(plain(label));
+  const called = ({ label, before }: Field, heading: string) =>
+    heading === plain(label) || (before !== undefined && heading === plain(before));
+  const has = (field: Field) => found.some((heading) => called(field, heading));
   // Trades name their simulation too, so the template with the most headings here is the one
   const [kind] = KINDS.filter((each) =>
     FIELDS[each].every((field) => !field.required || has(field)),
@@ -64,7 +66,7 @@ export function readTemplate(text: string): ReadFile {
         "This doesn’t have a template’s headings. Download a template and keep its first line as it is.",
     };
   }
-  const keys = found.map((each) => FIELDS[kind].find(({ label }) => plain(label) === each)?.key);
+  const keys = found.map((each) => FIELDS[kind].find((field) => called(field, each))?.key);
   const filled = lines
     .map((cells, index) => ({
       line: index + 2,

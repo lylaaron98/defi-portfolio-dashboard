@@ -17,6 +17,8 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
+vi.mock("@/server/exchange-rates", () => import("@/test/rates"));
+
 const push = vi.fn();
 vi.mock("next/navigation", async () => ({
   ...(await import("@/test/search-params")),
@@ -162,9 +164,10 @@ it("offers only coins that a pool can swap, and warns about a big trade", async 
 });
 
 it("sorts the portfolio by value", async () => {
+  window.history.replaceState(null, "", "/?tab=holdings");
   await show(PortfolioRoute());
   const table = screen.getByRole("table", { name: "Holdings" });
-  await userEvent.click(within(table).getByRole("button", { name: "Value" }));
+  await userEvent.click(within(table).getByRole("button", { name: "Value in SGD" }));
   const rows = within(table).getAllByRole("row");
   expect(rows[1]).toHaveTextContent("US dollars");
   expect(rows[rows.length - 1]).toHaveTextContent("No price");

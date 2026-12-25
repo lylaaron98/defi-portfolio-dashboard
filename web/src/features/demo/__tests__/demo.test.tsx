@@ -22,6 +22,8 @@ vi.mock("next/navigation", async () => ({
   useRouter: () => ({ push: vi.fn(), refresh }),
 }));
 
+vi.mock("@/server/exchange-rates", () => import("@/test/rates"));
+
 const { sitePrices } = vi.hoisted(() => ({ sitePrices: vi.fn() }));
 vi.mock("@/server/site-prices", () => ({
   sitePrices,
@@ -39,8 +41,11 @@ const own = {
   name: "MINE",
   place: "Cash" as const,
   amount: 5,
+  currency: "USD" as const,
   price: 1,
   paid: null,
+  asOf: "2026-01-05",
+  account: "",
   note: "",
 };
 
@@ -64,24 +69,25 @@ it("changes a demo holding, then resets it, and leaves the real ones as they wer
   const before = localStorage.getItem(KEY);
   use("demo");
   await show(PortfolioRoute());
-  const total = figure("Now");
+  const total = figure("Total in Singapore dollars");
   expect(screen.getByText("Sample data")).toBeInTheDocument();
   expect(screen.queryByText("MINE")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reset demo" })).toBeDisabled();
 
+  await userEvent.click(screen.getByRole("link", { name: "Holdings" }));
   await click("Change US dollars");
   const amount = await screen.findByRole("textbox", { name: /^Amount/ });
   await userEvent.clear(amount);
   await userEvent.type(amount, "1");
   await click("Save");
-  await waitFor(() => expect(figure("Now")).not.toBe(total));
+  await waitFor(() => expect(figure("Total in Singapore dollars")).not.toBe(total));
   // Every other holding it started with is still there
   expect(screen.getByRole("button", { name: "Change QQQ" })).toBeInTheDocument();
 
   await click("Reset demo");
-  expect(figure("Now")).not.toBe(total);
+  expect(figure("Total in Singapore dollars")).not.toBe(total);
   await click("Yes, reset the demo");
-  expect(figure("Now")).toBe(total);
+  expect(figure("Total in Singapore dollars")).toBe(total);
   expect(screen.getByText("The demo is back to its start.")).toBeInTheDocument();
   expect(localStorage.getItem(KEY)).toBe(before);
 });
@@ -172,6 +178,7 @@ it("values the demo's shares at genuine prices for someone who may see them", as
     ],
   });
   use("demo");
+  window.history.replaceState(null, "", "/?tab=holdings");
   await show(PortfolioRoute());
   expect(screen.getByText(/genuine prices from Made-up, 5 Jan 2028/)).toBeInTheDocument();
   expect(screen.getByText("$612.34")).toBeInTheDocument();
