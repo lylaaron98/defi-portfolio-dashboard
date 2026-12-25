@@ -474,9 +474,10 @@ def _download_options(store: OriginalStore, source: PriceSource) -> int:
     choice = load_choice(os.environ)
     shares = [share for share in source.list_instruments() if isinstance(share, Share)]
     _say(
-        f"Options from {source.name}: the {choice.strikes} strikes nearest each day's opening"
-        f" price, their last {choice.sessions} trading days, for the last full"
-        f" {'month' if choice.months == 1 else f'{choice.months} months'}."
+        f"Options from {source.name}: those that expired in the last full"
+        f" {'month' if choice.months == 1 else f'{choice.months} months'}, over their last"
+        f" {choice.sessions} trading days. Each day adds the {choice.strikes} strikes nearest"
+        " that day's opening price."
     )
     with connect_local(os.environ) as options:
         options.autocommit = True
@@ -505,8 +506,8 @@ def _describe(plan: Plan, source: PriceSource) -> str:
     done = f", {plan.finished} finished" if plan.finished else ""
     seconds = plan.requests * source.offers.seconds_a_request
     return (
-        f"{len(plan.expiries)} expiry days to do{done}. Up to {plan.requests:,} requests,"
-        f" about {_duration(seconds)}."
+        f"{len(plan.expiries)} expiry days to do{done}. About {plan.requests:,} requests,"
+        f" or {_duration(seconds)}."
     )
 
 

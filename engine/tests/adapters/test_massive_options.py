@@ -57,13 +57,28 @@ def minutes(first: date, last: date) -> list[int]:
     return [at for at in span if has_trades(at)]
 
 
-def expected_names(share: str, day: date) -> set[str]:
-    """The strikes nearest the first price of the main session."""
+def opening_price(day: date) -> float:
     opens = int(datetime.combine(day, time(9, 30), NEW_YORK).timestamp() * 1000)
     price = bar(next(at for at in range(opens, opens + 60 * MINUTE, MINUTE) if has_trades(at)))["o"]
     assert isinstance(price, float)
-    strikes = sorted(LISTED, key=lambda strike: abs(strike - price))[:STRIKES]
-    return {f"option:US:{share}:{day}:{type_}:{strike}" for type_ in "CP" for strike in strikes}
+    return price
+
+
+def expected(days: list[date], expiries: list[date], sessions: int) -> dict[str, list[int]]:
+    """Every contract's minutes, from the first day whose opening price its strike is near."""
+    found = {}
+    for day in expiries:
+        since: dict[int, date] = {}
+        for session in days[days.index(day) - sessions + 1 : days.index(day) + 1]:
+            price = opening_price(session)
+            for strike in sorted(LISTED, key=lambda strike: abs(strike - price))[:STRIKES]:
+                since.setdefault(strike, session)
+        for strike, start in since.items():
+            times = minutes(start, day)
+            for share in ("QQQ", "SPY"):
+                for type_ in "CP":
+                    found[f"option:US:{share}:{day}:{type_}:{strike}"] = times
+    return found
 
 
 def test_one_month_is_stored_and_a_stop_leaves_no_gaps_or_repeats(
@@ -81,26 +96,21 @@ def test_one_month_is_stored_and_a_stop_leaves_no_gaps_or_repeats(
     use(SyntheticMassive(page=50_000, fail=lambda n: 403 if n > 30 else None), monkeypatch)
     assert commands.main(["download-options"]) == 1
     halfway = len(stored(local))
-    assert 0 < halfway < len(expiries) * STRIKES * 2
+    wanted = expected(days, expiries, SESSIONS)
+    each = len(wanted) // 2
+    assert len(expiries) * STRIKES * 2 < each  # Some days did add strikes of their own.
+    assert 0 < halfway < each
     shown = capsys.readouterr().out
-    # The size of the job comes before the first request's result.
-    most = len(expiries) * (1 + STRIKES * 2)
-    size = f"QQQ: {len(expiries)} expiry days to do. Up to {most:,} requests, about "
+    # The size of the job comes before the first request's result. It's exact here, because the
+    # stand-in's strikes are a dollar apart.
+    size = f"QQQ: {len(expiries)} expiry days to do. About {len(expiries) + each:,} requests, or "
     assert shown.index(size) < shown.index("QQQ options expiring")
 
     working = use(SyntheticMassive(page=50_000), monkeypatch)
     assert commands.main(["download-options"]) == 0
+    # Exactly the minutes with trades, so a quiet minute stays empty.
     found = stored(local)
-    assert set(found) == {
-        name for share in ("QQQ", "SPY") for day in expiries for name in expected_names(share, day)
-    }
-    assert len(found) == 2 * len(expiries) * STRIKES * 2  # QQQ and SPY, calls and puts.
-    for day in expiries:
-        since = days[days.index(day) - SESSIONS + 1]
-        chosen = [times for name, times in found.items() if f":{day}:" in name]
-        assert len(chosen) == 2 * STRIKES * 2
-        # Exactly the minutes with trades, so a quiet minute stays empty.
-        assert all(times == minutes(since, day) for times in chosen)
+    assert found == wanted
     # QQQ is finished before SPY starts, and what was finished before the stop isn't repeated.
     prices = [path for path in working.paths if "/v2/aggs/" in path]
     names = ["QQQ" if "O:QQQ" in path else "SPY" for path in prices]
@@ -120,10 +130,13 @@ def test_one_month_is_stored_and_a_stop_leaves_no_gaps_or_repeats(
     # More sessions only asks for the days that are missing.
     monkeypatch.setenv("OPTION_SESSIONS", str(SESSIONS + 1))
     assert commands.main(["download-options"]) == 0
-    day = expiries[-1]
-    since = days[days.index(day) - SESSIONS]
-    longer = [times for name, times in stored(local).items() if f":{day}:" in name]
-    assert all(times == minutes(since, day) for times in longer)
+    assert stored(local) == expected(days, expiries, SESSIONS + 1)
+
+    # Going back to fewer has nothing to do.
+    asked = len(working.paths)
+    monkeypatch.setenv("OPTION_SESSIONS", str(SESSIONS))
+    assert commands.main(["download-options"]) == 0
+    assert len(working.paths) == asked
 
     before = stored(hosted), stored(local)
     local.execute("DELETE FROM engine.price")

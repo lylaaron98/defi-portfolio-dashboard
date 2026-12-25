@@ -50,24 +50,25 @@ first, because each day's opening price decides which options to take.
    saved in the local database.
 2. Run `make up`, then `make migrate`.
 3. Run `make download-options`. It starts by showing how many requests it needs and how long that will
-   take. Expect about three hours for each share. Keep the computer awake.
+   take. For one month, expect about five hours for each share, and more after big moves. Keep the
+   computer awake.
 
-If it stops, run it again and it carries on. By default, it takes every trading day in the last full
-month. For the contracts expiring that day, it takes the 20 strikes nearest the opening price, calls
-and puts, and downloads each one's last five trading days. You can change that in `.env`:
+If it stops, run it again and it carries on. By default, it takes the options that expired on each
+trading day of the last full month. It goes through their last five trading days. On each one, it adds
+the 20 strikes nearest that day's opening price, calls and puts, and downloads them from that day until
+they expire. You can change that in `.env`:
 
 | Setting | What it changes | Usual value |
 | --- | --- | --- |
-| `OPTION_STRIKES` | Strikes for each day | 20 |
-| `OPTION_SESSIONS` | Trading days for each contract, up to its expiry | 5 |
+| `OPTION_STRIKES` | Strikes to add each day | 20 |
+| `OPTION_SESSIONS` | Trading days up to each expiry | 5 |
 | `OPTION_MONTHS` | Full months to go back | 1 |
 
 `OPTION_MONTHS=24` covers everything the free plan has. That takes days to download and much more
 space.
 
-A minute with no trades stays empty. The strikes come from the opening price on the day a contract
-expires. On the days before, nobody could have known which strikes those would be, so a trading rule
-must not read anything into which ones are here.
+A minute with no trades stays empty. A contract's prices start on the first day that picked its strike.
+Downloading its earlier days too would show which way the share went before it happened.
 
 ## Download two years of ETH and BTC
 
