@@ -1,12 +1,12 @@
 # Where each page gets its figures
 
 The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
-real source is built. News is the first with a real one.
+real source is built. News and Trading have real ones, on the owner's computer.
 
 | Page | `PageData` method | Real source comes with |
 | --- | --- | --- |
-| Trading | `testRuns` | Issues 13 to 15 |
-| Replay | `session` | Issues 10 and 15, and stored share prices |
+| Trading | `results`, or `testRuns` for samples | Built, for the owner's computer. See `results.md` |
+| Replay | `session` | Not connected yet. Issues 10 and 15 have what it needs |
 | Price data | `priceData` | Issue 8 |
 | Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |

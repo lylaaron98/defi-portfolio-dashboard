@@ -23,10 +23,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const show = async (page: ReactNode | Promise<ReactNode>) =>
   renderWithProviders(<MantineProvider>{await page}</MantineProvider>);
 const replay = (asked = {}) => ReplayRoute({ searchParams: Promise.resolve(asked) });
+const trading = () => TradingRoute({ searchParams: Promise.resolve({}) });
 const figure = (label: string) => screen.getAllByText(label)[0].nextElementSibling!.textContent;
 
 const PAGES: [string, () => ReactNode | Promise<ReactNode>][] = [
-  ["Trading", TradingRoute],
+  ["Trading", trading],
   ["Replay", replay],
   ["Price data", PriceDataRoute],
   ["Options", OptionsRoute],
@@ -56,7 +57,7 @@ describe.each(PAGES)("%s", (name, page) => {
 
 describe("Trading", () => {
   it("shows the wide gap's result, and warns when there are too few trades", async () => {
-    await show(TradingRoute());
+    await show(trading());
     const narrow = figure("Profit after costs");
     await userEvent.click(screen.getByRole("radio", { name: "Wide gap" }));
     expect(figure("Profit after costs")).not.toBe(narrow);
@@ -66,7 +67,7 @@ describe("Trading", () => {
   });
 
   it("links each trade to its day", async () => {
-    await show(TradingRoute());
+    await show(trading());
     const [link] = screen.getAllByRole("link", { name: /Replay/ });
     expect(link.getAttribute("href")).toMatch(/replay\?symbol=SPY&day=\d{4}-\d\d-\d\d$/);
   });

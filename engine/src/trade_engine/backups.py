@@ -35,14 +35,19 @@ BACKUP_DIR = "BACKUP_DIR"
 KEPT = 7
 
 # Every engine table, with the ones others point to first. A test fails if one is missing.
-TABLES = ("instrument", "price", "download", "run", "run_trade", "news_item")
+# What belongs to a result, after the result itself.
+_RUN_PARTS = ("run_trade", "run_settlement", "run_day", "run_note")
+TABLES = ("instrument", "price", "download", "run", *_RUN_PARTS, "news_item")
 # Nothing points to these rows, so they get new numbers when they're restored, in the same order.
-_RENUMBERED = ("download", "run_trade")
+_RENUMBERED = ("download", *_RUN_PARTS)
+# The columns that hold a result's number, which changes if it's restored after others.
+_RUN_NUMBERS = {"run": ("id", "first_run_id")} | dict.fromkeys(_RUN_PARTS, ("run_id",))
 
 _FORMAT = 1
 _NAME = re.compile(r"trade-backup-\d{8}-\d{6}\.zip")
 _ORIGINAL = re.compile(r"([^/]+)/\d+\.zip")
 _CHUNK = 1024 * 1024
+_NOTHING = rb"\N"  # How an empty value is written.
 
 
 class BackupError(Exception):
@@ -382,7 +387,9 @@ def _load(archive: zipfile.ZipFile, contents: Contents, databases: Databases) ->
         # A second database's results follow on from the first's.
         offset = _last_run(home)
         _copy_in(archive, number, part, "run", ids, stays, offset)
-        _copy_in(archive, number, part, "run_trade", ids, stays, offset)
+        for table in _RUN_PARTS:
+            if table in part.tables:  # Older backups only have the trades.
+                _copy_in(archive, number, part, table, ids, stays, offset)
         home.execute(
             "SELECT setval(pg_get_serial_sequence('engine.run', 'id'), max(id))"
             " FROM engine.run HAVING count(*) > 0"
@@ -475,8 +482,7 @@ def _copy_in(
     """Copy one table's rows to wherever each belongs, and count the ones left out."""
     columns: Sequence[str] = part.tables[table].columns
     instrument = columns.index("instrument_id") if "instrument_id" in columns else None
-    run = {"run": "id", "run_trade": "run_id"}.get(table)
-    run_column = columns.index(run) if run else None
+    run_columns = [columns.index(name) for name in _RUN_NUMBERS.get(table, ()) if name in columns]
     query = sql.SQL("COPY {} ({}) FROM STDIN").format(
         sql.Identifier(SCHEMA, table), sql.SQL(", ").join(map(sql.Identifier, columns))
     )
@@ -493,8 +499,9 @@ def _copy_in(
                 continue
             if instrument is not None:
                 row[instrument] = ids[connection][key]
-            if run_column is not None:
-                row[run_column] = str(int(row[run_column]) + run_offset).encode()
+            for column in run_columns:
+                if row[column] != _NOTHING:
+                    row[column] = str(int(row[column]) + run_offset).encode()
             copies[connection].write(b"\t".join(row) + b"\n")
     return skipped
 

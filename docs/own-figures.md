@@ -13,7 +13,8 @@ Press **Add your own** on either page.
 - **Use AI.** Paste a statement or notes and check what it read. This is optional and needs a key.
 
 A simulation holds its name, what it trades, its starting money and its rule in your own words. The app
-can't run one yet, so its results come from the trades you add. Issues 13 to 15 build the simulator.
+can't run one, so its results come from the trades you add. The simulator's own results are apart from these:
+see [results.md](results.md). On your computer, Trading has a switch between the two.
 
 All amounts are in US dollars.
 

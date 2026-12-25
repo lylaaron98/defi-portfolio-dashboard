@@ -1,4 +1,4 @@
-.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule simulate web-check
+.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule simulate results result web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -68,9 +68,16 @@ check-rule: ## See if a trading rule can be used: make check-rule RULE=name
 	@test -n "$(RULE)" || { echo "Name the rule: make check-rule RULE=example"; exit 1; }
 	@cd engine && $(RUN) python -m trade_engine check-rule "$(RULE)"
 
-simulate: ## Test a trading rule on the stored prices: make simulate RULE=name
+simulate: ## Test a trading rule on the stored prices: make simulate RULE=name, and FINAL=yes for the final check
 	@test -n "$(RULE)" || { echo "Name the rule: make simulate RULE=example"; exit 1; }
-	@docker compose run --rm --build simulator simulate "$(RULE)"
+	@docker compose run --rm --build simulator simulate "$(RULE)" $(if $(FINAL),--final)
+
+results: ## List saved results to compare: make results, or make results RULE=name
+	@cd engine && $(RUN) python -m trade_engine results $(if $(RULE),"$(RULE)")
+
+result: ## Check one saved result: make result NUMBER=1, and TRADES=yes for every trade
+	@test -n "$(NUMBER)" || { echo "Give its number: make result NUMBER=1"; exit 1; }
+	@cd engine && $(RUN) python -m trade_engine result "$(NUMBER)" $(if $(TRADES),--trades)
 
 web-check: ## The app's own checks
 	cd web && npm run lint && npm run typecheck && npm run test:unit

@@ -77,7 +77,7 @@ def save_prices(connection: psycopg.Connection, prices: Iterable[Price]) -> Save
     if not unique:
         return Saved(added=0, changed=0)
     with connection.transaction(), connection.cursor() as cursor:
-        ids = _instrument_ids(cursor, {price.instrument for price in unique})
+        ids = instrument_ids(cursor, {price.instrument for price in unique})
         rows = [
             (
                 ids[price.instrument],
@@ -155,7 +155,7 @@ def _without_repeats(prices: Iterable[Price]) -> list[Price]:
     return list(unique.values())
 
 
-def _instrument_ids(
+def instrument_ids(
     cursor: psycopg.Cursor, instruments: Iterable[Instrument]
 ) -> dict[Instrument, int]:
     by_name = {instrument.id: instrument for instrument in instruments}
