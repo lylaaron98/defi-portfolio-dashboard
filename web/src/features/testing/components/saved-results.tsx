@@ -30,6 +30,8 @@ import {
   type SavedTest,
   type SavedTrade,
 } from "../lib/saved-results";
+import { VERDICTS } from "../lib/trust";
+import { TrustPanel } from "./trust-panel";
 
 const GROUPS_SHOWN = 4;
 const ESTIMATES = "Both are estimates, because the real gap isn’t known.";
@@ -106,6 +108,7 @@ const listColumns = (options: boolean): Column<SavedTest>[] => [
   ...(options
     ? [profitColumn(0, "After costs, narrow gap"), profitColumn(1, "After costs, wide gap")]
     : [profitColumn(0, "After costs")]),
+  { name: "Trust", show: ({ trust }) => VERDICTS[trust.verdict].name },
 ];
 
 interface Measure {
@@ -275,6 +278,11 @@ function Detail({ result }: { result: SavedResult }) {
           }))}
         />
       </Panel>
+
+      <TrustPanel
+        runs={runs.map((run) => ({ name: GAP_NAMES[run.gap], profit: run.profit }))}
+        trust={result.trust}
+      />
 
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         <Panel order={3} title="How it was tested">

@@ -21,13 +21,16 @@ from trade_engine.results import (
     positions,
     totals,
 )
+from trade_engine.trust import ENOUGH_DAYS, Trust, Verdict, overall
 
 _ESTIMATE = "Both are estimates, because the real gap isn't known."
 _GAPS = {GapSize.ASSUMED: "Assumed gap", GapSize.NARROW: "Narrow gap", GapSize.WIDE: "Wide gap"}
 _SEVERAL = 5
 
 
-def describe_test(tested: Sequence[tuple[Saved, Run]], used: Uses) -> Iterator[str]:
+def describe_test(
+    tested: Sequence[tuple[Saved, Run]], used: Uses, trusts: Sequence[Trust]
+) -> Iterator[str]:
     """One test in full. A test of options has its narrow and wide gap side by side."""
     saved, first = tested[0]
     about = saved.about
@@ -56,6 +59,7 @@ def describe_test(tested: Sequence[tuple[Saved, Run]], used: Uses) -> Iterator[s
         gap = f"{_GAPS[saved.about.gap]}: " if about.options else ""
         yield from (f"  {gap}{line}" for line in uncertain(run))
     yield from _final_check(about, used)
+    yield from _trust(tested, trusts)
 
 
 _PARTS = {Part.PRACTICE: "practice", Part.FINAL: "final-check"}
@@ -136,6 +140,48 @@ def _final_check(about: About, used: Uses) -> Iterator[str]:
         )
     if used.practice:
         yield (f"  {_count(used.practice, 'practice test')} also covered some of these dates.")
+
+
+TRUST = {
+    Verdict.TOO_LITTLE: "too little to judge",
+    Verdict.LOST: "didn't make money",
+    Verdict.NOT_ENOUGH: "not enough evidence",
+    Verdict.PRACTICE: "passed practice only",
+    Verdict.HELD_UP: "held up so far",
+}
+_WHY = {
+    Verdict.TOO_LITTLE: (
+        f"It takes {ENOUGH_TRADES} finished trades, {ENOUGH_DAYS} days and a known profit to judge."
+    ),
+    Verdict.LOST: "There's no profit to explain.",
+    Verdict.NOT_ENOUGH: "Luck could explain this result.",
+    Verdict.PRACTICE: (
+        "It made more than luck explains, but rules get changed to fit practice dates. The final"
+        " check is the real test."
+    ),
+    Verdict.HELD_UP: (
+        "It made more than luck explains, on dates kept apart. That isn't a promise about later."
+    ),
+}
+
+
+def _trust(tested: Sequence[tuple[Saved, Run]], trusts: Sequence[Trust]) -> Iterator[str]:
+    worst = overall(trusts)
+    yield f"How far to trust it: {TRUST[worst.verdict]}. {_WHY[worst.verdict]}"
+    yield (
+        f"  Tries on these dates: {worst.tries:,}, with {worst.by_rule:,} by this rule. They count"
+        f" as {worst.separate:,.1f} separate ones, because some did much the same."
+        if worst.separate < worst.tries - 0.05
+        else f"  Tries on these dates: {worst.tries:,}, with {worst.by_rule:,} by this rule."
+    )
+    for (saved, _), trust in zip(tested, trusts, strict=True):
+        if bar := trust.bar:
+            gap = f"{_GAPS[saved.about.gap]}: " if saved.about.options else ""
+            yield (
+                f"  {gap}Made {_money(saved.totals.profit, 'an unknown amount')}. It needs"
+                f" {bar.needed:,.2f} to stand out from luck, or {bar.alone:,.2f} if it had been the"
+                f" only try. The luckiest of that many would make about {bar.luck:,.2f}."
+            )
 
 
 def _dates(dates: Dates) -> str:
@@ -235,14 +281,14 @@ def _number(quantity: Decimal) -> str:
 # Comparing
 
 
-def compare(found: Sequence[Saved]) -> Iterator[str]:
+def compare(found: Sequence[Saved], trusts: Sequence[Trust]) -> Iterator[str]:
     """Every result, grouped so that those under one heading were tested in the same way."""
-    groups: dict[tuple[object, ...], list[Saved]] = {}
-    for saved in found:
-        groups.setdefault(alike(saved.about), []).append(saved)
+    groups: dict[tuple[object, ...], list[tuple[Saved, Trust]]] = {}
+    for saved, trust in zip(found, trusts, strict=True):
+        groups.setdefault(alike(saved.about), []).append((saved, trust))
     marks: dict[str, int] = {}
     for group in groups.values():
-        about = group[0].about
+        about = group[0][0].about
         mark = marks.setdefault(_settings(about), len(marks) + 1)
         yield ""
         yield (
@@ -254,10 +300,10 @@ def compare(found: Sequence[Saved]) -> Iterator[str]:
             yield f"  {_ESTIMATE}"
         yield (
             f"  {'No.':>5}  {'Rule':<20}{'Version':<14}{'Gap':<9}{'Trades':>7}{'Won':>6}"
-            f"{'Av. gain':>11}{'Av. loss':>11}{'Fall':>12}{'Worst day':>12}{'Profit':>12}"
+            f"{'Av. gain':>11}{'Av. loss':>11}{'Fall':>12}{'Worst day':>12}{'Profit':>12}  Trust"
         )
-        for saved in group:
-            yield _outline(saved)
+        for saved, trust in group:
+            yield _outline(saved, trust)
     if any(saved.totals.too_few for saved in found):
         yield ""
         yield f"* Fewer than {ENOUGH_TRADES} finished trades, which is too few to judge."
@@ -265,7 +311,7 @@ def compare(found: Sequence[Saved]) -> Iterator[str]:
         yield "Different settings mean the account, fees or gap weren't the same."
 
 
-def _outline(saved: Saved) -> str:
+def _outline(saved: Saved, trust: Trust) -> str:
     about, found = saved.about, saved.totals
     trades = f"{found.trades:,}{'*' if found.too_few else ''}"
     loss = None if found.average_loss is None else -found.average_loss
@@ -273,7 +319,7 @@ def _outline(saved: Saved) -> str:
         f"  {saved.number:>5}  {about.rule:<20}{about.rule_version:<14}{about.gap:<9}{trades:>7}"
         f"{_rate(found):>6}{_money(found.average_gain):>11}{_money(loss):>11}"
         f"{_money(-found.largest_fall):>12}{_money(found.worst_day_change):>12}"
-        f"{_money(found.profit, 'not known'):>12}"
+        f"{_money(found.profit, 'not known'):>12}  {TRUST[trust.verdict]}"
     )
 
 

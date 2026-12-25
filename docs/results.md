@@ -31,7 +31,7 @@ After updating to this version, run `make migrate` once. `make simulate` asks fo
 | Worst day                  | The worst change from the end of one session to the end of the next                             |
 
 With fewer than 30 finished trades, there's a warning that it's too few to judge. More than 30 doesn't make
-a result right.
+a result right. [How far to trust a result](trust.md) says what else counts, such as how many versions were tried.
 
 **Option results are estimates.** Nobody knows what the gap between bid and ask really was, so each test
 runs with a narrow gap and a wide one, and both are shown side by side. The truth can be outside the two.

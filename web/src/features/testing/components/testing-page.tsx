@@ -27,6 +27,7 @@ import { IconAlertTriangle } from "@tabler/icons-react";
 import Link from "next/link";
 import { useState } from "react";
 import { SavedResults as SavedResultsPanels } from "./saved-results";
+import { TrustPanel } from "./trust-panel";
 import { minuteEnd } from "@/features/replay/lib/levels";
 import { afterCosts, beforeCosts, ENOUGH_TRADES, runningTotal, summarise } from "../lib/results";
 import type { SavedResults } from "../lib/saved-results";
@@ -218,6 +219,16 @@ function RunDetail({ run, gap, onChange }: RunDetailProps) {
           }
         />
       </Panel>
+
+      {run.own ? null : (
+        <TrustPanel
+          runs={GAPS.map(({ value, label }) => ({
+            name: label,
+            profit: summarise(trades, value).profit,
+          }))}
+          trust={run.trust}
+        />
+      )}
 
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         <Panel order={3} title="From prices to profit">
