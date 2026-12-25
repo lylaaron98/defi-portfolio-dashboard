@@ -78,6 +78,15 @@ def test_without_the_sources_average_the_high_low_and_close_stand_in() -> None:
     assert last(prices).vwap == 99
 
 
+def test_an_average_outside_the_minutes_high_and_low_is_not_used() -> None:
+    # The high, low and close give (106 + 100 + 103) / 3 = 103. An average on the edge still counts.
+    def vwap(average: str) -> Decimal | None:
+        return last([bar("2026-01-05 09:30", 106, 100, 103, 100, average)]).vwap
+
+    averages = ["99.99", "100", "106", "106.01"]
+    assert [vwap(average) for average in averages] == [103, 100, 106, 103]
+
+
 def test_vwap_is_unknown_without_volume() -> None:
     silent = bar("2026-01-05 09:30", 102, 99, 101, 0)
     assert last([silent]).vwap is None

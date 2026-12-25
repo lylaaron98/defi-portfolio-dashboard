@@ -14,8 +14,10 @@ known at that moment, so a test on past prices can't peek ahead.
 - Only the main session counts. For US shares that's 09:30 to 16:00 in New York, or 13:00 on an early
   close. Early and late trading is left out.
 - Crypto never closes, so its day runs from midnight to midnight in UTC.
-- VWAP uses the source's own average for each minute. If there isn't one, it uses the middle of the
-  minute's high, low and close.
+- VWAP uses the source's own average for each minute. If there isn't one, or it's outside the minute's
+  high and low, VWAP uses the middle of the minute's high, low and close. An average outside them seems
+  to include trades that the high and low leave out. The minute's volume may include those trades too,
+  and nothing here can correct that.
 - The previous day's close is its last trade before the session ended. The exchange's official close
   can differ by a little.
 - A level that isn't known is left empty, never guessed. If the day before has no prices, an older day
