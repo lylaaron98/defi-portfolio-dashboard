@@ -2,10 +2,13 @@
 import { WalletForVisitor } from "@/server/own-wallet";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { headers } from "next/headers";
 import { OwnWallet } from "../components/own-wallet";
 import { looksSecret, type Wallet } from "../lib/wallet";
+
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 
 const ADDRESS = `0x${"a".repeat(40)}`;
 const EMPTY: Wallet = { ready: true, wallets: [], holdings: null };
@@ -33,6 +36,7 @@ beforeEach(() => {
   content = EMPTY;
   problem = null;
   sent.length = 0;
+  vi.stubEnv("VERCEL", undefined);
   vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
     if (problem) return Response.json({ problem }, { status: 503 });
     if (!init?.method) return Response.json(content);
@@ -42,7 +46,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 const open = () =>
   renderWithProviders(
@@ -123,6 +130,16 @@ it("asks for a private folder before it takes an address", async () => {
   open();
   expect(await screen.findByText(/PRIVATE_DIR/)).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Public address" })).not.toBeInTheDocument();
+});
+
+it("opens on the owner's computer with everything it needs", async () => {
+  content = HELD;
+  vi.stubEnv("REAL_PRICES", "on");
+  vi.mocked(headers).mockResolvedValue(new Headers({ host: "localhost:3000" }) as never);
+  // Without the tests' own providers, so a missing one shows
+  render(<MantineProvider>{await WalletForVisitor()}</MantineProvider>);
+  expect(await screen.findByRole("table", { name: "Balances" })).toBeInTheDocument();
+  vi.mocked(headers).mockResolvedValue(new Headers() as never);
 });
 
 it("shows samples and no box for an address on the public site", async () => {
