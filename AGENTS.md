@@ -180,6 +180,13 @@ are only kept in `wallets.toml` in the private folder, and only used on the owne
 print one, or put a real one in a test or on the public site. Only ever read with a public address: nothing may
 connect, sign or send. See `docs/wallet.md`.
 
+## The owner's exchange accounts
+
+Balances at exchanges follow `ExchangeSource` in `engine/src/trade_engine/exchanges.py`, on the owner's computer
+only. Each source checks what its key can do first, and refuses one that can trade or move money: never loosen
+that, and never ask an exchange for anything that isn't a read. The owner makes the key and types it in. Never
+store or log a balance. See `docs/exchanges.md`.
+
 ## Signing in
 
 Roles decide who opens what, in `web/src/features/accounts/lib/access.ts`. Every page starts with
