@@ -137,7 +137,7 @@ nothing and never shows which companies the owner follows. No rule or test may u
 ## Real prices in the app
 
 Stored prices only show when the app runs on the owner's computer, with `npm run local`. On the live site
-an admin who has connected a source sees its prices on Markets and Options, and everyone else sees samples.
+an admin who has connected a source sees its prices on Markets, Options and the bar at the top, and everyone else sees samples.
 `web/src/server/real-prices.ts` and `web/src/server/site-prices` decide, and a missing setting always
 means samples. Every route that gives out real prices must ask one of them first. See `docs/app-prices.md`.
 

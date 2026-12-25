@@ -16,6 +16,7 @@ import {
   menuFor,
   sideOf,
 } from "@/features/dashboard/lib/navigation";
+import { PriceTicker } from "@/features/prices/components/price-ticker";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ROUTES } from "@/lib/constants/routes";
 import { tabsToFind } from "@/lib/constants/tabs";
@@ -331,12 +332,15 @@ function Guest() {
 export function DashboardShell({
   account = null,
   inUse = "demo",
+  connected = false,
   children,
 }: {
   /** Null when sign-in isn't set up. */
   account?: Account | null;
   /** Whether the pages show the demo's money or the person's own. */
   inUse?: AccountInUse;
+  /** Whether this person has connected a source of live prices. */
+  connected?: boolean;
   children: ReactNode;
 }) {
   const place = useMenuPlace();
@@ -351,6 +355,7 @@ export function DashboardShell({
       </a>
       <header className={`${classes.header} glass-shell-header`}>
         <PageSearch menu={menu} />
+        <PriceTicker connected={connected} />
         <AccountSwitch account={inUse} className={classes.inUse} />
         <Group className={classes.tools} gap="sm" wrap="nowrap">
           <ThemeSwitch />
