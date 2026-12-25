@@ -188,6 +188,12 @@ that, and never ask an exchange for anything that isn't a read. The owner makes 
 store or log a balance. Portfolio adds them to the one total through `web/src/features/exchanges/lib/counted.ts`, and
 has to say when one is missing from it. See `docs/exchanges.md`.
 
+## The installed app
+
+A phone installs the live site from its browser, through `web/src/app/manifest.ts`. Nothing is kept for use offline, so
+an old price never shows as a current one: don't add a service worker that saves pages or prices. See
+`docs/phone-app.md`.
+
 ## Signing in
 
 Roles decide who opens what, in `web/src/features/accounts/lib/access.ts`. Every page starts with

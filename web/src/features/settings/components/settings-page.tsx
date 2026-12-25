@@ -10,6 +10,7 @@ import { ConnectPanel } from "@/features/prices/components/connect-panel";
 import type { Connection, Outcome } from "@/features/prices/lib/connection";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { Group, SegmentedControl, Stack, Text, Title } from "@mantine/core";
+import { InstallPanel } from "./install-panel";
 
 const PLACES: { value: MenuPlace; label: string }[] = [
   { value: "open", label: "Side" },
@@ -103,13 +104,14 @@ export function SettingsPage({
           />
         </Group>
       </Panel>
-      {connection ? <ConnectPanel connection={connection} order={2} outcome={outcome} /> : null}
-      {signedIn ? <PasswordPanel order={2} /> : null}
-      <DemoPanel order={signedIn ? 3 : 2} />
-      <BackupPanel order={signedIn ? 4 : 3} />
+      <InstallPanel order={2} />
+      {connection ? <ConnectPanel connection={connection} order={3} outcome={outcome} /> : null}
+      {signedIn ? <PasswordPanel order={3} /> : null}
+      <DemoPanel order={signedIn ? 4 : 3} />
+      <BackupPanel order={signedIn ? 5 : 4} />
       <Panel
         note="Until a source is connected, a page’s figures are made up and say so. Your real account never shows made-up money. Keys and passwords never go in this app’s pages."
-        order={signedIn ? 5 : 4}
+        order={signedIn ? 6 : 5}
         title="Where figures come from"
       >
         <DataTable

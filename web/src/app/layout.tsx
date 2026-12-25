@@ -23,7 +23,9 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: { default: "DeFi Portfolio Dashboard", template: "%s · PulseFi" },
   description: "Web3 trading and portfolio dashboard foundation.",
-  // TODO: Add more metadata (OpenGraph, themeColor, etc.)
+  applicationName: "PulseFi",
+  // Opens without Safari's bars from an iPhone's Home Screen
+  appleWebApp: { capable: true, title: "PulseFi", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: PAGE_COLOR.dark, viewportFit: "cover" };

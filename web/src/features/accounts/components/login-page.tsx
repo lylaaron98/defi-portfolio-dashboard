@@ -1,5 +1,5 @@
+import { Mark } from "@/components/brand/mark";
 import { Alert, Paper, Stack, Text, ThemeIcon, Title } from "@mantine/core";
-import { IconBrandDatabricks } from "@tabler/icons-react";
 import { LoginForm } from "./login-form";
 
 export function LoginPage({ working, next }: { working: boolean; next: string }) {
@@ -15,7 +15,7 @@ export function LoginPage({ working, next }: { working: boolean; next: string })
         <Stack gap="xl">
           <Stack gap="md">
             <ThemeIcon color="champagne" radius="md" size={42}>
-              <IconBrandDatabricks aria-hidden size={24} />
+              <Mark />
             </ThemeIcon>
             <div>
               <Title order={1} size="h2">
