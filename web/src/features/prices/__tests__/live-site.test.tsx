@@ -209,6 +209,17 @@ describe("shares beyond the two funds", () => {
     await waitFor(() => expect(symbols).toBe("QQQ,SPY,AAPL,MSFT"));
   });
 
+  it("still shows a saved share when the browser won't keep it, and says so", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    show(<PricesPage />);
+    await user.click(await screen.findByRole("button", { name: "Add to my list" }));
+    await user.click(screen.getByRole("button", { name: "See my list" }));
+    expect(await screen.findByRole("table", { name: "My list" })).toHaveTextContent("QQQ");
+    expect(screen.getByRole("alert")).toHaveTextContent("won’t save your list");
+  });
+
   it("pulses only while something has just traded", async () => {
     vi.setSystemTime(NOW * 1000 + 20_000);
     show(<PricesPage />);

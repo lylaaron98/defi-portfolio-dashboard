@@ -105,6 +105,11 @@ function note(path: string, reason: string) {
 
 export function readable<Kind>(schema: z.ZodType<Kind>, content: unknown): Kind {
   const found = schema.safeParse(content);
-  if (!found.success) throw new PriceProblem("moomoo’s answer can’t be read.");
+  if (!found.success) {
+    // Only which part was wrong, never what it said
+    const { path, code } = found.error.issues[0];
+    console.warn(`moomoo answer: can't be read at ${path.join(".") || "the top"}, ${code}`);
+    throw new PriceProblem("moomoo’s answer can’t be read.");
+  }
   return found.data;
 }

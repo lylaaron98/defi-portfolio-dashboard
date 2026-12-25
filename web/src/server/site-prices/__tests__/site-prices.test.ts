@@ -629,6 +629,32 @@ describe("watchlists", () => {
     expect(moomoo.asked.every(({ body }) => body === "")).toBe(true);
   });
 
+  it("still shows the rest when one entry can't be read, and an empty list as empty", async () => {
+    await connected();
+    const list = (security_list: unknown) => {
+      moomoo.others = { "user-security": () => ({ ret_code: 0, data: { security_list } }) };
+      return read(getWatchlists, "name=All");
+    };
+    expect((await list([{ code: 5 }, listed("US.AAPL", "STOCK")])).content).toEqual({
+      shares: [{ symbol: "AAPL", name: "Made-up US.AAPL" }],
+      others: 1,
+    });
+    expect((await list(null)).content).toEqual({ shares: [], others: 0 });
+  });
+
+  it("logs which part of an answer can't be read, and nothing it said", async () => {
+    await connected();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    moomoo.others = {
+      "user-security": () => ({ ret_code: 0, data: { security_list: "a private list" } }),
+    };
+    expect((await read(getWatchlists, "name=All")).status).toBe(503);
+    expect(warn.mock.calls).toEqual([
+      ["moomoo answer: can't be read at data.security_list, invalid_type"],
+    ]);
+    warn.mockRestore();
+  });
+
   it.each([
     ["with a code", () => Response.json({ ret_code: -9 })],
     ["with 403", () => Response.json({}, { status: 403 })],

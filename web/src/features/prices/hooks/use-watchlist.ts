@@ -11,6 +11,7 @@ const NONE: Share[] = [];
 /** The list kept in this browser, and the ones kept at the source. `wanted` is false where there's no source to ask. */
 export function useWatchlist(wanted: boolean) {
   const own = useOwnList();
+  const [lasts, setLasts] = useState(true);
   const [chosen, choose] = useState<string | null>(null);
   const settings = { enabled: wanted, retry: false, staleTime: 60_000 };
   const lists = useQuery({
@@ -40,7 +41,9 @@ export function useWatchlist(wanted: boolean) {
     names,
     choose,
     own,
-    keep,
+    keep: (share: Share, on: boolean) => setLasts(keep(share, on)),
+    /** False when this browser won't keep the list after the page is closed. */
+    lasts,
     shares,
     /** Both together, each share once. */
     all: [...new Map([...own, ...shares].map((share) => [share.symbol, share])).values()],

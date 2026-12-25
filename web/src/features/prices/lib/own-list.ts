@@ -9,8 +9,8 @@ const list = kept<Share[]>("own-watchlist", z.array(shareSchema), []);
 
 export const useOwnList = list.use;
 
-/** Adds a share to the list, or takes it off. */
-export function keep(share: Share, on: boolean) {
+/** Adds a share to the list, or takes it off. False when it ends with the page. */
+export function keep(share: Share, on: boolean): boolean {
   const left = list.current().filter(({ symbol }) => symbol !== share.symbol);
-  list.save(on ? [...left, share] : left);
+  return list.save(on ? [...left, share] : left);
 }

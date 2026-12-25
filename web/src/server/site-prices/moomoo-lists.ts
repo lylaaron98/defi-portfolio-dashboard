@@ -10,12 +10,14 @@ const SHOWN = ["STOCK", "ETF"];
 const groupsSchema = z.object({
   data: z.object({ group_list: z.array(z.object({ group_name: z.string() })) }),
 });
+const listedSchema = z.object({
+  code: z.string(),
+  name: z.string().nullish(),
+  stock_type: z.string().nullish(),
+});
 const listSchema = z.object({
-  data: z.object({
-    security_list: z.array(
-      z.object({ code: z.string(), name: z.string().nullish(), stock_type: z.string().nullish() }),
-    ),
-  }),
+  // One entry in a form that isn't known mustn't hide the rest
+  data: z.object({ security_list: z.array(listedSchema.nullable().catch(null)).nullable() }),
 });
 const searchSchema = z.object({
   data: z.object({
@@ -43,11 +45,11 @@ export async function watchlists(client: MoomooClient): Promise<string[]> {
 export async function watchlist(client: MoomooClient, name: string): Promise<Watchlist> {
   const asked = new URLSearchParams({ group_name: name });
   const content = await client.ask(`/api/v1.0/quote/user-security?${asked}`, { denied: DENIED });
-  const all = readable(listSchema, content).data.security_list;
+  const all = readable(listSchema, content).data.security_list ?? [];
   const shares = new Map<string, Share>();
   let others = 0;
   for (const each of all) {
-    const share = shareOf(each.code, each.name, each.stock_type);
+    const share = each && shareOf(each.code, each.name, each.stock_type);
     if (share) shares.set(share.symbol, share);
     else others++;
   }

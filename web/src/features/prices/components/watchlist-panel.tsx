@@ -68,7 +68,7 @@ interface WatchlistPanelsProps extends Pick<ShareTableProps, "live" | "picked" |
  * behind another list. Picking one opens its chart.
  */
 export function WatchlistPanels({ watchlist, source, ...table }: WatchlistPanelsProps) {
-  const { name, names, choose, own, shares, others, loading, problem } = watchlist;
+  const { name, names, choose, own, shares, lasts, others, loading, problem } = watchlist;
   return (
     <>
       <Panel
@@ -81,6 +81,12 @@ export function WatchlistPanels({ watchlist, source, ...table }: WatchlistPanels
           label="My list"
           shares={own}
         />
+        {lasts ? null : (
+          <Text role="alert" size="sm">
+            This browser won’t save your list, so it’s lost when you close the page. Private
+            browsing or blocked site data can cause this.
+          </Text>
+        )}
       </Panel>
 
       {loading || problem || name !== null ? (

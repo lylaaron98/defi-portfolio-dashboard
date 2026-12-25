@@ -42,15 +42,19 @@ export function kept<T>(key: string, schema: ZodType<T>, none: T) {
   return {
     current,
     use: () => useSyncExternalStore(listen, current, () => none),
-    save(value: T) {
+    /** False when this browser won't keep it past closing the page. */
+    save(value: T): boolean {
       const text = JSON.stringify(value);
+      let saved = true;
       try {
         localStorage.setItem(key, text);
         read = { text, value };
       } catch {
         read = { ...read, value };
+        saved = false;
       }
       listeners.forEach((listener) => listener());
+      return saved;
     },
   };
 }
