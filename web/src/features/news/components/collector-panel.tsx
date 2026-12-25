@@ -3,20 +3,15 @@
 import { DataTable } from "@/components/page/data-table";
 import { Panel } from "@/components/page/panel";
 import type { Channel, Collector } from "../lib/types";
-import { useRefresh } from "../lib/use-refresh";
 import classes from "./news-page.module.css";
-
-const REFRESH = 15_000;
 
 /** How each publisher is doing, and how fast its news really arrives. */
 export function CollectorPanel({ collector }: { collector: Collector }) {
   const { alerts, channels, running } = collector;
-  useRefresh(REFRESH);
 
   return (
     <Panel
       note="The wait from a release coming out to the app having it. Only counts news that came while the collector was running."
-      order={3}
       title="How fast it arrives"
     >
       <p className={classes.state} role="status">

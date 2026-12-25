@@ -190,6 +190,8 @@ const PAGES = [
   ["options", "Options"],
   ["futures", "Futures"],
   ["news", "News"],
+  ["news?tab=calendar", "News"],
+  ["news?tab=sources", "News"],
   ["portfolio", "Portfolio"],
   ["portfolio?tab=holdings", "Portfolio"],
   ["portfolio?tab=risk", "Portfolio"],
