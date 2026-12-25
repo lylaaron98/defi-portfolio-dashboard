@@ -176,6 +176,7 @@ const PAGES = [
   ["replay", "Replay"],
   ["price-data", "Price data"],
   ["options", "Options"],
+  ["futures", "Futures"],
   ["news", "News"],
   ["portfolio", "Portfolio"],
   ["loans", "Loans"],

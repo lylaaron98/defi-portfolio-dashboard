@@ -2,6 +2,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import {
   type Icon,
   IconBuildingBank,
+  IconCalendarDollar,
   IconChartArcs,
   IconChartBar,
   IconChartCandle,
@@ -61,7 +62,7 @@ export const SIDES: Record<
   },
   stocks: {
     label: "Stocks",
-    covers: "Stocks, ETFs and options",
+    covers: "Stocks, ETFs, options and futures",
     icon: IconChartCandle,
     groups: [
       {
@@ -69,6 +70,7 @@ export const SIDES: Record<
         items: [
           { label: "Markets", href: ROUTES.MARKETS, icon: IconChartArcs },
           { label: "Options", href: ROUTES.OPTIONS, icon: IconListDetails },
+          { label: "Futures", href: ROUTES.FUTURES, icon: IconCalendarDollar },
         ],
       },
       {

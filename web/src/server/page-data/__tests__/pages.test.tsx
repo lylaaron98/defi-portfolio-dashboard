@@ -1,4 +1,5 @@
 // SYNTHETIC: every figure on these pages comes from the app's own made-up samples
+import FuturesRoute from "@/app/dashboard/futures/page";
 import LoansRoute from "@/app/dashboard/loans/page";
 import NewsRoute from "@/app/dashboard/news/page";
 import OptionsRoute from "@/app/dashboard/options/page";
@@ -29,6 +30,7 @@ const PAGES: [string, () => ReactNode | Promise<ReactNode>][] = [
   ["Replay", replay],
   ["Price data", PriceDataRoute],
   ["Options", OptionsRoute],
+  ["Futures", FuturesRoute],
   ["News", NewsRoute],
   ["Portfolio", PortfolioRoute],
   ["Loans", LoansRoute],
@@ -104,6 +106,34 @@ describe("Replay", () => {
     unmount();
     await show(replay({ symbol: ["x"], day: ["y"] }));
     expect(screen.getByRole("heading", { name: "QQQ on 7 Jan 2026" })).toBeInTheDocument();
+  });
+});
+
+describe("Futures", () => {
+  it("warns when the account can't cover the deposit", async () => {
+    await show(FuturesRoute());
+    expect(screen.queryByText("Not enough to open this")).not.toBeInTheDocument();
+    expect(screen.getByText("Nothing left at")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "E-mini" }));
+    expect(screen.getByText("Not enough to open this")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing left at")).not.toBeInTheDocument();
+  });
+
+  it("follows the index, month and side you pick", async () => {
+    await show(FuturesRoute());
+    await userEvent.click(screen.getByRole("radio", { name: "S&P 500" }));
+    await userEvent.click(screen.getByRole("button", { name: "18 Jun 2026" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Sell" }));
+    expect(screen.getByRole("heading", { name: "If you sold MESM26 short" })).toBeInTheDocument();
+    expect(figure("One point")).toBe("$5.00");
+    expect(figure("Broker asks for more money at")).toContain("+");
+  });
+
+  it("copes with empty boxes", async () => {
+    await show(FuturesRoute());
+    await userEvent.clear(screen.getByRole("textbox", { name: "Contracts" }));
+    await userEvent.clear(screen.getByRole("textbox", { name: "Money in the account" }));
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
   });
 });
 

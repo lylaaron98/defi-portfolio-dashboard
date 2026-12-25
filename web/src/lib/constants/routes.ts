@@ -16,6 +16,7 @@ export const ROUTES = {
   REPLAY: "/dashboard/replay",
   PRICE_DATA: "/dashboard/price-data",
   OPTIONS: "/dashboard/options",
+  FUTURES: "/dashboard/futures",
   NEWS: "/dashboard/news",
   SETTINGS: "/dashboard/settings",
   LOGIN: "/login",

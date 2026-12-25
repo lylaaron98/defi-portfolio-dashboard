@@ -121,23 +121,24 @@ describe("DashboardShell", () => {
     expect(document.documentElement.dataset.menu).toBe("dock");
   });
 
-  it.each(["/dashboard/wallet", "/dashboard/markets"])(
-    "reaches its side's pages from the dock at %s",
-    async (path) => {
-      pathname = path;
-      renderShell();
-      const dock = screen.getAllByRole("navigation", { name: "Main" }).at(-1)!;
-      // The two sides of the switch, then four pages
-      expect(within(dock).getAllByRole("link")).toHaveLength(6);
-      await userEvent.click(within(dock).getByRole("button", { name: "More" }));
-      const more = await screen.findByRole("dialog");
-      expect(await within(more).findAllByRole("link")).toHaveLength(4);
-    },
-  );
+  it.each([
+    ["/dashboard/wallet", 4],
+    ["/dashboard/markets", 5],
+  ])("reaches its side's pages from the dock at %s", async (path, behindMore) => {
+    pathname = path;
+    renderShell();
+    const dock = screen.getAllByRole("navigation", { name: "Main" }).at(-1)!;
+    // The two sides of the switch, then four pages
+    expect(within(dock).getAllByRole("link")).toHaveLength(6);
+    await userEvent.click(within(dock).getByRole("button", { name: "More" }));
+    const more = await screen.findByRole("dialog");
+    expect(await within(more).findAllByRole("link")).toHaveLength(behindMore);
+  });
 
   it.each([
     ["/dashboard/vaults", "Crypto", "Loans", "Options"],
     ["/dashboard/options", "Stocks", "Replay", "Wallet"],
+    ["/dashboard/futures", "Stocks", "Futures", "Swap"],
   ])("shows only the pages on one side at %s", (path, side, shown, hidden) => {
     pathname = path;
     renderShell();
