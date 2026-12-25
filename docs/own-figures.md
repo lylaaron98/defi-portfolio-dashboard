@@ -16,7 +16,25 @@ A simulation holds its name, what it trades, its starting money and its rule in 
 can't run one, so its results come from the trades you add. The simulator's own results are apart from these:
 see [results.md](results.md). On your computer, Trading has a switch between the two.
 
-All amounts are in US dollars.
+A holding can be in any of the currencies in the list, and coins are usually in US dollars. Simulations and
+trades are in US dollars only.
+
+## One total
+
+Portfolio adds up every holding, whichever account or currency it's in, in Singapore dollars. The switch beside
+its name shows US dollars instead. Its tabs are Overview, Holdings, Risk and History.
+
+- **Exchange rates** are the US Federal Reserve's official ones. They're free and need no account. They come out
+  once a week, so the page always says which day they're from, and marks them when they're over two weeks old.
+- **Worth checking** lists every holding with no price or no date. It also lists prices over a week old and balances
+  over 35 days old. A holding with no price is left out of the total, and the total says so. An old one is still counted.
+- **Risk** describes what you hold today. It isn't a forecast. The same name in two accounts is added up, so type a share's
+  name the same way in each.
+- **History** uses the latest exchange rate for every day, so rate changes don't move its line. Adding, changing or
+  removing a holding does.
+
+Nothing about your holdings is sent to get the rates. Prices are the ones you type in, and aren't updated for you
+yet. Your wallet's balances on Wallet aren't in the total yet either.
 
 ## Where they're kept
 
@@ -49,6 +67,11 @@ Read it. `AI_MODEL` picks another Claude model. To use another company's, add a 
 
 ## For whoever changes this
 
+- `web/src/features/money/lib/total.ts` does the sums, from any list of holdings in its `Counted` shape. A new
+  source, such as a broker, gives a list like that. Give null for an unknown price, never 0, and an error when the
+  source can't be reached, never an empty list.
+- `web/src/server/exchange-rates` gets the rates. To use another source, read it into `Rates` in a file beside
+  `federal-reserve.ts`.
 - `web/src/features/own-figures/lib/fields.ts` lists every box. The form, templates, upload and AI all
   read through it, so a new box appears in each. A changed box can make saved figures unreadable, so
   raise the version in `figures.ts` and read the older one too.

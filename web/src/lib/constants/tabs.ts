@@ -28,6 +28,12 @@ export const TABS = {
     { id: "odd", label: "Odd prices" },
     { id: "stored", label: "Stored" },
   ],
+  [ROUTES.PORTFOLIO]: [
+    { id: "overview", label: "Overview" },
+    { id: "holdings", label: "Holdings" },
+    { id: "risk", label: "Risk" },
+    { id: "history", label: "History" },
+  ],
 } as const satisfies Record<string, readonly Tab[]>;
 export type TabbedPage = keyof typeof TABS;
 export type TabOf<Page extends TabbedPage> = (typeof TABS)[Page][number]["id"];

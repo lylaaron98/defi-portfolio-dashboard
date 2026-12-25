@@ -188,6 +188,9 @@ const PAGES = [
   ["futures", "Futures"],
   ["news", "News"],
   ["portfolio", "Portfolio"],
+  ["portfolio?tab=holdings", "Portfolio"],
+  ["portfolio?tab=risk", "Portfolio"],
+  ["portfolio?tab=history", "Portfolio"],
   ["loans", "Loans"],
   ["vaults", "Vaults"],
   ["liquidity-pools", "Liquidity pools"],
@@ -270,6 +273,9 @@ test("the account switch changes every page, and a demo reset leaves the real on
     await expect(page.getByRole("dialog")).toBeHidden();
   };
 
+  const tab = (name: string) =>
+    page.getByRole("navigation", { name: "Portfolio pages" }).getByRole("link", { name }).click();
+
   await page.goto("/dashboard/portfolio");
   await use("Real");
   await expect(page.getByText("No holdings yet")).toBeVisible();
@@ -279,15 +285,21 @@ test("the account switch changes every page, and a demo reset leaves the real on
   await page.getByRole("option", { name: "Cash" }).click();
   await page.getByRole("textbox", { name: /^Price each/ }).fill("1");
   await amountOf("77");
+  await tab("Holdings");
   await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
 
   await use("Demo");
   await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Change MINE" })).toBeHidden();
-  const total = page.getByText("Now", { exact: true }).locator("xpath=following-sibling::*[1]");
+  await tab("Overview");
+  const total = page
+    .getByText("Total in Singapore dollars", { exact: true })
+    .locator("xpath=following-sibling::*[1]");
   const start = await total.textContent();
+  await tab("Holdings");
   await page.getByRole("button", { name: "Change US dollars" }).click();
   await amountOf("5");
+  await tab("Overview");
   await expect(total).not.toHaveText(start!);
   await page.reload();
   await expect(page.getByRole("button", { name: "Reset demo" })).toBeEnabled();
@@ -301,12 +313,15 @@ test("the account switch changes every page, and a demo reset leaves the real on
   await use("Real");
   await expect(page.getByText("No loans here yet")).toBeVisible();
   await menu.getByRole("link", { name: "Portfolio" }).click();
+  await tab("Holdings");
   await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
   await use("Demo");
+  await tab("Overview");
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Yes, reset the demo" }).click();
   await expect(total).toHaveText(start!);
   await use("Real");
+  await tab("Holdings");
   await expect(page.getByRole("button", { name: "Change MINE" })).toBeVisible();
   expect(errors).toEqual([]);
 });
