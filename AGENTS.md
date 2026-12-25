@@ -69,6 +69,12 @@ Never write opening times anywhere else. VWAP, the previous day's levels and the
 unexplained. A test leaves out each day whose `DayReport.skip` is true. Never fill a gap with another
 price. Its reports hold real prices, so they stay in the data folder. See `docs/data-check.md`.
 
+## Fees and the gap
+
+Fees and the assumed gap between bid and ask are in `costs.toml` in the private folder, read by `costs.py`. Never
+put a broker's real rates or name in the engine or its example. Every made-up trade goes through `trade_books` in
+`fills.py`, which runs an option test twice and keeps each attempt that couldn't be filled. See `docs/costs.md`.
+
 ## Live prices
 
 Live prices follow `LiveSource` in `engine/src/trade_engine/live.py`. They're shown and never stored,
@@ -123,6 +129,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
 | `make download-options` | The same for options, into the local database. Needs the share prices first |
 | `make check-prices`, `make check-options` | Lists every gap and odd price in what's stored |
+| `make check-costs` | Checks the fee settings and shows what example trades would cost |
 | `make rebuild` | Makes the price table again from the original downloads |
 | `make live` | Shows QQQ and SPY prices as they change, without storing them |
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |

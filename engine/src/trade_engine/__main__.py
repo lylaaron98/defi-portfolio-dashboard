@@ -6,7 +6,8 @@ import sys
 import threading
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -36,6 +37,15 @@ from trade_engine.backups import (
     remove_old,
     restore_backup,
 )
+from trade_engine.costs import (
+    Costs,
+    GapSize,
+    Side,
+    load_account,
+    load_costs,
+    total,
+    units,
+)
 from trade_engine.data_check import DayReport, check_options, check_prices
 from trade_engine.data_report import (
     Summary,
@@ -63,7 +73,7 @@ from trade_engine.downloads import (
     still_needed,
     stored,
 )
-from trade_engine.instruments import Instrument, InstrumentError, Share
+from trade_engine.instruments import Instrument, InstrumentError, Option, OptionType, Share
 from trade_engine.live import LiveError
 from trade_engine.live_screen import instrument_named, show
 from trade_engine.market_hours import MarketHoursError
@@ -105,6 +115,7 @@ def main(arguments: Sequence[str] = ()) -> int:
     restore.add_argument("backup", nargs="?", help="its file name, or nothing for the newest")
     live = commands.add_parser("live", help="show prices as they change, without storing them")
     live.add_argument("names", nargs="+", metavar="name", help="such as SPY, or an option's id")
+    commands.add_parser("check-costs", help="check your fee settings, with example trades")
     commands.add_parser("serve", help="give prices to the app, on this computer only")
     commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
     commands.add_parser("news", help="collect official news and send alerts, until stopped")
@@ -129,6 +140,8 @@ def main(arguments: Sequence[str] = ()) -> int:
                 missing = "" if settings.private_folder.is_dir() else ", which isn't there"
                 _say(f"Your own files come from {settings.private_folder}{missing}.")
             return 0
+        if chosen.command == "check-costs":
+            return _check_costs(settings)
         if chosen.command == "live":
             return _live([instrument_named(name) for name in chosen.names])
         if chosen.command == "serve":
@@ -190,6 +203,33 @@ def main(arguments: Sequence[str] = ()) -> int:
         problem = f"Stopped by a problem, so run it again once it's fixed. {error}"
     sys.stderr.write(f"{problem}\n")
     return 1
+
+
+def _check_costs(settings: Settings) -> int:
+    load_account(settings)
+    costs = load_costs(settings)
+    if settings.private_folder is None:
+        _say(f"These are the made-up examples, because {PRIVATE_DIR} isn't set.")
+    _say("Your account and cost settings can be read. With made-up prices, in US dollars:")
+    share = Share("TEST")
+    option = Option(share, date(2030, 1, 18), Decimal(500), OptionType.CALL)
+    _show_costs(costs, "100 shares at 500.00", share, Decimal(100), Decimal(500), "assumed")
+    for size in ("narrow", "wide"):
+        _show_costs(costs, "1 option contract at 2.00", option, Decimal(1), Decimal(2), size)
+    return 0
+
+
+def _show_costs(
+    costs: Costs, what: str, instrument: Instrument, quantity: Decimal, price: Decimal, size: str
+) -> None:
+    gap = costs.gap(instrument, GapSize(size)).around(price)
+    _say(f"{what}, {size} gap of {gap:.2f}:")
+    _say(f"  The gap costs {gap / 2 * quantity * units(instrument):.2f} each way")
+    for side in Side:
+        fees = costs.fees(instrument, side, quantity, price)
+        _say(f"  Fees to {side}: {total(fees)}")
+        for fee in fees:
+            _say(f"    {fee.name}: {fee.amount:.4f}")
 
 
 def _download(connection: psycopg.Connection, store: OriginalStore, source: PriceSource) -> int:
