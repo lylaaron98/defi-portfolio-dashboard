@@ -1,9 +1,9 @@
-"""Chooses which past options to download: those near the share's price on the day they expire.
+"""Chooses which past options to download, without using anything nobody knew yet.
 
-For each trading day in the last full months, that's the contracts expiring that day, at the strikes
-nearest the share's opening price. Each one's last few trading days are downloaded. The strikes come
-from the expiry day's own opening price, so a test on an earlier day must not take the choice of
-strikes as something it could have known.
+For each expiry day in the last full months, it goes through the contracts' last few trading days.
+On each one it takes the strikes nearest the share's opening price that morning, and downloads them
+from that day until they expire. So which strikes are stored for a day never depends on where the
+share went later. Downloading a chosen contract's earlier days too would give that away.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -17,7 +17,6 @@ import psycopg
 from trade_engine.downloads import (
     DownloadError,
     Stored,
-    Stretch,
     download,
     not_downloaded,
     start_downloading,
@@ -37,20 +36,29 @@ class OptionChoice:
     """Which options to download, from the settings."""
 
     strikes: int = 20
-    """How many strikes to take, nearest the opening price first."""
+    """How many strikes to take each day, nearest that day's opening price first."""
     sessions: int = 5
-    """How many trading days to fetch for each contract, up to the day it expires."""
+    """How many trading days before each expiry to start from, counting the expiry day."""
     months: int = 1
     """How many full months to go back."""
 
 
 @dataclass(frozen=True, slots=True)
+class Opening:
+    """The share's first price of a day's main session, and when that day starts."""
+
+    starts_at: datetime
+    price: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Expiry:
-    """One day's contracts on one share, and what to fetch for each."""
+    """The contracts on one share that expire on one day."""
 
     day: date
-    opening_price: Decimal
-    stretch: Stretch
+    openings: tuple[Opening, ...]
+    """Each trading day to choose strikes on, oldest first. The last is the expiry day."""
+    end: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +68,8 @@ class Plan:
     """The ones not finished yet, oldest first."""
     finished: int
     requests: int
-    """The most it can need: a list for each expiry, then one for each contract left."""
+    """About how many it needs: a list for each expiry, then one for each contract left. The strikes
+    aren't known until they're listed, so this takes them to be a dollar apart."""
 
 
 def load_choice(env: Mapping[str, str]) -> OptionChoice:
@@ -101,24 +110,22 @@ def make_plan(
     expiries = [
         Expiry(
             day,
-            opened[day],
-            (
-                max(_midnight(days[max(0, number - choice.sessions + 1)]), earliest),
-                _midnight(day + timedelta(days=1)),
+            tuple(
+                Opening(max(_midnight(session), earliest), opened[session])
+                for session in days[max(0, number - choice.sessions + 1) : number + 1]
             ),
+            _midnight(day + timedelta(days=1)),
         )
         for number, day in enumerate(days)
         if day >= first
     ]
-    wanted = choice.strikes * _CALL_AND_PUT
     left: list[Expiry] = []
     requests = 0
     for expiry in expiries:
-        done = _contracts_done(options, source, share, expiry)
-        # Contracts are done nearest strike first, so this many are always the right ones.
-        if done < wanted:
+        if not _is_finished(options, source, share, expiry.day, choice):
             left.append(expiry)
-            requests += 1 + wanted - done
+            contracts = _likely_contracts(expiry, choice)
+            requests += 1 + max(0, contracts - _contracts_done(options, source, share, expiry))
     return Plan(share, tuple(left), len(expiries) - len(left), requests)
 
 
@@ -135,29 +142,49 @@ def download_options(
     for plan in plans:
         for number, expiry in enumerate(plan.expiries, 1):
             listed = keep_and_list(store, source, plan.share, expiry.day)
-            chosen = nearest(listed, expiry.opening_price, choice.strikes)
+            chosen = choose(listed, expiry.openings, choice.strikes)
             received = 0
-            for option in chosen:
-                for stretch in not_downloaded(connection, source.name, option, *expiry.stretch):
+            for option, start in chosen.items():
+                for stretch in not_downloaded(connection, source.name, option, start, expiry.end):
                     received += download(connection, store, source, option, stretch)
+            _finish(connection, source, plan.share, expiry.day, choice)
             say(
                 f"{plan.share.symbol} options expiring {expiry.day}: {number} of"
                 f" {len(plan.expiries)}, {len(chosen)} contracts, {received:,} new prices."
             )
 
 
-def nearest(options: Iterable[Option], price: Decimal, strikes: int) -> list[Option]:
-    """The calls and puts at the strikes nearest `price`, nearest first."""
+def choose(
+    options: Iterable[Option], openings: Iterable[Opening], strikes: int
+) -> dict[Option, datetime]:
+    """Each contract to download and when to start it, on the first day that picks its strike."""
+    options = sorted(options, key=lambda option: (option.strike, option.type))
+    first = _first_picked({option.strike for option in options}, openings, strikes)
+    chosen = [option for option in options if option.strike in first]
+    # The order is kept, so the earliest day's strikes are downloaded first.
+    chosen.sort(key=lambda option: first[option.strike])
+    return {option: first[option.strike] for option in chosen}
 
-    def distance(strike: Decimal) -> tuple[Decimal, Decimal]:
-        return abs(strike - price), strike
 
-    options = list(options)
-    chosen = set(sorted({option.strike for option in options}, key=distance)[:strikes])
-    return sorted(
-        (option for option in options if option.strike in chosen),
-        key=lambda option: (*distance(option.strike), option.type),
-    )
+def _first_picked(
+    listed: Iterable[Decimal], openings: Iterable[Opening], strikes: int
+) -> dict[Decimal, datetime]:
+    """The strikes nearest each opening price, with the first day that picks each one."""
+    listed = sorted(listed)
+    first: dict[Decimal, datetime] = {}
+    for opening in openings:
+        # Two strikes as near as each other go to the lower one, because it's first in the list.
+        near = sorted(listed, key=lambda strike: abs(strike - opening.price))[:strikes]
+        for strike in near:
+            first.setdefault(strike, opening.starts_at)
+    return first
+
+
+def _likely_contracts(expiry: Expiry, choice: OptionChoice) -> int:
+    prices = [int(opening.price) for opening in expiry.openings]
+    listed = range(min(prices) - choice.strikes, max(prices) + choice.strikes + 1)
+    picked = _first_picked(map(Decimal, listed), expiry.openings, choice.strikes)
+    return len(picked) * _CALL_AND_PUT
 
 
 def stored_options(
@@ -207,16 +234,50 @@ def _opening_prices(
     return dict(rows)
 
 
+def _is_finished(
+    connection: psycopg.Connection,
+    source: PriceSource,
+    share: Share,
+    day: date,
+    choice: OptionChoice,
+) -> bool:
+    """Whether everything expiring on `day` was finished, with these settings or wider ones."""
+    row = connection.execute(
+        "SELECT EXISTS (SELECT FROM engine.download"
+        " JOIN engine.instrument ON instrument.id = instrument_id"
+        " WHERE starts_with(name, %s) AND source = %s"
+        " AND all_strikes >= %s AND all_sessions >= %s)",
+        (f"{_prefix(share)}{day}:", source.name, choice.strikes, choice.sessions),
+    ).fetchone()
+    return row == (True,)
+
+
+def _finish(
+    connection: psycopg.Connection,
+    source: PriceSource,
+    share: Share,
+    day: date,
+    choice: OptionChoice,
+) -> None:
+    """Note on its latest download that everything expiring on `day` is finished."""
+    connection.execute(
+        "UPDATE engine.download SET all_strikes = %s, all_sessions = %s WHERE id ="
+        " (SELECT max(download.id) FROM engine.download"
+        " JOIN engine.instrument ON instrument.id = instrument_id"
+        " WHERE starts_with(name, %s) AND source = %s AND status = 'done')",
+        (choice.strikes, choice.sessions, f"{_prefix(share)}{day}:", source.name),
+    )
+
+
 def _contracts_done(
     connection: psycopg.Connection, source: PriceSource, share: Share, expiry: Expiry
 ) -> int:
-    """How many contracts have the whole stretch, in one finished download."""
+    """How many contracts have a finished download up to their expiry, for the estimate only."""
     row = connection.execute(
         "SELECT count(DISTINCT instrument_id) FROM engine.download"
         " JOIN engine.instrument ON instrument.id = instrument_id"
-        " WHERE starts_with(name, %s) AND source = %s AND status = 'done'"
-        " AND covers_from <= %s AND covers_to >= %s",
-        (f"{_prefix(share)}{expiry.day}:", source.name, *expiry.stretch),
+        " WHERE starts_with(name, %s) AND source = %s AND status = 'done' AND covers_to >= %s",
+        (f"{_prefix(share)}{expiry.day}:", source.name, expiry.end),
     ).fetchone()
     assert row is not None  # noqa: S101
     return int(row[0])
