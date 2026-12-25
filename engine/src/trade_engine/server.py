@@ -1,12 +1,13 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers seven addresses, and only the last one can change anything:
+It answers eight addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
 - `/pools` gives what each liquidity pool charges and its latest days, as JSON.
 - `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
+- `/exchanges` gives what the owner holds at each exchange that has a key, as JSON.
 - `/wallets` gives what the owner's public wallet addresses hold, as JSON. POST adds an address to
   the private folder, and DELETE removes one.
 
@@ -29,9 +30,10 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 
-from trade_engine.adapters import SOURCES, WALLETS, chosen_source, open_live_source
+from trade_engine.adapters import EXCHANGES, SOURCES, WALLETS, chosen_source, open_live_source
 from trade_engine.charts import RANGES, Chart, load_chart
 from trade_engine.database import connect, connect_for, place
+from trade_engine.exchanges import ExchangeSource, exchanges_content
 from trade_engine.instruments import Pool, Share
 from trade_engine.live import LiveError, Quote
 from trade_engine.live_feed import LiveFeed
@@ -86,6 +88,7 @@ class PriceServer(ThreadingHTTPServer):
         self.env = env
         self.feed = LiveFeed(lambda: open_live_source(env), list(SHOWN.values()))
         self.wallet_source: Callable[[], WalletSource] = WALLETS
+        self.exchanges: Sequence[type[ExchangeSource]] = EXCHANGES
         self.news_lock = threading.Lock()
         self.news_kept: tuple[str | None, float, dict[str, Any]] | None = None
         super().__init__((_HOST, _port(env) if port is None else port), _Handler)
@@ -113,6 +116,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._result(parse_qs(address.query).get("number", [""])[0])
         elif address.path == "/wallets":
             self._wallets()
+        elif address.path == "/exchanges":
+            self._json(HTTPStatus.OK, exchanges_content(self.server.env, self.server.exchanges))
         else:
             self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
 

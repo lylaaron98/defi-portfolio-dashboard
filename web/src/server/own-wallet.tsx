@@ -1,9 +1,10 @@
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
+import { ExchangeAccounts } from "@/features/exchanges/components/exchange-accounts";
 import { OwnWallet } from "@/features/wallet/components/own-wallet";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 import { refusal } from "@/server/accounts";
 import { onOwnComputer } from "@/server/real-prices";
-import { Text } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import { headers } from "next/headers";
 
 /** The owner's own balances on their own computer, and marked samples anywhere else. */
@@ -11,7 +12,10 @@ export async function WalletForVisitor() {
   if (onOwnComputer({ headers: await headers() }) && !(await refusal("owner"))) {
     return (
       <QueryProvider>
-        <OwnWallet />
+        <Stack gap="xl">
+          <OwnWallet />
+          <ExchangeAccounts />
+        </Stack>
       </QueryProvider>
     );
   }
