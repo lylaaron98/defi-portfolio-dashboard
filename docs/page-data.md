@@ -1,7 +1,7 @@
 # Where each page gets its figures
 
 The pages came before their data. Each one shows made-up figures, marked **Sample data**, until its
-real source is built.
+real source is built. News is the first with a real one.
 
 | Page | `PageData` method | Real source comes with |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ real source is built.
 | Price data | `priceData` | Issue 8 |
 | Options | `options` | Issue 7 for prices. Greeks are worked out in the app |
 | Futures | `futures` | Not planned yet. Fair value, gains and losses are worked out in the app |
-| News | `news` | Step 6 of the build steps |
+| News | `news` | Built, for the owner's computer. See `news.md` |
 | Portfolio | `holdings` | Issue 18 |
 | Loans, Vaults | `loans`, `vaults` | Not planned yet |
 | Liquidity pools, Swap | `pools` | Issue 19 for pool prices, and 20 to check the sums |
