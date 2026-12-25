@@ -2,6 +2,9 @@
  * Where every page except Wallet and Markets gets its figures. A page only knows this interface, so
  * a real source can take over one page at a time without the page changing.
  *
+ * Money, holdings and tests are samples in the demo account only: the real one shows the person's own or
+ * says there are none. See `docs/demo-account.md`.
+ *
  * News, test results and pool prices are real on the owner's computer. The rest are samples so far.
  * A real source is for the owner's computer alone: it has to ask
  * `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show a failure as one.
@@ -11,6 +14,7 @@ import type { FuturesMarket } from "@/features/futures/lib/types";
 import type { News } from "@/features/news/lib/types";
 import type { OptionChain } from "@/features/options/lib/types";
 import type { Holdings } from "@/features/portfolio/lib/holdings";
+import type { SharePrices } from "@/features/portfolio/lib/share-prices";
 import type { Pool } from "@/features/pools/lib/pools";
 import type { RealPools } from "@/features/pools/lib/real-pools";
 import type { PriceDataReport } from "@/features/price-data/lib/types";
@@ -41,7 +45,8 @@ export interface PageData {
   options(): Promise<Sourced<OptionChain[]>>;
   futures(): Promise<Sourced<FuturesMarket[]>>;
   news(): Promise<Sourced<News>>;
-  holdings(): Promise<Sourced<Holdings>>;
+  /** What the demo account starts with. Its shares are at genuine prices when some are given. */
+  holdings(shares?: SharePrices | null): Promise<Sourced<Holdings>>;
   loans(): Promise<Sourced<Loan[]>>;
   vaults(): Promise<Sourced<Vault[]>>;
   pools(): Promise<Sourced<Pool[]>>;

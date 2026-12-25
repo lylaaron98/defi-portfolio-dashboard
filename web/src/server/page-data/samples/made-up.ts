@@ -17,9 +17,9 @@ export const tradingDays = (count: number) =>
   sampleSessions(count).map((opens) => new Date(opens * 1000).toISOString().slice(0, 10));
 
 /** The last days of any kind, oldest first. */
-export const lastDays = (count: number) =>
+export const lastDays = (count: number, today = TODAY) =>
   Array.from({ length: count }, (_, index) =>
-    new Date(Date.parse(TODAY) - (count - 1 - index) * 86_400_000).toISOString().slice(0, 10),
+    new Date(Date.parse(today) - (count - 1 - index) * 86_400_000).toISOString().slice(0, 10),
   );
 
 /** A wandering line that ends at exactly 1, for a history that has to end at a known figure. */

@@ -20,6 +20,7 @@ keys, and isn't supported yet.
 4. Copy both parts into `.env` on your computer, as `CRYPTO_COM_APP_KEY` and `CRYPTO_COM_APP_SECRET`. The
    second is only shown once. Never put either in a chat, an email or this repository.
 5. In the `web` folder, run `npm run local`, and open <http://localhost:3000/dashboard/wallet>.
+   Switch to **Real** at the top.
 
 Each step comes from Crypto.com's own [getting started](https://help.crypto.com/en/articles/13843782-getting-started)
 and [key management](https://help.crypto.com/en/articles/13843786-api-key-management) pages. When the key

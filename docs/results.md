@@ -14,8 +14,8 @@ from. Results go in the database your share prices are in, crypto ones too. They
 Without `make`, run the last three in the `engine` folder, such as `uv run --locked --env-file ../.env
 python -m trade_engine result 1 --trades`.
 
-The Trading page shows the same results when you run the app with `npm run local`. The public site only ever
-shows samples.
+The Trading page shows the same results when you run the app with `npm run local`. On the public site,
+the Demo account has made-up runs and the Real one only what you add.
 
 After updating to this version, run `make migrate` once. `make simulate` asks for it if you forget.
 

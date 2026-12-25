@@ -4,6 +4,7 @@ import { DataTable } from "@/components/page/data-table";
 import { Panel } from "@/components/page/panel";
 import { PasswordPanel } from "@/features/accounts/components/password-panel";
 import { type MenuPlace, setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
+import { DemoPanel } from "@/features/demo/components/demo-panel";
 import { BackupPanel } from "@/features/own-figures/components/backup-panel";
 import { ConnectPanel } from "@/features/prices/components/connect-panel";
 import type { Connection, Outcome } from "@/features/prices/lib/connection";
@@ -35,7 +36,7 @@ const SOURCES = [
   {
     name: "Holdings and simulations you add",
     feeds: "Portfolio, Trading",
-    state: "Shows once you add some, on this device only",
+    state: "Shows in your real account once you add some, on this device only",
   },
   {
     name: "Holdings read from the blockchain",
@@ -103,10 +104,11 @@ export function SettingsPage({
       </Panel>
       {connection ? <ConnectPanel connection={connection} order={2} outcome={outcome} /> : null}
       {signedIn ? <PasswordPanel order={2} /> : null}
-      <BackupPanel order={signedIn ? 3 : 2} />
+      <DemoPanel order={signedIn ? 3 : 2} />
+      <BackupPanel order={signedIn ? 4 : 3} />
       <Panel
-        note="Until a source is connected, its pages show made-up figures and say so. Keys and passwords never go in this app’s pages."
-        order={signedIn ? 4 : 3}
+        note="Until a source is connected, its prices and news are made up and say so. Your real account never shows made-up money. Keys and passwords never go in this app’s pages."
+        order={signedIn ? 5 : 4}
         title="Where figures come from"
       >
         <DataTable

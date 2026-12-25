@@ -12,7 +12,7 @@ import {
 } from "@mantine/core";
 import { type FormEvent, useState } from "react";
 import { type Field, FIELDS, readRow, type Texts } from "../lib/fields";
-import { add, remove, sameName, update, useFigures } from "../lib/figures";
+import { sameName, useBook } from "../lib/figures";
 import type { Asked } from "./add-figures";
 
 export const NOT_SAVED =
@@ -25,7 +25,8 @@ export function EntryForm({
   asked: Asked;
   onDone: () => void;
 }) {
-  const figures = useFigures();
+  const book = useBook();
+  const figures = book.use();
   const [filled, setFilled] = useState<Texts>(texts ?? {});
   const [problems, setProblems] = useState<Texts>({});
   const [failed, setFailed] = useState("");
@@ -61,7 +62,7 @@ export function EntryForm({
       );
       if (taken) return setProblems({ name: "is already used by another simulation" });
     }
-    if (id ? update(kind, id, answer.value) : add(kind, [answer.value])) onDone();
+    if (id ? book.update(kind, id, answer.value) : book.add(kind, [answer.value])) onDone();
     else setFailed(NOT_SAVED);
   };
 
@@ -137,7 +138,7 @@ export function EntryForm({
             color="red"
             onClick={() => {
               if (!sure) setSure(true);
-              else if (remove(kind, id)) onDone();
+              else if (book.remove(kind, id)) onDone();
               else setFailed(NOT_SAVED);
             }}
             radius="xl"

@@ -3,8 +3,8 @@
 The Wallet page can show what a public address really holds on Ethereum. It only looks: nothing here can
 connect to a wallet, sign or move anything.
 
-This works when you run the app on your own computer with `npm run local`. The public site only ever shows
-samples and never takes an address, because anything typed there would leave your computer.
+This works when you run the app on your own computer with `npm run local`. The public site only shows
+made-up balances, in the Demo account, and never takes an address, because anything typed there would leave your computer.
 
 ## Set it up
 
@@ -30,9 +30,8 @@ You can add up to 10 addresses. To compare one with a public explorer, press **C
 - **No price** means that nobody gives one that can be trusted: there's no contract for that token, or its
   price is more than 26 hours old. It's left out of the total, and the page says so.
 
-Coins on other networks, in lending or in pools aren't shown. For an exchange, see
-[exchanges.md](exchanges.md). Bitcoin isn't either, unless
-it's WBTC.
+Coins on other networks, in lending or in pools aren't shown. Bitcoin isn't either, unless
+it's WBTC. For an exchange, see [exchanges.md](exchanges.md).
 
 ## Look for another token
 

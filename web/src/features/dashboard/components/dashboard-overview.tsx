@@ -7,7 +7,7 @@ import { ExchangeForm } from "@/features/dashboard/components/exchange-form";
 import { MarketTickerCard } from "@/features/dashboard/components/market-ticker-card";
 import { CASH, TOKENS } from "@/features/dashboard/lib/sample-wallet";
 import { Badge, Box, Grid, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 const BALANCES = [
   { token: "ETH", amount: 1.5 },
@@ -15,8 +15,8 @@ const BALANCES = [
   { token: "USDC", amount: 10_000 },
 ];
 
-/** Made-up figures, always marked. `children` goes between the heading and the first of them. */
-export function DashboardOverview({ children }: { children?: ReactNode }) {
+/** The demo's wallet. Every figure is made up, and marked. */
+export function DashboardOverview() {
   const coins = BALANCES.map(({ token, amount }) => {
     const sample = TOKENS[token];
     // Rounded to the cent first, so the totals add up as shown
@@ -48,7 +48,6 @@ export function DashboardOverview({ children }: { children?: ReactNode }) {
           </Text>
         </Stack>
       </Group>
-      {children}
 
       <Paper
         className="glass-panel arrive"

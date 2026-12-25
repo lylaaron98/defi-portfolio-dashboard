@@ -4,7 +4,11 @@ import { SYMBOLS } from "@/features/prices/lib/chart-data";
 import { samplePrices } from "@/features/prices/lib/sample-prices";
 import { fairValue, TICK } from "@/features/futures/lib/futures";
 import { dayChange, totalOf, worth } from "@/features/portfolio/lib/holdings";
+import { loanAt } from "@/features/loans/lib/loans";
+import { backupOf, figuresFrom } from "@/features/own-figures/lib/figures";
+import { holdingsFrom } from "@/features/own-figures/lib/own-pages";
 import { pageData } from "@/server/page-data";
+import { demoStart } from "@/server/page-data/samples/holdings";
 
 const pages = pageData();
 
@@ -34,7 +38,7 @@ it("ends the portfolio's history at its total, and counts the wallet's own figur
   expect(history[history.length - 1].total).toBe(totalOf(holdings));
   const today = holdings.reduce((sum, holding) => sum + (dayChange(holding) ?? 0), 0);
   expect(history[history.length - 2].total).toBeCloseTo(totalOf(holdings) - today, 1);
-  const coins = holdings.filter(({ place }) => place === "Cash" || place === "Coins");
+  const coins = holdings.filter(({ id }) => ["cash", "ETH", "BTC", "USDC"].includes(id));
   // The Wallet page's total balance
   expect(totalOf(coins)).toBe(Number((CASH + 22056.33).toFixed(2)));
 });
@@ -104,4 +108,37 @@ it("keeps futures close to their fair value, and on the shares the other pages s
       expect(Math.abs(prices[prices.length - 1] / value - 1)).toBeLessThan(0.001);
     }
   }
+});
+
+it("shows a loan's two sides, which come to what the Loans page says is left", async () => {
+  const { holdings } = (await pages.holdings()).data;
+  for (const loan of (await pages.loans()).data) {
+    const sides = holdings.filter(({ id }) => id.startsWith(loan.id));
+    const { secured, owed } = loanAt(loan);
+    expect(totalOf(sides)).toBeCloseTo(secured - owed, 2);
+  }
+});
+
+it("builds the demo around genuine share prices when it's given some", async () => {
+  const at = Date.now() / 1000;
+  const shares = {
+    source: "made-up",
+    prices: { QQQ: { now: 612.3, at, before: 600 }, SPY: { now: 690, at, before: null } },
+  };
+  const { holdings, history } = (await pages.holdings(shares)).data;
+  const priceOf = (id: string) => holdings.find((each) => each.id === id)!;
+  expect(priceOf("QQQ")).toMatchObject({ price: 612.3, change: (612.3 / 600 - 1) * 100 });
+  expect(priceOf("SPY")).toMatchObject({ price: 690, change: null });
+  // Near the money at the genuine price, not at the sample's
+  expect(priceOf("option").name).toBe("QQQ 615 call");
+  expect(priceOf("option").price).toBeGreaterThan(5);
+  const last = history[history.length - 1];
+  expect(last).toEqual({ day: new Date().toISOString().slice(0, 10), total: totalOf(holdings) });
+});
+
+it("starts the demo with figures its own book accepts", async () => {
+  const { data } = await pages.holdings();
+  const start = demoStart(data);
+  expect(figuresFrom(backupOf(start))).toEqual(start);
+  expect(totalOf(holdingsFrom(start.holdings))).toBe(totalOf(data.holdings));
 });
