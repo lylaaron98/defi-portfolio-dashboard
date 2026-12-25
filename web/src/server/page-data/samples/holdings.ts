@@ -2,7 +2,13 @@
 import { CASH, TOKENS } from "@/features/dashboard/lib/sample-wallet";
 import { priceOption, RATE } from "@/features/options/lib/pricing";
 import type { Figures } from "@/features/own-figures/lib/figures";
-import { dayChange, type Holding, type Holdings, totalOf } from "@/features/portfolio/lib/holdings";
+import {
+  amountsOf,
+  dayChange,
+  type Holding,
+  type Holdings,
+  type Place,
+} from "@/features/portfolio/lib/holdings";
 import type { SharePrices } from "@/features/portfolio/lib/share-prices";
 import { samplePrice, SESSION } from "@/features/prices/lib/sample-prices";
 import { SYMBOLS } from "@/features/prices/lib/chart-data";
@@ -15,6 +21,21 @@ import { sampleOptions } from "./options";
 const COINS = { ETH: 1.5, BTC: 0.3, USDC: 10_000 };
 const NAMES: Record<string, string> = { ETH: "Ether", BTC: "Bitcoin", USDC: "Digital dollar" };
 const DAY = 86_400_000;
+/** A broker, a bank and a wallet, so that adding up across them has something to show. */
+const ACCOUNTS: Record<Place, string> = {
+  Cash: "Example broker",
+  Coins: "Example wallet",
+  "Shares and options": "Example broker",
+  Vaults: "Example wallet",
+  Pools: "Example wallet",
+  Loans: "Example wallet",
+};
+/** One balance is left to get old, so that the page has something to point out. */
+const SAVINGS = { amount: 12_000, daysOld: 40 };
+
+type Part = Omit<Holding, "currency" | "account" | "asOf"> &
+  Partial<Pick<Holding, "currency" | "account" | "asOf">>;
+
 const SHARES = { QQQ: 120, SPY: 75 };
 
 /** A made-up call on QQQ, near the money at the price its shares are shown at. */
@@ -49,7 +70,8 @@ function sampleCall(share: number | undefined, today: string) {
 export function sampleHoldings(shares: SharePrices | null = null, today = TODAY): Holdings {
   const call = sampleCall(shares?.prices.QQQ.now, today);
 
-  const holdings: Holding[] = [
+  const days = lastDays(366, today);
+  const parts: Part[] = [
     {
       id: "cash",
       name: "US dollars",
@@ -59,8 +81,20 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
       price: 1,
       change: 0,
     },
+    {
+      id: "savings",
+      name: "Savings",
+      place: "Cash",
+      detail: "Savings account",
+      currency: "SGD",
+      account: "Example bank",
+      asOf: days[days.length - 1 - SAVINGS.daysOld],
+      amount: SAVINGS.amount,
+      price: 1,
+      change: 0,
+    },
     ...Object.entries(COINS).map(
-      ([token, amount]): Holding => ({
+      ([token, amount]): Part => ({
         id: token,
         name: token,
         place: "Coins",
@@ -79,7 +113,7 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
       price: null,
       change: null,
     },
-    ...SYMBOLS.map((symbol): Holding => {
+    ...SYMBOLS.map((symbol): Part => {
       const { now, before } = shares?.prices[symbol] ?? {
         now: samplePrice(symbol, 0),
         before: samplePrice(symbol, -SESSION),
@@ -103,7 +137,7 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
       price: call.price,
       change: 3.4,
     },
-    ...sampleVaults().flatMap(({ id, name, token, deposit }): Holding[] =>
+    ...sampleVaults().flatMap(({ id, name, token, deposit }): Part[] =>
       deposit
         ? [
             {
@@ -118,7 +152,7 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
           ]
         : [],
     ),
-    ...samplePools().flatMap(({ id, tokens, position }): Holding[] =>
+    ...samplePools().flatMap(({ id, tokens, position }): Part[] =>
       position
         ? [
             {
@@ -134,7 +168,7 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
         : [],
     ),
     // What was handed over still counts as held, and what's owed comes off
-    ...sampleLoans().flatMap(({ id, security, debt }): Holding[] => [
+    ...sampleLoans().flatMap(({ id, security, debt }): Part[] => [
       {
         id,
         name: `${security.token} put up for a loan`,
@@ -156,16 +190,26 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
     ]),
   ];
 
-  const total = totalOf(holdings);
+  const holdings = parts.map(
+    (part): Holding => ({
+      currency: "USD",
+      account: ACCOUNTS[part.place],
+      asOf: today,
+      ...part,
+    }),
+  );
+
+  const now = amountsOf(holdings);
+  const total = now.USD ?? 0;
   const moved = holdings.reduce((sum, holding) => sum + (dayChange(holding) ?? 0), 0);
-  const parts = wander(366, 0.012, 0.09, 1.4);
+  const line = wander(days.length, 0.012, 0.09, 1.4);
   // Moved so that yesterday's total agrees with what changed today
-  const move = total - moved - total * parts[364];
+  const move = total - moved - total * line[days.length - 2];
   return {
     holdings,
-    history: lastDays(366, today).map((day, index) => ({
+    history: days.map((day, index) => ({
       day,
-      total: index === 365 ? total : cents(total * parts[index] + move),
+      amounts: index === days.length - 1 ? now : { ...now, USD: cents(total * line[index] + move) },
     })),
   };
 }
@@ -173,17 +217,22 @@ export function sampleHoldings(shares: SharePrices | null = null, today = TODAY)
 /** The same holdings as a book of figures, which is what the demo account starts from. */
 export function demoStart({ holdings, history }: Holdings): Figures {
   return {
-    holdings: holdings.map(({ id, name, place, detail, amount, price }) => ({
-      id,
-      name,
-      place,
-      amount: Math.abs(amount),
-      price,
-      paid: null,
-      note: detail,
-    })),
+    holdings: holdings.map(
+      ({ id, name, place, detail, amount, currency, price, asOf, account }) => ({
+        id,
+        name,
+        place,
+        amount: Math.abs(amount),
+        currency,
+        price,
+        paid: null,
+        asOf,
+        account,
+        note: detail,
+      }),
+    ),
     simulations: [],
     trades: [],
-    totals: Object.fromEntries(history.map(({ day, total }) => [day, total])),
+    totals: Object.fromEntries(history.map(({ day, amounts }) => [day, amounts])),
   };
 }

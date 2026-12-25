@@ -3,7 +3,7 @@ import { CASH } from "@/features/dashboard/lib/sample-wallet";
 import { SYMBOLS } from "@/features/prices/lib/chart-data";
 import { samplePrices } from "@/features/prices/lib/sample-prices";
 import { fairValue, TICK } from "@/features/futures/lib/futures";
-import { dayChange, totalOf, worth } from "@/features/portfolio/lib/holdings";
+import { amountsOf, dayChange, worth } from "@/features/portfolio/lib/holdings";
 import { loanAt } from "@/features/loans/lib/loans";
 import { backupOf, figuresFrom } from "@/features/own-figures/lib/figures";
 import { holdingsFrom } from "@/features/own-figures/lib/own-pages";
@@ -35,12 +35,13 @@ it("gives the same figures every time", async () => {
 
 it("ends the portfolio's history at its total, and counts the wallet's own figures", async () => {
   const { holdings, history } = (await pages.holdings()).data;
-  expect(history[history.length - 1].total).toBe(totalOf(holdings));
+  const total = amountsOf(holdings);
+  expect(history[history.length - 1].amounts).toEqual(total);
   const today = holdings.reduce((sum, holding) => sum + (dayChange(holding) ?? 0), 0);
-  expect(history[history.length - 2].total).toBeCloseTo(totalOf(holdings) - today, 1);
+  expect(history[history.length - 2].amounts.USD).toBeCloseTo(total.USD! - today, 1);
   const coins = holdings.filter(({ id }) => ["cash", "ETH", "BTC", "USDC"].includes(id));
   // The Wallet page's total balance
-  expect(totalOf(coins)).toBe(Number((CASH + 22056.33).toFixed(2)));
+  expect(amountsOf(coins).USD).toBe(Number((CASH + 22056.33).toFixed(2)));
 });
 
 it("starts each vault deposit at what was paid, and ends it at what it's worth", async () => {
@@ -55,7 +56,7 @@ it("leaves a token with no known price out of the total, and doesn't call it zer
   const { holdings } = (await pages.holdings()).data;
   const unknown = holdings.find(({ price }) => price === null)!;
   expect(worth(unknown)).toBeNull();
-  expect(totalOf(holdings)).toBe(totalOf(holdings.filter((each) => each !== unknown)));
+  expect(amountsOf(holdings)).toEqual(amountsOf(holdings.filter((each) => each !== unknown)));
 });
 
 it.each(SYMBOLS)("replays the same last day of %s that the chart shows", async (symbol) => {
@@ -115,7 +116,7 @@ it("shows a loan's two sides, which come to what the Loans page says is left", a
   for (const loan of (await pages.loans()).data) {
     const sides = holdings.filter(({ id }) => id.startsWith(loan.id));
     const { secured, owed } = loanAt(loan);
-    expect(totalOf(sides)).toBeCloseTo(secured - owed, 2);
+    expect(amountsOf(sides).USD).toBeCloseTo(secured - owed, 2);
   }
 });
 
@@ -133,12 +134,15 @@ it("builds the demo around genuine share prices when it's given some", async () 
   expect(priceOf("option").name).toBe("QQQ 615 call");
   expect(priceOf("option").price).toBeGreaterThan(5);
   const last = history[history.length - 1];
-  expect(last).toEqual({ day: new Date().toISOString().slice(0, 10), total: totalOf(holdings) });
+  expect(last).toEqual({
+    day: new Date().toISOString().slice(0, 10),
+    amounts: amountsOf(holdings),
+  });
 });
 
 it("starts the demo with figures its own book accepts", async () => {
   const { data } = await pages.holdings();
   const start = demoStart(data);
   expect(figuresFrom(backupOf(start))).toEqual(start);
-  expect(totalOf(holdingsFrom(start.holdings))).toBe(totalOf(data.holdings));
+  expect(amountsOf(holdingsFrom(start.holdings))).toEqual(amountsOf(data.holdings));
 });
