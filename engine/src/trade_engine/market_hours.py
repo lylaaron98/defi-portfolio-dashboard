@@ -74,14 +74,14 @@ class Session:
 
 def session_on(instrument: Instrument, day: date) -> Session | None:
     """The session on this date, or None if the market is shut all day."""
-    return _crypto_session(day) if _never_closes(instrument) else _us_session(day)
+    return _crypto_session(day) if never_closes(instrument) else _us_session(day)
 
 
 def session_at(instrument: Instrument, moment: datetime) -> Session | None:
     """The session that's open at this moment, or None if the market is shut."""
     if moment.utcoffset() is None:
         raise MarketHoursError("The moment has no time zone.")
-    zone = UTC if _never_closes(instrument) else _NEW_YORK
+    zone = UTC if never_closes(instrument) else _NEW_YORK
     session = session_on(instrument, moment.astimezone(zone).date())
     return session if session and session.opens <= moment < session.closes else None
 
@@ -95,7 +95,7 @@ def previous_session(instrument: Instrument, day: date) -> Session:
 
 
 def closes_early(instrument: Instrument, session: Session) -> bool:
-    return not _never_closes(instrument) and session.closes < _new_york(session.day, _CLOSES)
+    return not never_closes(instrument) and session.closes < _new_york(session.day, _CLOSES)
 
 
 def all_hours(instrument: Instrument, session: Session) -> tuple[Hours, ...]:
@@ -117,7 +117,8 @@ def all_hours(instrument: Instrument, session: Session) -> tuple[Hours, ...]:
     return ((session.opens, session.closes),)
 
 
-def _never_closes(instrument: Instrument) -> bool:
+def never_closes(instrument: Instrument) -> bool:
+    """Whether each session runs straight into the next one."""
     match instrument:
         case CryptoPair() | Coin() | Token() | Pool():
             return True

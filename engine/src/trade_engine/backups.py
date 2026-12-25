@@ -24,8 +24,8 @@ from typing import IO, Any
 import psycopg
 from psycopg import sql
 
-from trade_engine.database import SCHEMA, Databases
-from trade_engine.instruments import Option, parse_id
+from trade_engine.database import ALWAYS_LOCAL, SCHEMA, Databases
+from trade_engine.instruments import parse_id
 from trade_engine.originals import OriginalStore, open_news_store, open_store
 from trade_engine.prices import check_source
 from trade_engine.settings import PRIVATE_DIR, SettingsError, folder_setting, outside_repository
@@ -424,7 +424,7 @@ def _holder(databases: Databases, names: Mapping[bytes, str], *, second: bool, o
         instrument = parse_id(names[key])
         # Two databases are becoming one. Each was only in use for its own kind of price, so any
         # others in it are old copies.
-        if of > 1 and isinstance(instrument, Option) != second:
+        if of > 1 and (type(instrument) in ALWAYS_LOCAL) != second:
             return None
         return databases.holding(instrument)
 

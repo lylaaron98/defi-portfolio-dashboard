@@ -156,7 +156,7 @@ def _times(count: int) -> str:
 
 def trade_lines(run: Run, closes: Mapping[Moment, Decimal]) -> Iterator[str]:
     """Each trade with its prices. Times are in UTC."""
-    yield "Every trade, with times in UTC. Each price is for one share."
+    yield "Every trade, with times in UTC. Each price is for one share or coin."
     for number, position in enumerate(positions(run), 1):
         bought, sold = position.bought, position.sold
         yield f"{number}. {_number(bought.quantity)} of {bought.instrument.id}: {_ending(position)}"

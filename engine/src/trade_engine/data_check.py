@@ -164,9 +164,9 @@ def check_prices(connection: psycopg.Connection, source: str) -> Iterator[DayRep
 
 def check_options(databases: Databases, source: str) -> Iterator[DayReport]:
     """Every day of every option, held up against its share's prices at the same minute."""
-    if databases.options is None:
+    if databases.local is None:
         return
-    connection = databases.options
+    connection = databases.local
 
     @lru_cache(maxsize=16)
     def share_prices(share: Share, day: date) -> SharePrices:

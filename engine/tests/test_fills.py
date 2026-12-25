@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from trade_engine.costs import CostError, GapSize, Side, load_costs
 from trade_engine.fills import Fill, GapFrom, Missed, Order, TradeBook, trade_books
-from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, Share
+from trade_engine.instruments import Instrument, Option, OptionType, Pool, Share
 from trade_engine.prices import Price, PriceKind
 from trade_engine.settings import load_settings
 
@@ -212,5 +212,5 @@ def test_orders_that_make_no_sense_are_refused() -> None:
         Order(OPTION, Side.BUY, Decimal("0.5"), DECIDED)
     with pytest.raises(CostError, match="no time zone"):
         Order(SHARE, Side.BUY, Decimal(1), DECIDED.replace(tzinfo=None))
-    with pytest.raises(CostError, match="only for shares and options"):
-        order(CryptoPair("ETH", "USDT"), Side.BUY)
+    with pytest.raises(CostError, match="only for shares, options and crypto pairs"):
+        order(Pool(1, "0x" + "1" * 40), Side.BUY)

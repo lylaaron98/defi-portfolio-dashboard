@@ -11,8 +11,8 @@ import pytest
 
 from trade_engine import __main__ as commands
 from trade_engine.adapters.sample import SampleSource
-from trade_engine.database import open_databases
-from trade_engine.instruments import Instrument, Share
+from trade_engine.database import connect_for, open_databases
+from trade_engine.instruments import CryptoPair, Instrument, Option, Share
 from trade_engine.originals import open_store
 from trade_engine.sources import RebuildError, keep_and_list, keep_and_save, rebuild
 
@@ -59,6 +59,18 @@ def test_each_price_is_in_its_own_database(filled: Pair) -> None:
     hosted, local = filled
     assert names(hosted) == {"share"}
     assert names(local) == {"option"}
+
+
+def test_one_database_is_opened_for_what_it_holds(hosted_and_local: Pair) -> None:
+    def opened(*kinds: type[Instrument]) -> tuple[str, str]:
+        with connect_for(os.environ, kinds) as (where, connection):
+            return where, connection.info.dbname
+
+    hosted, local = (connection.info.dbname for connection in hosted_and_local)
+    assert opened(Share) == ("hosted", hosted)
+    assert opened(CryptoPair) == opened(CryptoPair, Option) == ("local", local)
+    with pytest.raises(ValueError, match="ask for each alone"):
+        opened(Share, CryptoPair)
 
 
 def test_a_rebuild_puts_every_price_back_where_it_belongs(

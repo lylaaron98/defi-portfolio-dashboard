@@ -41,7 +41,7 @@ class StoredOptions:
         self.left_out: set[tuple[Option, date]] = set()
         """Each contract's day that `data_check` found something wrong with."""
         self._shares = databases.main
-        self._options = databases.options
+        self._options = databases.local
         self._source = source
         self._share = share
         self._last: tuple[date, OptionMinutes] | None = None

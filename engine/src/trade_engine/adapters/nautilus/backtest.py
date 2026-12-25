@@ -19,7 +19,7 @@ from nautilus_trader.backtest.engine import BacktestEngine, BacktestEngineConfig
 from nautilus_trader.backtest.models import FeeModel
 from nautilus_trader.config import LoggingConfig
 from nautilus_trader.core.data import Data
-from nautilus_trader.model.currencies import USD
+from nautilus_trader.model.currencies import USD, USDT
 from nautilus_trader.model.data import InstrumentClose, QuoteTick, TradeTick
 from nautilus_trader.model.enums import (
     AccountType,
@@ -32,20 +32,25 @@ from nautilus_trader.model.enums import (
 )
 from nautilus_trader.model.events import OrderFilled
 from nautilus_trader.model.identifiers import InstrumentId, Symbol, TradeId, Venue
-from nautilus_trader.model.instruments import Equity, IndexInstrument, OptionContract
-from nautilus_trader.model.objects import Money, Quantity
+from nautilus_trader.model.instruments import (
+    CurrencyPair,
+    Equity,
+    IndexInstrument,
+    OptionContract,
+)
+from nautilus_trader.model.objects import Currency, Money, Quantity
 from nautilus_trader.model.objects import Price as Amount
 from nautilus_trader.model.orders import Order
 from nautilus_trader.trading.strategy import Strategy
 
 from trade_engine.costs import SHARES_IN_A_CONTRACT, Side, total
 from trade_engine.fills import assumed_price
-from trade_engine.instruments import Instrument, Option, OptionType, parse_id
+from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, parse_id
 from trade_engine.market_hours import session_at
 from trade_engine.option_prices import OptionPrices
 from trade_engine.option_simulator import closing_price
 from trade_engine.prices import Price
-from trade_engine.simulator import Balance, SimulatorError, Test, Trader
+from trade_engine.simulator import COIN_STEP, Balance, SimulatorError, Test, Trader
 
 _VENUE = Venue("PAPER")
 _CENTS = 2
@@ -53,6 +58,8 @@ _CENTS = 2
 _AT_ONCE = 8_000
 # An order fills in one go however large it is, as docs/costs.md says.
 _PLENTY = Quantity.from_int(1_000_000_000)
+_COIN_PLACES = -int(COIN_STEP.as_tuple().exponent)
+_PLENTY_OF_COINS = Quantity(1_000_000_000, _COIN_PLACES)
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # An option expires when it's told to, so its own date only has to be out of the way.
 _NEVER = 7_258_118_400_000_000_000
@@ -63,20 +70,27 @@ def run(test: Test, trader: Trader) -> Balance:
     engine = BacktestEngine(
         BacktestEngineConfig(logging=LoggingConfig(bypass_logging=True), run_analysis=False)
     )
+    money = _money(test.instrument)
     try:
         engine.add_venue(
             venue=_VENUE,
             oms_type=OmsType.NETTING,
             account_type=AccountType.CASH,
-            base_currency=USD,
-            starting_balances=[Money(test.account.starting_cash, USD)],
+            # Without one, it also keeps count of the coins, which it insists on for crypto.
+            base_currency=None if isinstance(test.instrument, CryptoPair) else money,
+            starting_balances=[Money(test.account.starting_cash, money)],
             fee_model=_Fees(test),
             # An order is carried out as soon as it's sent, so the rule then knows what it holds.
             use_message_queue=False,
         )
         days = _shares(test) if test.options is None else _with_options(test, test.options)
         share = _nautilus_id(test.instrument)
-        engine.add_instrument(_share(share) if test.options is None else _settling_price(share))
+        if test.options is not None:
+            engine.add_instrument(_settling_price(share))
+        elif isinstance(test.instrument, CryptoPair):
+            engine.add_instrument(_pair(share, test.instrument))
+        else:
+            engine.add_instrument(_share(share))
         strategy = _Carrier(share, trader)
         engine.add_strategy(strategy)
         contracts: set[Option] = set()
@@ -97,7 +111,7 @@ def run(test: Test, trader: Trader) -> Balance:
         portfolio = engine.kernel.portfolio
         traded = [test.instrument] if test.options is None else contracts
         return Balance(
-            cash=portfolio.account(_VENUE).balance_total(USD).as_decimal(),
+            cash=portfolio.account(_VENUE).balance_total(money).as_decimal(),
             held=sum(
                 (Decimal(portfolio.net_position(_nautilus_id(each))) for each in traded),
                 Decimal(0),
@@ -152,6 +166,7 @@ class _Fees(FeeModel):  # type: ignore[misc]
     def __init__(self, test: Test) -> None:
         super().__init__()
         self._test = test
+        self._money = _money(test.instrument)
 
     def get_commission(
         self, order: Order, fill_qty: Quantity, fill_px: Amount, instrument: Equity | OptionContract
@@ -160,7 +175,7 @@ class _Fees(FeeModel):  # type: ignore[misc]
         fees = self._test.costs.fees(
             parse_id(instrument.raw_symbol.value), side, fill_qty.as_decimal(), fill_px.as_decimal()
         )
-        return Money(total(fees), USD)
+        return Money(total(fees), self._money)
 
 
 class _Carrier(Strategy):  # type: ignore[misc]
@@ -189,7 +204,9 @@ class _Carrier(Strategy):  # type: ignore[misc]
         if fill := self._trader.order_for(price):
             side = OrderSide.BUY if fill.order.side is Side.BUY else OrderSide.SELL
             of = _nautilus_id(fill.order.instrument)
-            quantity = Quantity.from_str(str(fill.order.quantity))
+            # Given as text, it would lose a zero at the end and be refused.
+            places = _COIN_PLACES if isinstance(fill.order.instrument, CryptoPair) else 0
+            quantity = Quantity(fill.order.quantity, places)
             self.submit_order(self.order_factory.market(of, side, quantity))
         self._trader.decide(price)
 
@@ -204,6 +221,27 @@ class _Carrier(Strategy):  # type: ignore[misc]
 
 def _nautilus_id(instrument: Instrument) -> InstrumentId:
     return InstrumentId(Symbol(instrument.id), _VENUE)
+
+
+def _money(instrument: Instrument) -> Currency:
+    """What the account is kept in. NautilusTrader rounds US dollars to a cent, but part of a coin
+    comes to part of a cent. It keeps USDT, which the engine counts as a dollar, to eight places."""
+    return USDT if isinstance(instrument, CryptoPair) else USD
+
+
+def _pair(name: InstrumentId, pair: CryptoPair) -> CurrencyPair:
+    return CurrencyPair(
+        instrument_id=name,
+        raw_symbol=name.symbol,
+        base_currency=Currency.from_str(pair.base),
+        quote_currency=USDT,
+        price_precision=_CENTS,
+        size_precision=_COIN_PLACES,
+        price_increment=Amount.from_str("0.01"),
+        size_increment=Quantity.from_str(str(COIN_STEP)),
+        ts_event=0,
+        ts_init=0,
+    )
 
 
 def _share(share: InstrumentId) -> Equity:
@@ -259,13 +297,14 @@ def _quote(name: InstrumentId, price: Price, test: Test, at: datetime | None = N
     if not price.close:
         raise SimulatorError(f"The price at {price.starts_at} can't be used in this test.")
     gap = test.costs.gap(price.instrument, test.gap)
+    size = _PLENTY_OF_COINS if isinstance(price.instrument, CryptoPair) else _PLENTY
     known_at = _nanoseconds(at or price.known_at)
     return QuoteTick(
         instrument_id=name,
         bid_price=Amount(assumed_price(Side.SELL, price.close, gap), _CENTS),
         ask_price=Amount(assumed_price(Side.BUY, price.close, gap), _CENTS),
-        bid_size=_PLENTY,
-        ask_size=_PLENTY,
+        bid_size=size,
+        ask_size=size,
         ts_event=known_at,
         ts_init=known_at,
     )

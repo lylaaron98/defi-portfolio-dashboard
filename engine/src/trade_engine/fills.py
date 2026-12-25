@@ -21,7 +21,7 @@ class Order:
     instrument: Instrument
     side: Side
     quantity: Decimal
-    """Shares, or whole option contracts."""
+    """Shares, whole option contracts, or coins, which can be split."""
     decided_at: datetime
 
     def __post_init__(self) -> None:

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from binance_server import SyntheticBinance
 from massive_server import SyntheticMassive
 
 from trade_engine.adapters.sample import SampleSource
@@ -31,6 +32,15 @@ class Case:
 
 
 CASES = {
+    "binance": Case(
+        open=lambda: SyntheticBinance().source(),
+        start=datetime(2026, 1, 1, tzinfo=UTC),
+        end=datetime(2026, 1, 3, tzinfo=UTC),
+        middle=datetime(2026, 1, 1, 18, 0, tzinfo=UTC),
+        empty=(datetime(2026, 1, 3, tzinfo=UTC), datetime(2026, 1, 5, tzinfo=UTC)),
+        has_prices=(CryptoPair("ETH", "USDT"),),
+        not_offered=Share("SPY"),
+    ),
     "massive": Case(
         open=lambda: SyntheticMassive().source(),
         start=datetime(2026, 1, 5, 14, 30, tzinfo=UTC),
