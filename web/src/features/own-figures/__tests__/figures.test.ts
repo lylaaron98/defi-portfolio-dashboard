@@ -2,7 +2,7 @@
 import type { Kinds } from "../lib/fields";
 import { backupOf, type Figures, figuresFrom, KEY, ownBook } from "../lib/figures";
 import { gainOn, historyOf, holdingsFrom, runsFrom } from "../lib/own-pages";
-import { totalOf } from "@/features/portfolio/lib/holdings";
+import { amountsOf } from "@/features/portfolio/lib/holdings";
 
 const { add, remove, update } = ownBook;
 
@@ -10,8 +10,11 @@ const holding = (more: Partial<Kinds["holdings"]> = {}): Kinds["holdings"] => ({
   name: "TEST",
   place: "Coins",
   amount: 2,
+  currency: "USD",
   price: 100,
   paid: 90,
+  asOf: "2026-01-05",
+  account: "",
   note: "",
   ...more,
 });
@@ -48,7 +51,7 @@ it("takes a loan off the total, and leaves a holding with no price out", () => {
     holding({ place: "Loans", amount: 50, price: 1 }),
     holding({ price: null }),
   ]);
-  expect(totalOf(holdingsFrom(saved().holdings))).toBe(150);
+  expect(amountsOf(holdingsFrom(saved().holdings))).toEqual({ USD: 150 });
   expect(saved().holdings.map(gainOn)).toEqual([20, null, null]);
 });
 
@@ -57,11 +60,11 @@ it("keeps one total for each day the holdings change", () => {
   add("holdings", [holding()]);
   add("holdings", [holding()]);
   vi.setSystemTime(new Date(2026, 0, 6, 12));
-  update("holdings", saved().holdings[0].id, holding({ price: 200 }));
+  update("holdings", saved().holdings[0].id, holding({ price: 200, currency: "SGD" }));
   add("trades", [trade()]);
   expect(historyOf(saved())).toEqual([
-    { day: "2026-01-05", total: 400 },
-    { day: "2026-01-06", total: 600 },
+    { day: "2026-01-05", amounts: { USD: 400 } },
+    { day: "2026-01-06", amounts: { USD: 200, SGD: 400 } },
   ]);
 });
 
@@ -108,10 +111,24 @@ it("brings a backup back exactly", () => {
   expect(figuresFrom(backupOf(saved()))).toEqual(saved());
 });
 
+it("reads figures saved before currencies, as US dollars with no date", () => {
+  const { currency, asOf, account, ...before } = { ...holding(), id: "a" };
+  const old = { version: 1, holdings: [before], simulations: [], trades: [] };
+  expect(figuresFrom(JSON.stringify({ ...old, totals: { "2026-01-05": 200 } }))).toEqual({
+    holdings: [{ ...before, currency, asOf: "", account }],
+    simulations: [],
+    trades: [],
+    totals: { "2026-01-05": { USD: 200 } },
+  });
+  expect(asOf).toBe("2026-01-05");
+  expect(figuresFrom(JSON.stringify({ ...old, totals: { "2026-01-05": "200" } }))).toBeNull();
+});
+
 it.each([
   ["isn't a backup", () => "hello"],
-  ["is from another version", () => backupOf(saved()).replace('"version":1', '"version":2')],
+  ["is from another version", () => backupOf(saved()).replace('"version":2', '"version":3')],
   ["has a number that isn't one", () => backupOf(saved()).replace('"amount":2', '"amount":"2"')],
+  ["has a currency that doesn't exist", () => backupOf(saved()).replace('"USD"', '"XXX"')],
   ["has a kind that doesn't exist", () => backupOf(saved()).replace("Coins", "Rocks")],
   ["has lost a part", () => backupOf(saved()).replace('"trades"', '"other"')],
 ])("refuses a file that %s", (_, make) => {

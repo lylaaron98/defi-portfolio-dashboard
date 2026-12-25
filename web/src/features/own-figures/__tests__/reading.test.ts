@@ -131,3 +131,40 @@ describe("files", () => {
     expect(await textOf(file([0x63, 0x61, 0x66, 0xe9]))).toEqual({ text: "café" });
   });
 });
+
+describe("currencies", () => {
+  it.each([
+    ["sgd", "SGD"],
+    ["S$", "SGD"],
+    ["Euros", "EUR"],
+    ["", "USD"],
+  ])("reads %s as %s", (currency, code) =>
+    expect(readRow("holdings", holding({ currency })).value?.currency).toBe(code),
+  );
+
+  it("refuses one that has no rate", () =>
+    expect(readRow("holdings", holding({ currency: "XYZ" })).problems?.currency).toMatch(/SGD/));
+
+  it("still reads the template from before there were currencies", () => {
+    const file = readTemplate(
+      "Name,Kind,Amount,Price each in US dollars,Paid each in US dollars,Note\nTEST,Coins,2,5,4,\n",
+    );
+    if (file.problem !== undefined) throw new Error(file.problem);
+    expect(readRow("holdings", file.rows[0].texts).value).toMatchObject({
+      currency: "USD",
+      price: 5,
+      paid: 4,
+      asOf: "",
+    });
+  });
+
+  it("counts cash as itself, but never guesses what anything else is worth", () => {
+    const priceOf = (place: string) => readRow("holdings", holding({ place })).value?.price;
+    expect(priceOf("Cash")).toBe(1);
+    expect(priceOf("Coins")).toBeNull();
+    expect(priceOf("Loans")).toBeNull();
+  });
+
+  it("refuses a price from a day still to come", () =>
+    expect(readRow("holdings", holding({ asOf: "2099-01-01" })).problems?.asOf).toMatch(/future/));
+});

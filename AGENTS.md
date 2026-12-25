@@ -166,6 +166,12 @@ What the owner adds on Portfolio and Trading, and their fees on Options, stays i
 or put it in a test. The one exception is text they paste for AI to read, which works on their own
 computer alone. See `docs/own-figures.md`.
 
+## One total
+
+Portfolio adds up holdings in several currencies through `web/src/features/money/lib/total.ts`, with official rates from
+`web/src/server/exchange-rates`. Never count an unknown price or rate as zero, and always show how old a figure is.
+See `docs/own-figures.md`.
+
 ## The owner's wallet
 
 Balances of the owner's public addresses follow `WalletSource` in `engine/src/trade_engine/wallets.py`. Addresses

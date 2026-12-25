@@ -2,15 +2,22 @@
  * What can be added, and how each part of it is read. The form, the templates, the upload and the AI
  * all go through this one list, so the same words are accepted, and refused, everywhere.
  */
+import { CODES, CURRENCIES, type Currency } from "@/features/money/lib/currencies";
 import { type Place, PLACES } from "@/features/portfolio/lib/holdings";
 
 export interface OwnHolding {
   name: string;
   place: Place;
   amount: number;
+  /** What its price is in. */
+  currency: Currency;
   price: number | null;
   /** What each one cost. */
   paid: number | null;
+  /** The day the price or balance was right, or empty when that isn't known. */
+  asOf: string;
+  /** Who holds it, such as a broker or a bank. */
+  account: string;
   note: string;
 }
 
@@ -54,6 +61,8 @@ export interface Field {
   key: string;
   /** Its name on the form, and its column in the template. */
   label: string;
+  /** What its column was called in earlier templates. */
+  before?: string;
   hint?: string;
   required?: boolean;
   input: "text" | "long" | "number" | "date" | "time" | "choice";
@@ -159,12 +168,25 @@ function place(text: string): Answer {
   return found ? { value: found } : no(`has to be one of: ${PLACES.join(", ")}`);
 }
 
+const CURRENCY_WORDS: Record<string, Currency> = {
+  S$: "SGD",
+  US$: "USD",
+  RMB: "CNY",
+  ...Object.fromEntries(CODES.map((code) => [CURRENCIES[code].name.toUpperCase(), code])),
+};
+
+function currency(text: string): Answer {
+  const asked = text.toUpperCase();
+  const found = CODES.find((code) => code === asked) ?? CURRENCY_WORDS[asked];
+  return found ? { value: found } : no(`has to be one of: ${CODES.join(", ")}`);
+}
+
 export const FIELDS: Record<Kind, Field[]> = {
   holdings: [
     {
       key: "name",
       label: "Name",
-      hint: "Such as QQQ, ETH or US dollars",
+      hint: "Such as QQQ, ETH or Savings",
       required: true,
       input: "text",
       examples: ["Example: QQQ", "Example: ETH"],
@@ -190,20 +212,47 @@ export const FIELDS: Record<Kind, Field[]> = {
       read: number("above nothing"),
     },
     {
+      key: "currency",
+      label: "Currency",
+      hint: "What its price is in. Coins are usually in USD. Left empty, it counts as USD",
+      input: "choice",
+      choices: CODES,
+      examples: ["USD", "USD"],
+      read: currency,
+    },
+    {
       key: "price",
-      label: "Price each in US dollars",
-      hint: "Today’s price. Cash in US dollars is 1. Left empty, it stays out of your total",
+      label: "Price each",
+      before: "Price each in US dollars",
+      hint: "In that currency. Leave it empty for cash. A loan in the same currency is 1. Anything else with no price stays out of your total",
       input: "number",
       examples: ["100.50", "2000"],
       read: number("nothing or more"),
     },
     {
       key: "paid",
-      label: "Paid each in US dollars",
-      hint: "Shows what you’ve gained or lost",
+      label: "Paid each",
+      before: "Paid each in US dollars",
+      hint: "In that currency. Shows what you’ve gained or lost",
       input: "number",
       examples: ["90", ""],
       read: number("nothing or more"),
+    },
+    {
+      key: "asOf",
+      label: "As of",
+      hint: "The day of this price or balance. The page tells you when it’s getting old",
+      input: "date",
+      examples: ["2026-01-31", "2026-01-31"],
+      read: date,
+    },
+    {
+      key: "account",
+      label: "Where it’s held",
+      hint: "Such as a broker, bank or wallet",
+      input: "text",
+      examples: ["Example broker", "Example wallet"],
+      read: words(80),
     },
     {
       key: "note",
@@ -336,9 +385,11 @@ export const FIELDS: Record<Kind, Field[]> = {
   ],
 };
 
+export const dateFields = (kind: Kind) => FIELDS[kind].filter(({ input }) => input === "date");
+
 /** What an empty box means. */
 const emptyOf = ({ key, input }: Field): Value =>
-  key === "fees" ? 0 : input === "number" ? null : "";
+  key === "fees" ? 0 : key === "currency" ? "USD" : input === "number" ? null : "";
 
 export type ReadRow<K extends Kind> =
   | { value: Kinds[K]; problems?: undefined }
@@ -360,8 +411,13 @@ export function readRow<K extends Kind>(kind: K, texts: Texts, order?: DayOrder)
     else value[field.key] = answer.value;
   }
   // A day ahead is allowed, because it's already tomorrow somewhere
-  if (typeof value.day === "string" && Date.parse(value.day) > Date.now() + 86_400_000) {
-    problems.day = "is in the future";
+  // A dollar of cash is always worth a dollar
+  if (kind === "holdings" && value.place === "Cash") value.price ??= 1;
+  for (const { key } of dateFields(kind)) {
+    const day = value[key];
+    if (typeof day === "string" && Date.parse(day) > Date.now() + 86_400_000) {
+      problems[key] = "is in the future";
+    }
   }
   return Object.keys(problems).length ? { problems } : { value: value as unknown as Kinds[K] };
 }
