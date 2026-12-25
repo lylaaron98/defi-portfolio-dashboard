@@ -1,11 +1,11 @@
 """Connects to the engine's databases, using the settings in the environment.
 
 The main one holds share prices and results. It's the hosted database when `HOSTED_DATABASE_URL` is
-set, and the local one when it isn't. Option prices are too big for a free hosted database, so they
-always go in the local one.
+set, and the local one when it isn't. Option and crypto prices are too big for a free hosted
+database, so they always go in the local one.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -14,13 +14,16 @@ import certifi
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from trade_engine.instruments import Instrument, Option
+from trade_engine.instruments import CryptoPair, Instrument, Option
 from trade_engine.settings import SettingsError
 
 # The engine's tables live in their own schema, apart from the web app's.
 SCHEMA = "engine"
 
 HOSTED_URL = "HOSTED_DATABASE_URL"
+
+# Crypto trades all day and night, so two years of one pair is over twice the size of one share.
+ALWAYS_LOCAL: frozenset[type[Instrument]] = frozenset({Option, CryptoPair})
 
 _LOCAL = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
 
@@ -52,16 +55,34 @@ def connect(env: Mapping[str, str]) -> psycopg.Connection:
 
 
 def connect_local(env: Mapping[str, str]) -> psycopg.Connection:
-    """Connect to the local database, where option prices always are."""
+    """Connect to the local database, where option and crypto prices always are."""
     return psycopg.connect(_local(env))
+
+
+@contextmanager
+def connect_for(
+    env: Mapping[str, str], kinds: Iterable[type[Instrument]]
+) -> Iterator[tuple[str, psycopg.Connection]]:
+    """The one database that holds these kinds of instrument, after a word for where it is.
+
+    The other one isn't touched, so it needn't be running.
+    """
+    if uses_hosted(env) and ALWAYS_LOCAL.issuperset(kinds):
+        with connect_local(env) as connection:
+            yield "local", connection
+        return
+    if uses_hosted(env) and not ALWAYS_LOCAL.isdisjoint(kinds):
+        raise ValueError("These kinds are kept in different databases, so ask for each alone.")
+    with connect(env) as connection:
+        yield place(env), connection
 
 
 @dataclass(frozen=True, slots=True)
 class Databases:
-    """Every database in use. With no hosted one, `main` and `options` are the same connection."""
+    """Every database in use. With no hosted one, `main` and `local` are the same connection."""
 
     main: psycopg.Connection
-    options: psycopg.Connection | None
+    local: psycopg.Connection | None
     """None when shares are hosted and the local database isn't set up."""
     main_place: str = "local"
 
@@ -69,20 +90,21 @@ class Databases:
     def each(self) -> tuple[tuple[str, psycopg.Connection], ...]:
         """Each separate database, after a word for where it is."""
         main = (self.main_place, self.main)
-        if self.options is None or self.options is self.main:
+        if self.local is None or self.local is self.main:
             return (main,)
-        return (main, ("local", self.options))
+        return (main, ("local", self.local))
 
     def holding(self, instrument: Instrument) -> psycopg.Connection:
         """The database that holds this instrument's prices."""
-        if not isinstance(instrument, Option):
+        if type(instrument) not in ALWAYS_LOCAL:
             return self.main
-        if self.options is None:
+        if self.local is None:
+            what = "Option" if isinstance(instrument, Option) else "Crypto"
             raise SettingsError(
-                "Option prices are kept in the local database, which isn't set up."
+                f"{what} prices are kept in the local database, which isn't set up."
                 f" Set {', '.join(_LOCAL)} in .env."
             )
-        return self.options
+        return self.local
 
 
 @contextmanager
@@ -95,9 +117,9 @@ def open_databases(env: Mapping[str, str]) -> Iterator[Databases]:
         elif not has_local(env):
             yield Databases(main, None, place(env))
         else:
-            with connect_local(env) as options:
-                options.autocommit = True
-                yield Databases(main, options, place(env))
+            with connect_local(env) as local:
+                local.autocommit = True
+                yield Databases(main, local, place(env))
 
 
 def _local(env: Mapping[str, str]) -> str:

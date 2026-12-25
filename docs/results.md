@@ -1,7 +1,7 @@
 # Results you can compare
 
 Every `make simulate` saves what it found, so you can compare rules later and see where each figure came
-from. Results go in the database your share prices are in. They stay out of this repository.
+from. Results go in the database your share prices are in, crypto ones too. They stay out of this repository.
 
 | Command                             | What it does                                                             |
 | ----------------------------------- | ------------------------------------------------------------------------ |
@@ -40,8 +40,8 @@ Between trades in an option, the largest fall goes by its last trade.
 ## The final check
 
 A rule that's changed until it does well on some dates has only been fitted to them. So the most recent
-quarter of the days with prices is kept apart, and a practice test never sees it. Shares and options each
-have their own, because they can cover different dates.
+quarter of the days with prices is kept apart, and a practice test never sees it. Each share, each
+crypto pair and the options on a share have their own, because they can cover different dates.
 
 When a rule is finished, run it once with `FINAL=yes`. The result says how often those dates have been used,
 by any rule and by this one. A test of options with both gaps is one use. Every use makes the dates say
@@ -57,7 +57,7 @@ counts as the same one.
 
 ## Which results compare
 
-`make results` puts results under one heading only if they have the same share, dates, source, simulator,
+`make results` puts results under one heading only if they have the same share or crypto pair, dates, source, simulator,
 account and costs. Anything else that differs would explain a difference as well as the rule does. A
 `settings` number shows which used the same account and costs.
 

@@ -34,7 +34,7 @@ touches them. Change a table by adding a migration in `engine/src/trade_engine/m
 editing one that has been merged. Tests make their own database and remove it afterwards.
 
 Share prices and results go in the hosted database when `HOSTED_DATABASE_URL` is set, otherwise the
-local one. Option prices always go in the local one. `Databases` in `database.py` decides, so never
+local one. Option and crypto prices always go in the local one. `Databases` in `database.py` decides, so never
 pick a connection for a price another way. Tests only use the local one. A hosted connection is always encrypted and its
 certificate checked. See `docs/hosted-database.md`.
 
@@ -159,7 +159,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make engine` | Checks the settings and shows the mode, price source and database in use |
 | `make up`, `make down` | Starts and stops the local database |
 | `make migrate` | Brings the tables up to date, in every database `.env` has settings for |
-| `make download` | Downloads past prices from the chosen source, or carries on where it stopped |
+| `make download` | Downloads past prices from the chosen source, or carries on where it stopped. `SOURCE=binance` after it takes crypto instead, and works for `check-prices` and `simulate` too |
 | `make download-options` | The same for options, into the local database. Needs the share prices first |
 | `make check-prices`, `make check-options` | Lists every gap and odd price in what's stored |
 | `make check-costs` | Checks the fee settings and shows what example trades would cost |

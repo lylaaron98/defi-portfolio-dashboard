@@ -17,11 +17,12 @@ from trade_engine.costs import (
     load_costs,
     total,
 )
-from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, Share
+from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, Pool, Share
 from trade_engine.private import EXAMPLES
 from trade_engine.settings import PRIVATE_DIR, SettingsError, load_settings
 
 SHARE = Share("TEST")
+PAIR = CryptoPair("ETH", "USDT")
 OPTION = Option(SHARE, date(2030, 1, 18), Decimal(500), OptionType.CALL)
 
 
@@ -106,12 +107,37 @@ def test_options_need_a_named_gap_and_shares_have_one(example: Costs) -> None:
     assert {example.gap(SHARE, size) for size in GapSize} == {example.share_gap}
 
 
-def test_crypto_is_refused_until_it_has_costs(example: Costs) -> None:
-    pair = CryptoPair("ETH", "USDT")
-    with pytest.raises(CostError, match="only for shares and options"):
-        example.gap(pair, GapSize.ASSUMED)
-    with pytest.raises(CostError, match="only for shares and options"):
-        example.fees(pair, Side.BUY, Decimal(1), Decimal(1))
+def test_crypto_costs_match_sums_worked_out_by_hand(example: Costs) -> None:
+    # 0.5 x 3,000 = 1,500, x 0.002 = 3.00. The gap is 0.02% of 3,000.
+    assert total(example.fees(PAIR, Side.BUY, Decimal("0.5"), Decimal(3000))) == Decimal(3)
+    assert example.gap(PAIR, GapSize.ASSUMED).around(Decimal(3000)) == Decimal("0.6")
+
+
+def test_crypto_is_refused_until_it_has_costs(tmp_path: Path) -> None:
+    text = (EXAMPLES / "costs.toml").read_text(encoding="utf-8")
+    gap = text[text.index("[gap.crypto]") : text.index("# Every option test runs twice")]
+    fee = text[text.index("[[crypto_fee]]") :]
+    without = text.replace(gap, "").replace(fee, "")
+    (tmp_path / "costs.toml").write_text(without, encoding="utf-8")
+    settings = load_settings({PRIVATE_DIR: str(tmp_path)})
+    costs = load_costs(settings)
+    with pytest.raises(CostError, match="has no crypto costs"):
+        costs.gap(PAIR, GapSize.ASSUMED)
+    with pytest.raises(CostError, match="has no crypto costs"):
+        costs.fees(PAIR, Side.BUY, Decimal(1), Decimal(1))
+    # One without the other is a mistake.
+    for half, missing in ((gap, "crypto_fee"), (fee, "crypto")):
+        (tmp_path / "costs.toml").write_text(text.replace(fee if half == gap else gap, ""))
+        with pytest.raises(SettingsError, match=f"no '{missing}'"):
+            load_costs(settings)
+
+
+def test_a_pool_has_no_costs(example: Costs) -> None:
+    pool = Pool(1, "0x" + "1" * 40)
+    with pytest.raises(CostError, match="only for shares, options and crypto pairs"):
+        example.gap(pool, GapSize.ASSUMED)
+    with pytest.raises(CostError, match="only for shares, options and crypto pairs"):
+        example.fees(pool, Side.BUY, Decimal(1), Decimal(1))
 
 
 def _with(folder: Path, name: str, old: str, new: str) -> dict[str, str]:

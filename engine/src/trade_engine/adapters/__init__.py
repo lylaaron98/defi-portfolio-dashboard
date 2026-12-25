@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 
+from trade_engine.adapters.binance import BinanceSource
 from trade_engine.adapters.edgar import Edgar
 from trade_engine.adapters.federal_reserve import FederalReserve
 from trade_engine.adapters.labor_statistics import LaborStatistics
@@ -27,7 +28,7 @@ MADE_UP_SOURCE = SampleSource.name
 
 # A new source is added here, and nowhere else outside its own folder.
 SOURCES: Mapping[str, type[PriceSource]] = {
-    source.name: source for source in (MassiveSource, SampleSource)
+    source.name: source for source in (BinanceSource, MassiveSource, SampleSource)
 }
 
 # The same for live prices, which are only shown and never stored.

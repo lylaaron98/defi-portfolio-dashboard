@@ -10,7 +10,7 @@ from pathlib import Path
 
 from trade_engine.costs import Account, load_account, load_costs
 from trade_engine.fills import Fill
-from trade_engine.instruments import Instrument, Option, OptionType, Share
+from trade_engine.instruments import CryptoPair, Instrument, Option, OptionType, Share
 from trade_engine.market_hours import session_at, session_on
 from trade_engine.option_prices import OptionMinutes, OptionPrices
 from trade_engine.prices import Price, PriceKind
@@ -72,7 +72,7 @@ def bars(closes: Iterable[str | int], first: datetime = OPENS) -> list[Price]:
     return [bar(first + n * MINUTE, close) for n, close in enumerate(closes)]
 
 
-def made_up_years(share: Share, first: date, last: date, seed: int) -> Iterator[Price]:
+def made_up_years(share: Share | CryptoPair, first: date, last: date, seed: int) -> Iterator[Price]:
     """Every minute of every main session, wandering at random. The same seed gives the same."""
     chance = random.Random(seed)  # noqa: S311
     cents = 50_000

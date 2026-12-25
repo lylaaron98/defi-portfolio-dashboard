@@ -39,7 +39,7 @@ class Trade:
     last_trade: Decimal
     """The stored price of that minute."""
     price: Decimal
-    """What was paid or received for one share, with the gap already in it."""
+    """What was paid or received for one share or coin, with the gap already in it."""
     fee: Decimal
 
     @property
