@@ -40,6 +40,9 @@ _JUMP_IN_A_DAY = Decimal("0.01")
 _JUMP_BETWEEN_DAYS = Decimal("0.10")
 _OPTION_JUMP = Decimal("0.005")
 
+# How far outside its own high and low a minute's average can be before it's listed.
+_AVERAGE_OUT = Decimal("0.001")
+
 # A price this far from both its neighbours is a mistake, because no real one comes back so exactly.
 _STRAY = Decimal("0.10")
 
@@ -51,6 +54,7 @@ class Kind(StrEnum):
     IMPOSSIBLE = "impossible price"
     CLOSED = "price while the market is closed"
     ODD = "worth a look"
+    AVERAGE = "average outside its high and low"
 
 
 # A real market can jump, so an odd price alone doesn't rule a day out.
@@ -235,7 +239,7 @@ def check_day(
             missing.append((moment, *_why(instrument, session, moment, downloads, answered)))
     findings += _runs(missing)
     closed = [
-        (price.starts_at, Kind.CLOSED, "Nothing trades at this time, so the clock may be wrong.")
+        (price.starts_at, *_why_closed(price.starts_at, hours))
         for price in prices
         if not any(start <= price.starts_at < end for start, end in hours)
     ]
@@ -385,6 +389,12 @@ def _why(
     return Kind.NO_TRADES, "Nobody traded, which is normal outside the main session."
 
 
+def _why_closed(moment: datetime, hours: Sequence[Hours]) -> tuple[Kind, str]:
+    if any(moment == end for _, end in hours):
+        return Kind.ODD, "Trading had just ended, so it may be a trade that was reported late."
+    return Kind.CLOSED, "Nothing trades at this time, so the clock may be wrong."
+
+
 def _runs(minutes: Iterable[tuple[datetime, Kind, str]]) -> Iterator[Finding]:
     """Join minutes that follow each other and have the same reason."""
     run: Finding | None = None
@@ -413,14 +423,23 @@ def _check_price(
     if problem := _impossible(price, share):
         yield Finding(Kind.IMPOSSIBLE, price.starts_at, 1, problem)
         return
+    if not isinstance(price.instrument, Option) and price.average is not None:
+        out = max(price.low - price.average, price.average - price.high)
+        if out > price.close * _AVERAGE_OUT:
+            reason = f"Its average is {out / price.close:.1%} outside, so VWAP could be off."
+            yield Finding(Kind.AVERAGE, price.starts_at, 1, reason)
     was = previous.close if previous and previous.close else None
-    same_day = previous and _date(previous, zone) == _date(price, zone)
+    same_day = not previous or _date(previous, zone) == _date(price, zone)
     if not isinstance(price.instrument, Option):
         limit = _JUMP_IN_A_DAY if same_day else _JUMP_BETWEEN_DAYS
         low, high = min(price.low, was or price.low), max(price.high, was or price.high)
         if high / low - 1 > limit:
             since = "" if same_day else " since the day before"
-            yield Finding(Kind.ODD, price.starts_at, 1, f"It moved {high / low - 1:.1%}{since}.")
+            reason = f"It moved {high / low - 1:.1%}{since}."
+            ends = sorted((price.open, price.close))
+            if max(price.high / ends[1], ends[0] / price.low) - 1 > limit:
+                reason += " It didn't stay there, so it may be one mistaken trade."
+            yield Finding(Kind.ODD, price.starts_at, 1, reason)
         return
     before = share_prices.get(previous.starts_at) if previous and same_day else None
     if not share or not share.high or not share.low:

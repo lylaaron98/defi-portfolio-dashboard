@@ -116,6 +116,7 @@ def test_every_planted_mistake_in_a_share_is_found(
             del rows[at(f"05T{minute}")]
         rows[at("05T18:00")] = row("1000", "1001")  # The decimal point has moved.
         rows[at("05T19:00")] = row("100", "104")
+        rows[at("05T19:30")] = "100,100,100,100,10,100.2,5"
         rows[at("06T15:00")] = row("0", "100")
         rows[at("06T15:30")] = row("100", "100", volume="0")
         for key in [
@@ -132,6 +133,7 @@ def test_every_planted_mistake_in_a_share_is_found(
             (Kind.UNEXPLAINED, "16:00", 3),
             (Kind.IMPOSSIBLE, "18:00", 1),
             (Kind.ODD, "19:00", 1),
+            (Kind.AVERAGE, "19:30", 1),
             (Kind.UNEXPLAINED, "20:59", 1),
         ],
         6: [(Kind.IMPOSSIBLE, "15:00", 1), (Kind.IMPOSSIBLE, "15:30", 1)],
@@ -337,6 +339,24 @@ def test_a_split_shows_as_a_jump_between_days(next_price: str, odd: bool) -> Non
     before = price(SPY, datetime(2026, 1, 5, 20, 59, tzinfo=UTC))
     report = check(SPY, opens.date(), [price(SPY, opens, next_price)], previous=before)
     assert (report.minutes(Kind.ODD) == 1) == odd
+
+
+@pytest.mark.parametrize(("minute", "kind", "skip"), [(0, Kind.ODD, False), (1, Kind.CLOSED, True)])
+def test_one_price_just_after_the_end_is_not_a_wrong_clock(
+    minute: int, kind: Kind, skip: bool
+) -> None:
+    whole = every_minute(SPY, datetime(2026, 1, 5, 14, 30, tzinfo=UTC), 390)
+    late = price(SPY, datetime(2026, 1, 6, 1, minute, tzinfo=UTC))
+    report = check(SPY, date(2026, 1, 5), [*whole, late])
+    assert problems(report) == [(kind, f"01:0{minute}", 1)]
+    assert report.skip == skip
+
+
+def test_a_move_that_does_not_stay_says_so() -> None:
+    opens = datetime(2026, 1, 6, 14, 30, tzinfo=UTC)
+    report = check(SPY, opens.date(), [price(SPY, opens, "100", "103")])
+    [reason] = [finding.reason for finding in report.findings if finding.kind is Kind.ODD]
+    assert reason == "It moved 3.0%. It didn't stay there, so it may be one mistaken trade."
 
 
 def test_a_large_move_that_stays_is_only_worth_a_look() -> None:
