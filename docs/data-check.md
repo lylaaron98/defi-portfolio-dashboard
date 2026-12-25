@@ -49,7 +49,21 @@ is added there.
 a daily chart elsewhere, set to regular hours. The close is the last minute's, so an official close can
 differ by a few cents.
 
+## In the app
+
+With `npm run local`, the Price data page shows the same check for each instrument's latest 30 days: which
+days are complete, every gap, and every odd price. It also counts everything stored, month by month.
+Options are only counted there, because checking thousands of contracts takes too long for a page.
+
+- A share going quiet outside its main session is normal, so it isn't listed as a gap.
+- The first look takes a few seconds. The answer is kept for 10 minutes, or until a download starts,
+  finishes or is deleted.
+- It says what's wrong with a minute, but never sends its price.
+
+The public site shows made-up figures there instead.
+
 ## In code
 
 `check_instrument` in `engine/src/trade_engine/data_check.py` gives a `DayReport` for each day. A test
 should leave out any day whose `skip` is true.
+`stored_content.py` turns those into what the app shows.

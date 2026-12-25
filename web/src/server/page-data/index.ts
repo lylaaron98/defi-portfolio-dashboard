@@ -5,8 +5,8 @@
  * Money, holdings and tests are samples in the demo account only: the real one shows the person's own or
  * says there are none. See `docs/demo-account.md`.
  *
- * News, test results and pool prices are real on the owner's computer. The rest are samples so far.
- * A real source is for the owner's computer alone: it has to ask
+ * News, price data, test results and pool prices are real on the owner's computer. The rest are
+ * samples so far. A real source is for the owner's computer alone: it has to ask
  * `realPricesAllowed` in `real-prices.ts` first, name itself in `source`, and show a failure as one.
  * Samples never stand in for real figures.
  */
@@ -17,7 +17,7 @@ import type { Holdings } from "@/features/portfolio/lib/holdings";
 import type { SharePrices } from "@/features/portfolio/lib/share-prices";
 import type { Pool } from "@/features/pools/lib/pools";
 import type { RealPools } from "@/features/pools/lib/real-pools";
-import type { PriceDataReport } from "@/features/price-data/lib/types";
+import type { PriceDataReport } from "@/features/price-data/lib/stored";
 import type { PriceSymbol } from "@/features/prices/lib/chart-data";
 import type { Session } from "@/features/replay/lib/types";
 import type { SavedResults } from "@/features/testing/lib/saved-results";
@@ -26,6 +26,7 @@ import type { Loan } from "@/features/loans/lib/loans";
 import type { Vault } from "@/features/vaults/lib/vaults";
 import { news } from "./news";
 import { realPools } from "./pools";
+import { priceData } from "./price-data";
 import { results } from "./results";
 import { samplePageData } from "./samples";
 
@@ -54,4 +55,10 @@ export interface PageData {
   realPools(): Promise<RealPools | null>;
 }
 
-export const pageData = (): PageData => ({ ...samplePageData, news, results, realPools });
+export const pageData = (): PageData => ({
+  ...samplePageData,
+  news,
+  priceData,
+  results,
+  realPools,
+});

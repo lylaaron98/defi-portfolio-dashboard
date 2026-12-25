@@ -22,6 +22,12 @@ export const TABS = {
     { id: "volatility", label: "Volatility" },
     { id: "cost", label: "Cost check" },
   ],
+  [ROUTES.PRICE_DATA]: [
+    { id: "coverage", label: "Coverage" },
+    { id: "gaps", label: "Gaps" },
+    { id: "odd", label: "Odd prices" },
+    { id: "stored", label: "Stored" },
+  ],
   [ROUTES.PORTFOLIO]: [
     { id: "overview", label: "Overview" },
     { id: "holdings", label: "Holdings" },
