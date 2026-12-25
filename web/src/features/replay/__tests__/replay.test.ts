@@ -1,6 +1,6 @@
 // SYNTHETIC: made-up minutes, worked out by hand
 import { minuteEnd, openingRange, volumeByPrice, vwap } from "../lib/levels";
-import { SHARES, standing } from "../lib/practice";
+import { practiceDays, SHARES, standing } from "../lib/practice";
 import type { Minute } from "../lib/types";
 
 const minute = (price: number, volume = 100): Minute => ({
@@ -52,4 +52,24 @@ it("takes the gap and fees off a finished practice trade", () => {
   ];
   // Bought at 101.11, sold at 102.09, and two $1 fees
   expect(standing(orders, DAY, 59)).toMatchObject({ holding: 0, result: 96 });
+});
+
+it("adds kept trades up by day and share, newest first", () => {
+  const trade = (day: string, name: string, sold: number) => ({
+    id: `${day} ${name} ${sold}`,
+    day,
+    boughtAt: 1,
+    soldAt: 2,
+    name,
+    bought: 10,
+    sold,
+    shares: 100,
+    gapCost: { narrow: 0, wide: 0 },
+    fees: 2,
+  });
+  const kept = [trade("2026-01-05", "QQQ", 11), trade("2026-01-05", "QQQ", 9.5)];
+  expect(practiceDays([...kept, trade("2026-01-06", "SPY", 10)])).toEqual([
+    { day: "2026-01-06", name: "SPY", trades: 1, won: 0, result: -2 },
+    { day: "2026-01-05", name: "QQQ", trades: 2, won: 1, result: 46 },
+  ]);
 });

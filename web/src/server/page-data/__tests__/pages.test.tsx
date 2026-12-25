@@ -72,9 +72,43 @@ describe("Trading", () => {
   });
 
   it("links each trade to its day", async () => {
+    window.history.replaceState(null, "", "/dashboard/trading?tab=trades");
     await show(trading());
     const [link] = screen.getAllByRole("link", { name: /Replay/ });
     expect(link.getAttribute("href")).toMatch(/replay\?symbol=SPY&day=\d{4}-\d\d-\d\d$/);
+  });
+
+  it("keeps the run and the gap you picked on every tab", async () => {
+    await show(trading());
+    await userEvent.click(screen.getByRole("button", { name: "Sample rule C" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Wide gap" }));
+    await userEvent.click(screen.getByRole("button", { name: "See every trade" }));
+    const table = screen.getByRole("table", { name: "Trades by Sample rule C" });
+    expect(table).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Wide gap" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Lost" }));
+    for (const cell of table.querySelectorAll("td[data-label=Result]")) {
+      expect(cell.textContent).toMatch(/^−/);
+    }
+    expect(screen.getByText(/How far to trust this one: Too little to judge/)).toBeInTheDocument();
+  });
+
+  it("puts two runs side by side, and says when they weren't tested alike", async () => {
+    window.history.replaceState(null, "", "/dashboard/trading?tab=compare");
+    await show(trading());
+    const table = screen.getByRole("table", { name: "Both runs side by side" });
+    expect(within(table).getAllByRole("row")).toHaveLength(10);
+    expect(screen.getByText(/isn’t always the better rule/)).toBeInTheDocument();
+    const first = screen.getByRole("combobox", { name: "First run" });
+    const second = screen.getByRole("combobox", { name: "Second run" });
+    const [one, other] = [first, second].map((each) => (each as HTMLInputElement).value);
+    expect(one).not.toBe(other);
+    await userEvent.click(first);
+    const choices = screen.getByRole("listbox", { name: "First run", hidden: true });
+    await userEvent.click(within(choices).getByRole("option", { name: other, hidden: true }));
+    expect(first).toHaveValue(other);
+    expect(second).toHaveValue(one);
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
   });
 });
 

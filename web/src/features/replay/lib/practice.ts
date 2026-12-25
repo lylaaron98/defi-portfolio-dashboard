@@ -1,5 +1,7 @@
 import { cents } from "@/lib/format";
 import type { OwnTrade } from "@/features/own-figures/lib/fields";
+import { afterCosts } from "@/features/testing/lib/results";
+import type { Trade } from "@/features/testing/lib/types";
 import { minuteEnd } from "./levels";
 import type { Minute, Session } from "./types";
 
@@ -69,4 +71,26 @@ export function tradesFrom(fills: Fill[], { symbol, day }: Pick<Session, "symbol
     });
   }
   return trades;
+}
+
+/** What each day's kept trades came to, for each share, newest first. */
+export function practiceDays(trades: Trade[]) {
+  const days = new Map<
+    string,
+    { day: string; name: string; trades: number; won: number; result: number }
+  >();
+  for (const trade of trades) {
+    const { day, name } = trade;
+    const key = `${day} ${name}`;
+    const before = days.get(key) ?? { day, name, trades: 0, won: 0, result: 0 };
+    // No gap is assumed on top, because these prices already have it in them
+    const made = afterCosts(trade, "narrow");
+    days.set(key, {
+      ...before,
+      trades: before.trades + 1,
+      won: before.won + (made > 0 ? 1 : 0),
+      result: cents(before.result + made),
+    });
+  }
+  return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
 }
