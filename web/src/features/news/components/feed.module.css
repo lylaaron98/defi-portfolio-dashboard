@@ -28,6 +28,10 @@
   flex: 1 1 130px;
 }
 
+.filters > .only {
+  flex: none;
+}
+
 .live > span {
   align-items: center;
   display: flex;

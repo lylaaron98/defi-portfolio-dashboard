@@ -4,10 +4,11 @@ import { Panel } from "@/components/page/panel";
 import { openTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { amount } from "@/lib/format";
-import { Button, Loader, SegmentedControl, Select, TextInput } from "@mantine/core";
+import { Button, Loader, SegmentedControl, Select, Switch, TextInput } from "@mantine/core";
 import { IconArrowUp, IconPlayerPause, IconPlayerPlay, IconSearch } from "@tabler/icons-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Past } from "../lib/bluesky";
+import { generalNews } from "../lib/outlets";
 import { storiesIn, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
 import { type From, inView, isFrom, NOT_CONNECTED, type View } from "../lib/views";
@@ -55,6 +56,8 @@ interface FeedPanelProps {
   past: Past | null;
   /** How many writers didn't answer, so their posts are missing. */
   silent?: number;
+  /** Outlets' posts about anything else show too. */
+  general?: boolean;
   /** The names of everyone whose posts are read, whether or not one is here yet. */
   names?: string[];
 }
@@ -66,6 +69,7 @@ export function FeedPanel({
   live,
   past,
   silent = 0,
+  general = false,
   names = NOBODY,
 }: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
@@ -242,6 +246,14 @@ export function FeedPanel({
           type="search"
           value={asked}
         />
+        {past ? (
+          <Switch
+            checked={!general}
+            className={classes.only}
+            label="Only financial news"
+            onChange={({ currentTarget }) => change(() => generalNews.save(!currentTarget.checked))}
+          />
+        ) : null}
       </div>
       <div className={classes.waiting} role="status">
         {waiting.length ? (
@@ -271,7 +283,8 @@ export function FeedPanel({
             ? off
             : words.length
               ? "None of them mention that."
-              : (EMPTY[view] ?? "Nothing has come out yet.")}
+              : (EMPTY[view] ??
+                (past && !general ? "No financial news here yet." : "Nothing has come out yet."))}
         </span>
       )}
       <div className={classes.end} ref={end}>

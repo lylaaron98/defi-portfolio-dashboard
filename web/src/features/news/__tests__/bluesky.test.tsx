@@ -3,7 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NewsPage } from "../components/news-page";
 import { follow, following, nameIn } from "../lib/following";
-import { OUTLETS, outletsOff } from "../lib/outlets";
+import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
 import { postFrom } from "../lib/posts";
 import type { News } from "../lib/types";
 
@@ -216,6 +216,7 @@ describe("with a news outlet on", () => {
 
   beforeEach(() => {
     outletsOff.save(OUTLETS.slice(1).map((each) => each.did));
+    generalNews.save(true);
     ends = [];
     vi.stubGlobal(
       "IntersectionObserver",
@@ -263,6 +264,33 @@ describe("with a news outlet on", () => {
     expect(first).toHaveTextContent(name);
     expect(first).toHaveTextContent("SYNTHETIC outlet 1");
     expect(first).toHaveTextContent("Not confirmed");
+  });
+
+  it("shows an outlet's financial posts only, until someone asks for the rest", async () => {
+    generalNews.save(false);
+    following.save([account]);
+    online.mockImplementation(async (address) => {
+      const writer = new URL(address).searchParams.get("actor") ?? "";
+      const feed =
+        writer === did
+          ? [
+              post("a", "SYNTHETIC shares fall after profits miss", did),
+              post("b", "SYNTHETIC soup recipe for a cold evening", did),
+            ]
+          : [post("c", "SYNTHETIC garden photo")];
+      return Response.json({ feed });
+    });
+    await start();
+    const only = screen.getByRole("switch", { name: "Only financial news" });
+    expect(only).toBeChecked();
+    expect(titles()).toContain("SYNTHETIC shares fall after profits miss");
+    expect(titles()).not.toContain("SYNTHETIC soup recipe for a cold evening");
+    expect(titles()).toContain("SYNTHETIC garden photo");
+    const looked = online.mock.calls.length;
+    fireEvent.click(only);
+    expect(titles()).toContain("SYNTHETIC soup recipe for a cold evening");
+    expect(generalNews.current()).toBe(true);
+    expect(online.mock.calls).toHaveLength(looked);
   });
 
   it("loads older posts each time the end is near, until there are none", async () => {

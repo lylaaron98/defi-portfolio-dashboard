@@ -77,6 +77,20 @@ These fill the feed without any setup. Each is the outlet's own account on Blues
 - It's free and needs no key or account. A post shows about a second after it's written.
 - Posts are marked "Not confirmed", like every post here.
 
+## Only financial news
+
+Outlets post about everything, so only their financial posts show at first: markets, the economy, companies, central banks, crypto,
+and politics or conflicts that move prices. To see the rest too, switch off **Only financial news** above the feed. It's kept
+in that browser. Official releases, news sites and people you follow always show.
+
+It goes by the words in a post and the section of the outlet's site, in `web/src/features/news/lib/money.ts`. There's no AI in it, so
+it's sometimes wrong. On 6,545 real posts from December 2026 it kept about 4 in 10: almost all of Decrypt's and The
+Information's, and under 1 in 10 of The Guardian's or CNN's. Then 330 of them, 15 from each outlet, were sorted by reading them:
+
+- 110 were clearly financial. It showed 99 and missed 11.
+- 162 clearly weren't. It showed 3.
+- 58 could go either way, such as a new AI product. It showed 29.
+
 ## Following people
 
 On Sources, paste a link to someone's Bluesky page and press **Follow**. Their posts join the feed, and **Following** shows

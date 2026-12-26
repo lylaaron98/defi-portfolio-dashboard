@@ -23,6 +23,8 @@ export interface Release {
   link?: string;
   /** What a news outlet writes about, for a post from its own account. */
   desk?: "business" | "world";
+  /** An outlet's post that doesn't look like financial news. */
+  general?: boolean;
   /** By someone this person follows. */
   followed?: boolean;
   /** Where a post itself is. */

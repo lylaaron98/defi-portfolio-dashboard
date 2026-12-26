@@ -1,6 +1,7 @@
 /** Turns what Bluesky says about a post into what the News page shows. */
 import { shortDay } from "@/lib/format";
 import { z } from "zod";
+import { aboutMoney } from "./money";
 import { inNewYork } from "./new-york";
 import { howLong } from "./real-news";
 import type { Release } from "./types";
@@ -124,7 +125,7 @@ export function postFrom(
 }
 
 export function asRelease(post: Post, writer: Writer, face?: string): Release {
-  const { desk, followed, handle, name } = writer;
+  const { desk, followed, handle, money, name } = writer;
   const out = inNewYork(post.at);
   const seen = post.seenAt === undefined ? null : inNewYork(post.seenAt);
   const here = `https://bsky.app/profile/${post.did}/post/${encodeURIComponent(post.key)}`;
@@ -136,6 +137,15 @@ export function asRelease(post: Post, writer: Writer, face?: string): Release {
     publisher: name,
     by: `@${handle}`,
     desk,
+    // Someone chosen by name always shows
+    general:
+      !!desk &&
+      !followed &&
+      !aboutMoney(
+        { text: post.text, title: post.story?.title, link: post.story?.link },
+        desk,
+        money,
+      ),
     followed,
     // An outlet's post is there for its story. Anyone else's is there for what they say
     link: (desk && post.story?.link) ?? here,

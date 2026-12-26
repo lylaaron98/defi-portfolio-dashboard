@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { type CalendarEvent, type News, TOPICS } from "../lib/types";
 import { useBluesky } from "../lib/bluesky";
 import { following } from "../lib/following";
-import { OUTLETS, outletsOff } from "../lib/outlets";
+import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
 import { useLatestNews } from "../lib/use-latest-news";
 import { type Writer, writersOf } from "../lib/views";
 import { CalendarPanel, dueColumns } from "./calendar-panel";
@@ -53,6 +53,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
     ? news.calendar.find(({ day, title }) => title === DECISION && day >= news.today)
     : undefined;
   const off = outletsOff.use();
+  const general = generalNews.use();
   const writers = useMemo(
     () =>
       real
@@ -66,8 +67,11 @@ export function NewsPage(opened: { news: News; source: string | null }) {
   const names = useMemo(() => writers.map(({ name }) => name), [writers]);
   const { posts, listening, silent, past } = useBluesky(writers);
   const releases = useMemo(
-    () => [...posts, ...news.releases].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
-    [news.releases, posts],
+    () =>
+      [...posts.filter((post) => general || !post.general), ...news.releases].sort(
+        (a, b) => (b.at ?? 0) - (a.at ?? 0),
+      ),
+    [news.releases, posts, general],
   );
   const topicSwitch = (
     <SegmentedControl
@@ -105,6 +109,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
                   now={news.now}
                   releases={releases}
                   names={names}
+                  general={general}
                   past={real ? past : null}
                   silent={silent.length}
                 />
