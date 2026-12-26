@@ -145,7 +145,7 @@ export function extreme(candles: Candle[], count: number, part: "high" | "low"):
   });
 }
 
-const CLOSES = 16 * HOUR;
+export const CLOSES = 16 * HOUR;
 const RANGE_ENDS = 10 * HOUR;
 /** From a Friday to the Tuesday after a holiday. A session further back never stands in. */
 const LONGEST_BREAK = 4;

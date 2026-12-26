@@ -12,6 +12,7 @@ Prices and news are the same in both. They're genuine wherever the app can show 
 
 - On Portfolio, add, change or remove any holding.
 - On Trading, add simulations and trades beside the made-up test runs.
+- On Signals, add, change, mute or remove any monitor. The demo's are checked on made-up prices only.
 - On Replay, **Keep in demo** saves your practice trades to Trading, once you've closed your position. They don't
   change the cash on Portfolio. **Practice record**, beside it, adds them up by day.
 - **Reset demo**, on Portfolio, Trading and Settings, puts everything back to its start. It asks first, and never

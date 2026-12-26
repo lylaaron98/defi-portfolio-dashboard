@@ -98,6 +98,13 @@ describe("live prices on the live site", () => {
     await waitFor(() => expect(card()).toHaveTextContent("$124.00"));
   });
 
+  it("opens the share a link names", async () => {
+    window.history.pushState(null, "", "/dashboard/markets?share=SPY");
+    show(<PricesPage />);
+    expect(await screen.findByRole("button", { name: /^SPY/, pressed: true })).toBeInTheDocument();
+    window.history.pushState(null, "", "/dashboard/markets");
+  });
+
   it("stops asking while nobody is looking, then asks at once", async () => {
     show(<PricesPage />);
     await waitFor(() => expect(card()).toHaveTextContent("$123.45"));

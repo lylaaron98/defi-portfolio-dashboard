@@ -40,6 +40,7 @@ export const PAGES = {
   [ROUTES.TRADES]: "private",
   [ROUTES.REPLAY]: "private",
   [ROUTES.PRICE_DATA]: "private",
+  [ROUTES.SIGNALS]: "private",
   [ROUTES.MARKETS]: "markets",
   [ROUTES.OPTIONS]: "markets",
   [ROUTES.FUTURES]: "markets",

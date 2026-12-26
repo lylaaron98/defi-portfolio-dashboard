@@ -149,7 +149,7 @@ describe("pages", () => {
     const count = (role: Role) =>
       Object.keys(PAGES).filter((page) => opens({ id: "", name: "", email: "", role }, page))
         .length;
-    expect([count("admin"), count("member"), count("viewer")]).toEqual([17, 16, 5]);
+    expect([count("admin"), count("member"), count("viewer")]).toEqual([18, 17, 5]);
     expect(opens(null, "/dashboard/not-listed")).toBe(false);
   });
 
