@@ -81,30 +81,28 @@
   flex: 1;
 }
 
-.columns {
-  display: grid;
-  gap: var(--mantine-spacing-lg);
-  justify-content: center;
+.live {
+  align-items: center;
+  display: flex;
+  gap: 12px;
 }
 
-.columns > * {
-  min-width: 0;
+.live > span {
+  align-items: center;
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 8px;
 }
 
-/* Below a feed without an end it could never be reached, and the Calendar tab has it all */
-.beside {
-  display: none;
+.live > span::before {
+  background: var(--app-muted);
+  border-radius: 50%;
+  content: "";
+  height: 8px;
+  width: 8px;
 }
 
-@media (min-width: 75em) {
-  .columns {
-    align-items: start;
-    grid-template-columns: minmax(0, 680px) minmax(320px, 420px);
-  }
-
-  .beside {
-    display: block;
-    position: sticky;
-    top: calc(var(--header) + 16px);
-  }
+.live > span[data-on]::before {
+  background: var(--app-gain);
 }

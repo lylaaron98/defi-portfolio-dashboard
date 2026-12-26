@@ -1,6 +1,7 @@
 // SYNTHETIC: every account, post and time here is made up
+import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { chooseSide } from "@/features/dashboard/lib/menu-side";
 import { NewsPage } from "../components/news-page";
 import { follow, following, nameIn } from "../lib/following";
@@ -70,11 +71,14 @@ const news: News = {
   ],
 };
 const show = (source: string | null = "SYNTHETIC") =>
-  render(
+  renderWithProviders(
     <MantineProvider>
       <NewsPage news={news} source={source} />
     </MantineProvider>,
   );
+/** Everything in order, without the front page above it and the column beside it, which have the same news. */
+const feed = () =>
+  within(screen.getByRole("searchbox", { name: "Search the feed" }).closest("section")!);
 const account = { did: DID, handle: "synthetic.example", name: "SYNTHETIC Writer" };
 
 beforeEach(() => {
@@ -152,13 +156,15 @@ it("shows recent posts, then each new one as it's written", async () => {
   show();
   const [stream] = FakeSocket.opened;
   act(() => stream.onopen?.());
-  expect(await screen.findByText("SYNTHETIC old post")).toBeInTheDocument();
+  expect(await feed().findByText("SYNTHETIC old post")).toBeInTheDocument();
   expect(screen.queryByText("SYNTHETIC other")).not.toBeInTheDocument();
 
   stream.say({ rkey: "new", record: { text: "SYNTHETIC new post", createdAt: at(-1) } });
   stream.say({ rkey: "r", record: { text: "SYNTHETIC reply", createdAt: at(-1), reply: {} } });
   stream.say({ rkey: "s", did: "did:plc:b", record: { text: "SYNTHETIC else", createdAt: at(0) } });
-  const items = within(screen.getByRole("list")).getAllByRole("listitem");
+  const items = within(feed().getByRole("list", { name: "Everything, newest first" })).getAllByRole(
+    "listitem",
+  );
   expect(items).toHaveLength(3);
   expect(items[0]).toHaveTextContent("SYNTHETIC new post");
   expect(items[0]).toHaveTextContent("Not confirmed");
@@ -178,7 +184,7 @@ it("never counts a post as later than Bluesky saw it", async () => {
   following.save([account]);
   show();
   FakeSocket.opened[0].say({ rkey: "n", record: { text: "SYNTHETIC early", createdAt: at(9e6) } });
-  expect(screen.getByText("SYNTHETIC early").closest("li")).toHaveTextContent("Just now");
+  expect(feed().getByText("SYNTHETIC early").closest("li")).toHaveTextContent("Just now");
 });
 
 it("connects again after a drop, and picks up what it missed", async () => {
@@ -213,7 +219,10 @@ describe("with a news outlet on", () => {
     await act(async () => ends.at(-1)?.([{ isIntersecting: true }]));
   };
   const asked = () => online.mock.calls.map(([address]) => new URL(address).searchParams);
-  const titles = () => screen.getAllByRole("heading", { level: 3 }).map((each) => each.textContent);
+  const titles = () =>
+    feed()
+      .getAllByRole("heading", { level: 3 })
+      .map((each) => each.textContent);
 
   beforeEach(() => {
     outletsOff.save(OUTLETS.slice(1).map((each) => each.did));
@@ -261,7 +270,9 @@ describe("with a news outlet on", () => {
 
   it("fills the feed without following anyone, and says it isn't confirmed", async () => {
     await start();
-    const [, first] = within(screen.getByRole("list")).getAllByRole("listitem");
+    const [, first] = within(
+      feed().getByRole("list", { name: "Everything, newest first" }),
+    ).getAllByRole("listitem");
     expect(first).toHaveTextContent(name);
     expect(first).toHaveTextContent("SYNTHETIC outlet 1");
     expect(first).toHaveTextContent("Not confirmed");
@@ -312,10 +323,10 @@ describe("with a news outlet on", () => {
     expect(shown()).toMatch(rates);
     expect(shown()).not.toMatch(bitcoin);
     expect(
-      within(screen.getAllByRole("list", { name: "What it’s about" })[0]).getByText("Apple"),
+      within(feed().getAllByRole("list", { name: "What it’s about" })[0]).getByText("Apple"),
     ).toBeInTheDocument();
     act(() => chooseSide("crypto"));
-    expect(screen.getByRole("heading", { name: "Crypto" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Coins" })).toBeInTheDocument();
     expect(shown()).toMatch(bitcoin);
     expect(shown()).toMatch(rates);
     // Official figures are on both
@@ -350,8 +361,8 @@ describe("with a news outlet on", () => {
     expect(asked().slice(2)).toHaveLength(1);
     fireEvent.click(screen.getByRole("radio", { name: "Following" }));
     expect(titles()).toEqual(["SYNTHETIC writer 2.5", "SYNTHETIC writer 20"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Business" }));
-    expect(titles()).not.toContain("SYNTHETIC writer 2.5");
+    fireEvent.click(screen.getByRole("radio", { name: "World" }));
+    expect(feed().queryByText("SYNTHETIC writer 2.5")).not.toBeInTheDocument();
   });
 
   it("shows one site, and only goes further back through that one", async () => {
@@ -366,7 +377,7 @@ describe("with a news outlet on", () => {
     expect(asked().at(-1)?.get("actor")).toBe(DID);
     expect(asked()).toHaveLength(3);
     // A view is about everyone again
-    fireEvent.click(screen.getByRole("radio", { name: "Business" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Companies" }));
     expect(titles()).toEqual(["SYNTHETIC outlet 1", "SYNTHETIC outlet 2"]);
   });
 
@@ -377,7 +388,7 @@ describe("with a news outlet on", () => {
     await start();
     fireEvent.click(screen.getByRole("combobox", { name: "One site or platform" }));
     fireEvent.click(await screen.findByRole("option", { name }));
-    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    expect(feed().queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
     expect(screen.getByText(words)).toBeInTheDocument();
     await nearEnd();
     expect(asked()).toHaveLength(1);

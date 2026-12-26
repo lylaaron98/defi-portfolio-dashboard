@@ -1,0 +1,43 @@
+.columns {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main {
+  display: grid;
+  gap: var(--mantine-spacing-xl);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.feed {
+  scroll-margin-top: calc(var(--header) + 16px);
+}
+
+/* Below a feed without an end it could never be reached. 24/7 has a choice of its own there, and the calendar a tab */
+.beside {
+  display: none;
+}
+
+@media (min-width: 75em) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  /* Taller than the screen, so it scrolls to its end and then stays beside the feed */
+  .beside {
+    align-self: end;
+    bottom: 20px;
+    display: grid;
+    gap: var(--mantine-spacing-lg);
+    grid-template-columns: minmax(0, 1fr);
+    /* On a tall screen it starts level with the front page */
+    align-content: start;
+    min-height: calc(100vh - var(--header) - 40px);
+    position: sticky;
+  }
+
+  .main {
+    align-content: start;
+  }
+}

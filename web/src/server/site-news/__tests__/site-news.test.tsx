@@ -98,7 +98,7 @@ it("shows genuine news on the live site without the sample mark", async () => {
 it("uses the official time for a release stamped early, and shows what's due", async () => {
   await show();
   expect(screen.getAllByText("Out 08:30")).not.toHaveLength(0);
-  const due = screen.getByRole("table", { name: "Coming releases" });
+  const due = screen.getByRole("list", { name: "Coming releases" });
   expect(due).toHaveTextContent("Employment Situation");
   expect(due).toHaveTextContent("Fri 7 Apr, 08:30");
   expect(due).not.toHaveTextContent("Something else");

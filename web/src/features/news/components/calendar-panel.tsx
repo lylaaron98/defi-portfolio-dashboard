@@ -45,8 +45,8 @@ const EXTRAS: Column<CalendarEvent>[] = [
   { name: "Last time", number: true, show: ({ previous }) => previous ?? "None" },
 ];
 
-/** The columns of a list of what's due, wherever it's shown. */
-export const dueColumns = (today: string, real: boolean): Column<CalendarEvent>[] => [
+/** The columns of the list of what's due. */
+const dueColumns = (today: string, real: boolean): Column<CalendarEvent>[] => [
   {
     name: "Event",
     show: ({ title }) => title,

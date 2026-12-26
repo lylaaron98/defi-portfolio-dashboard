@@ -1,6 +1,7 @@
 // SYNTHETIC: the rate decision here is made up. The channels are real, and nothing here asks YouTube
+import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { NewsPage } from "../components/news-page";
 import { CHANNELS } from "../lib/channels";
 import type { News } from "../lib/types";
@@ -19,7 +20,7 @@ const news: News = {
 };
 const show = (source: string | null) => {
   window.history.replaceState(null, "", "/dashboard/news?tab=watch");
-  return render(
+  return renderWithProviders(
     <MantineProvider>
       <NewsPage news={news} source={source} />
     </MantineProvider>,

@@ -1,0 +1,429 @@
+.front,
+.top {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.front {
+  gap: 28px;
+}
+
+.row {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.row[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.row[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.front h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.front a:hover,
+.front a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── A story over its picture ── */
+.lead,
+.tile {
+  border: 1px solid var(--app-border);
+  border-radius: 26px;
+  color: #fff;
+  display: grid;
+  overflow: hidden;
+  position: relative;
+}
+
+.lead {
+  min-height: clamp(360px, 40vw, 480px);
+}
+
+.tile {
+  min-height: 250px;
+}
+
+.lead > *,
+.tile > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.backdrop {
+  display: grid;
+  overflow: hidden;
+  position: relative;
+}
+
+.backdrop > svg {
+  color: rgb(255 255 255 / 0.3);
+  height: 42%;
+  inset: 12% 0 auto;
+  margin: 0 auto;
+  position: absolute;
+  width: auto;
+}
+
+.backdrop > img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+}
+
+.backdrop > small {
+  background: rgb(0 0 0 / 0.62);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.75rem;
+  inset: 12px 12px auto auto;
+  padding: 3px 10px;
+  position: absolute;
+}
+
+.front [data-area="economy"] {
+  --area: var(--app-line-blue);
+}
+
+.front [data-area="tech"] {
+  --area: var(--app-line-violet);
+}
+
+.front [data-area="companies"] {
+  --area: var(--app-line-amber);
+}
+
+.front [data-area="crypto"] {
+  --area: var(--app-btc);
+}
+
+.front [data-area="rules"] {
+  --area: var(--app-line-violet);
+}
+
+.front [data-area="world"] {
+  --area: var(--app-usdc);
+}
+
+.backdrop[data-area] {
+  background: linear-gradient(150deg, var(--area), #17120f 82%);
+}
+
+/* The words stay readable on any picture, in both themes */
+.over {
+  align-content: end;
+  background: linear-gradient(
+    180deg,
+    rgb(10 8 7 / 0) 12%,
+    rgb(10 8 7 / 0.72) 55%,
+    rgb(10 8 7 / 0.93)
+  );
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 20px;
+  z-index: 1;
+}
+
+.lead .over {
+  gap: 10px;
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.lead h3 {
+  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+  line-height: 1.2;
+  max-width: 24em;
+  text-wrap: balance;
+}
+
+.tile h3 {
+  font-size: 1.0625rem;
+}
+
+.lead h3,
+.tile h3 {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+/* The whole card can be pressed */
+.over h3 a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.over a:focus-visible {
+  outline: 0;
+}
+
+.lead:has(a:focus-visible),
+.tile:has(a:focus-visible) {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.kind {
+  background: rgb(0 0 0 / 0.62);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 4px 12px;
+}
+
+.byline {
+  color: var(--app-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.byline > span:not(:last-child)::after {
+  content: "·";
+  margin-inline: 6px;
+}
+
+.over .byline {
+  color: rgb(255 255 255 / 0.86);
+}
+
+/* ── Names of shares, with their price where it's known ── */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  color: var(--app-text);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  gap: 6px;
+  padding: 2px 10px;
+}
+
+.tag [data-up] {
+  color: var(--app-gain);
+}
+
+.tag [data-down] {
+  color: var(--app-loss);
+}
+
+.tag i {
+  font-size: 0.625rem;
+  font-style: normal;
+}
+
+.over .tag {
+  background: rgb(0 0 0 / 0.55);
+  border-color: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+.over .tag [data-up] {
+  color: #7fcfa8;
+}
+
+.over .tag [data-down] {
+  color: #f0958c;
+}
+
+/* ── In their own words ── */
+.name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0 0 14px;
+}
+
+.name small {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  margin-inline-start: 8px;
+}
+
+.leader,
+.section {
+  background: var(--app-panel);
+  border: 1px solid var(--app-border);
+  border-radius: 24px;
+  padding: 18px;
+}
+
+.leader {
+  display: grid;
+  gap: 12px;
+  grid-template-rows: auto 1fr auto;
+}
+
+.leader header {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.leader header > :first-child {
+  flex: none;
+}
+
+.leader header > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.leader b {
+  font-weight: 600;
+}
+
+.leader small {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leader p {
+  align-self: start;
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  font-size: 0.9375rem;
+  -webkit-line-clamp: 5;
+  line-height: 1.5;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.leader footer {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+/* ── One kind of news each ── */
+.section {
+  align-content: start;
+  border-top: 3px solid var(--area);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.section header {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.section h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.section button {
+  background: none;
+  border: 0;
+  color: var(--app-accent);
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.section .backdrop {
+  aspect-ratio: 2;
+  border-radius: 16px;
+}
+
+.section h3 {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.section .backdrop + article h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.section article {
+  display: grid;
+  gap: 5px;
+}
+
+.section article + article {
+  border-top: 1px solid var(--app-border);
+  padding-top: 12px;
+}
+
+/* Three across needs the width. On a phone they slide */
+@media (max-width: 56em) {
+  .front {
+    gap: 24px;
+  }
+
+  .row:not([data-count="1"]) {
+    display: flex;
+    gap: 14px;
+    /* To the edge of the screen, so it's clear there's more */
+    margin-inline: -12px;
+    overflow-x: auto;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .row:not([data-count="1"]) > * {
+    flex: 0 0 min(300px, 78%);
+    scroll-snap-align: start;
+  }
+
+  .tile {
+    min-height: 220px;
+  }
+
+  .name small {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+
+/* One alone is as wide as the page, so its picture is a strip */
+.row[data-count="1"] .section .backdrop {
+  aspect-ratio: auto;
+  height: 180px;
+}

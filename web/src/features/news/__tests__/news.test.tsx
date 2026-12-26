@@ -3,6 +3,7 @@ import { GET } from "@/app/api/news/route";
 import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { inView, onSide, placed } from "../lib/views";
 import { monthsFrom, weeksOf } from "../lib/calendar";
@@ -82,6 +83,9 @@ const show = async (content: object = answer, status = 200) => {
   return renderWithProviders(<MantineProvider>{await NewsRoute()}</MantineProvider>);
 };
 
+/** Everything in order, without the front page above it and the column beside it, which have the same news. */
+const feed = () =>
+  within(screen.getByRole("searchbox", { name: "Search the feed" }).closest("section")!);
 const tab = (name: string) => fireEvent.click(screen.getByRole("link", { name }));
 
 beforeEach(() => {
@@ -111,7 +115,7 @@ afterEach(() => {
 it("shows real news with its link and how late it was, and drops the sample mark", async () => {
   await show();
   expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "SYNTHETIC decision" })).toHaveAttribute(
+  expect(feed().getByRole("link", { name: "SYNTHETIC decision" })).toHaveAttribute(
     "href",
     "https://example.com/a",
   );
@@ -119,13 +123,12 @@ it("shows real news with its link and how late it was, and drops the sample mark
   expect(screen.getByText("(12 seconds later)")).toBeInTheDocument();
 });
 
-it("shows what's due in New York time, without columns the timetable can't fill", async () => {
+it("shows what's due in New York time", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.UTC(2028, 5, 20, 15));
   await show();
-  const table = screen.getByRole("table", { name: "Coming releases" });
-  expect(table).toHaveTextContent("Fri 7 Jul, 08:30");
-  expect(within(table).queryByText("Effect")).not.toBeInTheDocument();
+  const list = screen.getByRole("list", { name: "Coming releases" });
+  expect(list).toHaveTextContent("Fri 7 Jul, 08:30");
 });
 
 it("shows how fast each publisher is, and what's wrong with one", async () => {
@@ -176,8 +179,8 @@ it("searches the whole feed, and says how many it found", async () => {
   const search = screen.getByRole("searchbox", { name: "Search the feed" });
   fireEvent.change(search, { target: { value: "HOUSING synthetic" } });
   expect(screen.getByRole("status")).toHaveTextContent("1 of 2 items");
-  expect(screen.getByText("SYNTHETIC speech")).toBeInTheDocument();
-  expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
+  expect(feed().getByText("SYNTHETIC speech")).toBeInTheDocument();
+  expect(feed().queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
   fireEvent.change(search, { target: { value: "nothing like it" } });
   expect(screen.getByText("None of them mention that.")).toBeInTheDocument();
 });
@@ -251,7 +254,7 @@ describe("while it's open", () => {
     // Refreshing the page would have the menu fetch every other page again
     expect(refresh).not.toHaveBeenCalled();
     tab("Feed");
-    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
     unmount();
     await pass(60);
     expect(site).toHaveBeenCalledTimes(2);
@@ -275,11 +278,11 @@ describe("while it's open", () => {
     expect(screen.queryByText("Not updating")).not.toBeInTheDocument();
     await pass(15);
     expect(screen.getByText("Not updating")).toBeInTheDocument();
-    expect(screen.getByText("SYNTHETIC decision")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC decision")).toBeInTheDocument();
     site.mockResolvedValue(Response.json({ source: "SYNTHETIC", data: latest }));
     await pass(15);
     expect(screen.queryByText("Not updating")).not.toBeInTheDocument();
-    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 
   it("has the page itself deal with someone who's signed out", async () => {
@@ -326,7 +329,7 @@ it("gives an open page the same news as the page itself", async () => {
 
 it("puts news sites in the same feed, marked apart from official news", async () => {
   await show({ ...answer, headlines: [headline] });
-  const [first, second] = screen
+  const [first, second] = feed()
     .getAllByRole("article")
     .map((article) => article.closest<HTMLElement>("li"));
   expect(first).toHaveTextContent("Made-up Site");
@@ -334,10 +337,10 @@ it("puts news sites in the same feed, marked apart from official news", async ()
   expect(first).not.toHaveTextContent("Straight from the source");
   expect(second).toHaveTextContent("Straight from the source");
   fireEvent.click(screen.getByRole("radio", { name: "Official" }));
-  expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("radio", { name: "Business" }));
-  expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
-  expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
+  expect(feed().queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "Companies" }));
+  expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+  expect(feed().queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
 });
 
 it("says how to turn news sites on while none is", async () => {
@@ -349,10 +352,13 @@ it("says how to turn news sites on while none is", async () => {
 describe("while new items keep coming", () => {
   const before = realNews(newsSchema.parse(answer), new Date());
   const after = realNews(newsSchema.parse({ ...answer, headlines: [headline] }), new Date());
+  const client = new QueryClient();
   const page = (news: News) => (
-    <MantineProvider>
-      <NewsPage news={news} source="SYNTHETIC" />
-    </MantineProvider>
+    <QueryClientProvider client={client}>
+      <MantineProvider>
+        <NewsPage news={news} source="SYNTHETIC" />
+      </MantineProvider>
+    </QueryClientProvider>
   );
   const scrolledTo = (top: number) => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
@@ -366,7 +372,7 @@ describe("while new items keep coming", () => {
   it("shows one straight away", () => {
     const { rerender } = render(page(before));
     rerender(page(after));
-    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 
   it("holds them while it's paused, and says how many", () => {
@@ -376,7 +382,7 @@ describe("while new items keep coming", () => {
     expect(screen.getByText("Paused")).toBeInTheDocument();
     expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 new item" }));
-    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
     expect(screen.getByText("Paused")).toBeInTheDocument();
   });
 
@@ -384,10 +390,13 @@ describe("while new items keep coming", () => {
     const { rerender } = render(page(before));
     scrolledTo(-500);
     rerender(page(after));
-    expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
+    expect(feed().queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Top stories" })).not.toHaveTextContent("headline");
+    // The line at the side is short and always the same length, so it carries on
+    expect(screen.getByRole("list", { name: "24/7" })).toHaveTextContent("headline");
     expect(screen.getByRole("button", { name: "Show 1 new item" })).toBeInTheDocument();
     scrolledTo(200);
-    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
+    expect(feed().getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 });
 

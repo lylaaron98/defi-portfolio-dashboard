@@ -1,9 +1,10 @@
 // SYNTHETIC: every headline, company and time here is made up
 import { MantineProvider } from "@mantine/core";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { FeedPanel } from "../components/feed-panel";
 import { sameStory, storiesIn } from "../lib/stories";
 import type { Release } from "../lib/types";
+import { START } from "../lib/views";
 
 const NOW = Date.UTC(2028, 0, 4, 19);
 const item = (publisher: string, title: string, minute = 0, more: Partial<Release> = {}) =>
@@ -67,9 +68,17 @@ it("never leads with a post when a publisher has the story", () => {
   expect(storiesIn([site, post])).toEqual([{ lead: site, others: [post] }]);
 });
 
-const feed = (releases: Release[]) => (
+const feed = (releases: Release[], paused = false) => (
   <MantineProvider>
-    <FeedPanel live="Live" now={NOW} past={null} releases={releases} />
+    <FeedPanel
+      look={START}
+      now={NOW}
+      onLook={() => {}}
+      past={null}
+      paused={paused}
+      releases={releases}
+      title="SYNTHETIC feed"
+    />
   </MantineProvider>
 );
 
@@ -87,17 +96,15 @@ it("shows one story from two sites once, with who had it first", () => {
 
 it("doesn't count a repeat as new", () => {
   const site = item("A", TITLE);
-  const { rerender } = render(feed([site]));
-  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-  rerender(feed([item("B", TITLE, 4), site]));
+  const { rerender } = render(feed([site], true));
+  rerender(feed([item("B", TITLE, 4), site], true));
   expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
-  rerender(feed([item("B", "Another pretend headline", 5), item("B", TITLE, 4), site]));
+  rerender(feed([item("B", "Another pretend headline", 5), item("B", TITLE, 4), site], true));
   expect(screen.getByRole("button", { name: "Show 1 new item" })).toBeVisible();
 });
 
 it("counts a publisher confirming a post as new", () => {
-  const { rerender } = render(feed([post]));
-  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-  rerender(feed([item("A", TITLE), post]));
+  const { rerender } = render(feed([post], true));
+  rerender(feed([item("A", TITLE), post], true));
   expect(screen.getByRole("button", { name: "Show 1 new item" })).toBeVisible();
 });
