@@ -220,7 +220,7 @@ it("shows only the gaps that tests skip a day for", async () => {
 
 it("filters the feed by who it's from, and the calendar by topic", async () => {
   await show(NewsRoute());
-  await userEvent.click(screen.getByRole("radio", { name: "News sites" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Business" }));
   expect(screen.queryByText(/minutes of the last rate meeting/)).not.toBeInTheDocument();
   expect(screen.getByText(/a headline from a news site/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("link", { name: "Calendar" }));

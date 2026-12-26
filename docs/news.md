@@ -1,7 +1,7 @@
 # News and phone alerts
 
-The News page shows official releases, straight from the people who publish them, headlines from news
-sites you choose, and posts from Bluesky accounts you follow. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
+The News page is one feed that fills by itself all day: what 22 news outlets post, and official releases straight from
+the people who publish them. You can add headlines from news sites and people to follow. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
 
 | From | What you get | How soon |
 | --- | --- | --- |
@@ -14,14 +14,18 @@ The page measures the real wait for each. It adds up two things: how long the pu
 long until the next check. This is fast for a person, but professional services are faster, so prices
 have usually moved by the time an alert arrives.
 
-The page has four tabs. Feed shows everything in one list, newest first, with a search. You can pick only official news
-or only news sites. Pause holds new items back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
+The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
+down, for as long as you like up to 5,000. You can pick only Business, World, Official, or who you follow. Pause holds new items
+back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
 York's time or your device's. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
 
 ## Repeats
 
 When two publishers have the same story within 12 hours, it shows once, with **Also from** under it. Open that to see each headline,
 its link and how much earlier or later it came. The first publisher leads. A post never leads when a publisher has the story too.
+
+Outlets' posts are often whole sentences, which are harder to compare than headlines. In a check of 6,500 of them by eye, about 1 in 10
+groups held two different stories.
 
 This compares words, amounts, share symbols and times, with no AI. When it isn't sure it shows both, so some repeats stay. It can
 also be wrong, which is why every headline in a group stays readable. One publisher's own headlines are never put together.
@@ -58,17 +62,34 @@ These were left out:
 Each site is asked every 30 seconds. It can take longer than that for a story to get into a site's own feed, so the page measures
 the real wait. No trading rule or test uses these headlines, and they don't send alerts.
 
-## Bluesky
+## News outlets
 
-On Sources, paste a link to someone's Bluesky page and press **Follow**. Their posts then show in the feed about a second after
-they're written, marked "Not confirmed", because anyone can write one. Replies and posts they pass on are left out.
+These fill the feed without any setup. Each is the outlet's own account on Bluesky, under its own web address.
 
-- It's free and needs no key or Bluesky account. It works on the live site too, for anyone who can sign in.
-- Your browser asks Bluesky itself, so Bluesky can see which accounts are asked for and from which internet address. The site
-  and the engine never learn who you follow.
+| Business | World |
+| --- | --- |
+| Reuters, Bloomberg, CNBC, Wall Street Journal, Financial Times, MarketWatch, Yahoo Finance, The Economist, Nikkei Asia, Business Insider, Fortune, The Information, TechCrunch, Decrypt | Associated Press, New York Times, Washington Post, The Guardian, Al Jazeera, CNN, NPR, Politico |
+
+- Together they posted close to 600 times a day over Christmas 2026, which is probably a quiet time.
+- They're a choice of each outlet's stories and not all of them. Some stories need a subscription.
+- Every one is on at first. Sources has a switch for each, kept in that browser.
+- It's free and needs no key or account. A post shows about a second after it's written.
+- Posts are marked "Not confirmed", like every post here.
+
+## Following people
+
+On Sources, paste a link to someone's Bluesky page and press **Follow**. Their posts join the feed, and **Following** shows
+only them. Anyone can write a post, so check what it says. Replies and posts they pass on are left out.
+
 - The list stays in that browser. Add the accounts again on another device. You can follow up to 100.
-- Posts aren't stored. Opening the page brings each account's latest ones, and a post its writer deletes goes from the page too.
 - Someone who only shows posts to people signed in to Bluesky can't be followed here.
+
+## What Bluesky sees
+
+- Your browser asks Bluesky itself as soon as the News page opens, so Bluesky can see which accounts are asked for and from which
+  internet address. It sends the pictures too. The site and the engine never learn who you follow.
+- Posts aren't stored. Opening the page brings each account's latest ones, and a post its writer deletes goes from the page too.
+- A picture that comes with a warning isn't shown.
 - Posts don't send alerts, and no trading rule or test uses them. X and Telegram aren't connected.
 
 ## Set it up
@@ -148,8 +169,12 @@ server remembers it.
   database, which would keep it awake. Vercel's free plan runs scheduled jobs once a day only, so it uses none.
 - The Federal Reserve's dates are in `site-news/publishers.ts` too, and a test checks they match the engine's.
 - News sites are in `site-news/news-sites.ts` and in the engine's `adapters/headline_feeds`. A test checks that the two match.
-- Bluesky is all in `web/src/features/news/lib`: `following.ts` keeps the list and `bluesky.ts` listens to its
-  [Jetstream](https://bsky.network/docs/jetstream/).
+- Bluesky is all in `web/src/features/news/lib`: `outlets.ts` has the outlets, `following.ts` keeps who someone follows,
+  `posts.ts` reads a post, and `bluesky.ts` listens to its [Jetstream](https://bsky.network/docs/jetstream/) and loads older ones.
+- Outlets are known by their lasting name (`did`). To add one, check that its handle is the outlet's own web address.
+- An account's older posts come a page at a time. Nothing older than the point everyone has been loaded to is shown, so a post never
+  slips in above one that's been read.
+- Official news goes back 45 days on the live site, and 100 items on your computer. Below that, the feed only has posts.
 - Repeats are found in `web/src/features/news/lib/stories.ts`, in the browser. Nothing about them is stored.
 - Channels are in `lib/channels.ts`. Open `https://www.youtube.com/channel/` and the id to check whose it is before adding one.
   YouTube doesn't document the address that plays whatever a channel has live, so it could stop working.

@@ -69,7 +69,7 @@ it("never leads with a post when a publisher has the story", () => {
 
 const feed = (releases: Release[]) => (
   <MantineProvider>
-    <FeedPanel live="Live" now={NOW} onSite releases={releases} social />
+    <FeedPanel live="Live" now={NOW} past={null} releases={releases} />
   </MantineProvider>
 );
 

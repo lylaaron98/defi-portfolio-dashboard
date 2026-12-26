@@ -1,43 +1,42 @@
 "use client";
 
 /*
- * Posts from the Bluesky accounts someone follows. The browser asks Bluesky itself, so nothing goes through
- * the site and nothing is stored. It asks for recent posts once, then listens for new ones.
+ * Posts from news outlets' own Bluesky accounts and from anyone this person follows. The browser asks Bluesky
+ * itself, so nothing goes through the site and nothing is stored. It asks for recent posts once, listens for new
+ * ones, and asks for older ones only when someone scrolls down to them.
  */
-import { shortDay } from "@/lib/format";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { type Account, PUBLIC } from "./following";
-import { inNewYork } from "./new-york";
-import { howLong } from "./real-news";
+import { PUBLIC } from "./following";
+import { asRelease, type Post, postFrom } from "./posts";
 import type { Release } from "./types";
+import { inView, type View, type Writer } from "./views";
 
 const STREAMS = ["jetstream.us-east.bsky.network", "jetstream.us-west.bsky.network"];
-const RECENT = 20;
-/** A page left open all day shouldn't grow for ever. */
-const MOST_KEPT = 500;
+const RECENT = 30;
+const OLDER = 50;
+/** Someone can scroll for as long as they like, but the page can't grow for ever. */
+const MOST_KEPT = 5_000;
+/** After a break, how many pages to go back for what one writer posted in it. */
+const MOST_MISSED = 10;
+/** Everyone whose posts stop within this long of each other is asked together. */
+const TOGETHER = 3 * 3_600_000;
 const LONGEST_PAUSE = 60_000;
+const LONGEST_WAIT = 10_000;
 const POSTS = "app.bsky.feed.post";
 
-const recordSchema = z.object({
-  text: z.string().default(""),
-  createdAt: z.string(),
-  reply: z.unknown().optional(),
-  embed: z
-    .object({ external: z.object({ title: z.string() }).optional().catch(undefined) })
-    .optional()
-    .catch(undefined),
-});
-
-const listSchema = z.object({
+const pageSchema = z.object({
+  cursor: z.string().optional(),
   feed: z.array(
     z.object({
       post: z.object({
         uri: z.string(),
-        author: z.object({ did: z.string() }),
+        author: z.object({ did: z.string(), avatar: z.string().optional() }),
         record: z.unknown(),
         indexedAt: z.string(),
+        labels: z.array(z.unknown()).optional(),
       }),
+      reason: z.object({ indexedAt: z.string().optional() }).optional(),
     }),
   ),
 });
@@ -54,36 +53,62 @@ const messageSchema = z.object({
   }),
 });
 
-export interface Post {
-  id: string;
-  did: string;
-  key: string;
-  text: string;
-  at: number;
-  /** When this page got it, for one that came while it was listening. */
-  seenAt?: number;
+/** How far back one writer's posts go so far. */
+interface Reach {
+  /** Where to carry on, or nothing once there's no more. */
+  cursor?: string;
+  oldest: number;
+  face?: string;
 }
 
-/** Null for a reply, or something that can't be read. */
-function postFrom(did: string, key: string, record: unknown, known: string): Post | null {
-  const { data } = recordSchema.safeParse(record);
-  // The writer's own clock can say anything, so a post never counts as later than Bluesky saw it
-  const at = Math.min(Date.parse(data?.createdAt ?? ""), Date.parse(known));
-  if (!data || data.reply || Number.isNaN(at)) return null;
-  const words = (data.text || data.embed?.external?.title || "").replace(/\s+/g, " ").trim();
-  return { id: `${did}/${key}`, did, key, text: words || "A post without words", at };
+interface Known {
+  /** Newest first. */
+  posts: Post[];
+  reach: Record<string, Reach>;
 }
 
-async function recent(did: string, signal: AbortSignal): Promise<Post[]> {
-  const asked = new URLSearchParams({ actor: did, limit: `${RECENT}`, filter: "posts_no_replies" });
-  const response = await fetch(`${PUBLIC}/app.bsky.feed.getAuthorFeed?${asked}`, { signal });
+async function pageOf(did: string, limit: number, signal: AbortSignal, cursor?: string) {
+  const asked = new URLSearchParams({ actor: did, limit: `${limit}`, filter: "posts_no_replies" });
+  if (cursor) asked.set("cursor", cursor);
+  const response = await fetch(`${PUBLIC}/app.bsky.feed.getAuthorFeed?${asked}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(LONGEST_WAIT)]),
+  });
   if (!response.ok) throw new Error("Bluesky refused.");
-  return listSchema.parse(await response.json()).feed.flatMap(({ post }) => {
-    // Something passed on from another account isn't theirs
-    if (post.author.did !== did) return [];
-    const found = postFrom(did, post.uri.split("/").pop() ?? "", post.record, post.indexedAt);
+  const page = pageSchema.parse(await response.json());
+  let oldest = Infinity;
+  let face: string | undefined;
+  const posts = page.feed.flatMap(({ post, reason }) => {
+    // Something passed on from another account isn't theirs, but it does say how far back this goes
+    const passedOn = reason || post.author.did !== did;
+    const found = passedOn
+      ? null
+      : postFrom(
+          did,
+          post.uri.split("/").pop() ?? "",
+          post.record,
+          post.indexedAt,
+          !!post.labels?.length,
+        );
+    const at = found?.at ?? Date.parse(reason?.indexedAt ?? "");
+    if (at < oldest) oldest = at;
+    if (!passedOn) face = post.author.avatar;
     return found ? [found] : [];
   });
+  // Without a time to go by, there's no telling where the next page belongs
+  const more = Number.isFinite(oldest) ? page.cursor : undefined;
+  return { posts, cursor: more, oldest, face };
+}
+
+/** A writer's latest posts, going back to `since` when some of what's missing came before a break. */
+async function latest(did: string, signal: AbortSignal, since?: number) {
+  const first = await pageOf(did, RECENT, signal);
+  let last = first;
+  const posts = [...first.posts];
+  for (let at = 0; since && last.cursor && last.oldest > since && at < MOST_MISSED; at += 1) {
+    last = await pageOf(did, OLDER, signal, last.cursor);
+    posts.push(...last.posts);
+  }
+  return { ...last, posts, face: first.face };
 }
 
 /** Adds posts, newest first. One that's already there keeps when it was seen. */
@@ -91,53 +116,83 @@ export function withPosts(before: Post[], more: Post[]): Post[] {
   const all = new Map(before.map((post) => [post.id, post]));
   for (const post of more)
     all.set(post.id, { ...post, seenAt: all.get(post.id)?.seenAt ?? post.seenAt });
-  return [...all.values()].sort((a, b) => b.at - a.at).slice(0, MOST_KEPT);
+  return [...all.values()].sort((a, b) => b.at - a.at);
 }
 
-export function asRelease(post: Post, { handle, name }: Account): Release {
-  const out = inNewYork(post.at);
-  const seen = post.seenAt === undefined ? null : inNewYork(post.seenAt);
-  return {
-    id: `bluesky/${post.id}`,
-    kind: "social",
-    title: post.text,
-    summary: "",
-    publisher: name,
-    by: `@${handle}`,
-    link: `https://bsky.app/profile/${post.did}/post/${encodeURIComponent(post.key)}`,
-    at: post.at,
-    day: out.day,
-    published: out.time,
-    seen: seen
-      ? seen.day === out.day
-        ? seen.time
-        : `${shortDay(seen.day)}, ${seen.time}`
-      : undefined,
-    delay: post.seenAt === undefined ? undefined : howLong((post.seenAt - post.at) / 1000),
-  };
+const made = new WeakMap<Post, { writer: Writer; face?: string; release: Release }>();
+
+/** The same post gives the same item, so what's been worked out about it holds. */
+function releaseOf(post: Post, writer: Writer, face?: string): Release {
+  const before = made.get(post);
+  if (before?.writer === writer && before.face === face) return before.release;
+  const release = asRelease(post, writer, face);
+  made.set(post, { writer, face, release });
+  return release;
 }
 
 export type Listening = "off" | "starting" | "on" | "trying";
 
-/** Posts from these accounts, kept up to date while the page is open. */
-export function useBluesky(accounts: Account[]) {
-  const [posts, setPosts] = useState<Post[]>([]);
+/** What the feed needs to go further back. */
+export interface Past {
+  /**
+   * Everything later than this has been loaded, for what a view shows. Anything older could still have posts
+   * missing in between, so it isn't shown yet. Minus infinity when there's nothing more to load.
+   */
+  loadedTo: (view: View) => number;
+  older: (view: View) => void;
+  loading: boolean;
+  /** Older posts didn't come, so asking again is up to the person. */
+  failed: boolean;
+  /** This page holds as many as it should. */
+  full: boolean;
+}
+
+/** Posts by these writers, kept up to date while the page is open. */
+export function useBluesky(writers: Writer[]) {
+  const [known, setKnown] = useState<Known>({ posts: [], reach: {} });
   const [open, setOpen] = useState<"starting" | "on" | "trying">("starting");
-  const names = accounts.map(({ did }) => did).join(" ");
+  const [silent, setSilent] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const now = useRef(known);
+  const busy = useRef(false);
+  const over = useRef<AbortController | null>(null);
+  const names = writers.map(({ did }) => did).join(" ");
+
+  const change = useCallback((how: (before: Known) => Known) => {
+    now.current = how(now.current);
+    setKnown(now.current);
+  }, []);
 
   useEffect(() => {
     if (!names) return;
     const dids = names.split(" ");
     const ending = new AbortController();
+    over.current = ending;
     let stream: WebSocket | undefined;
     let again: ReturnType<typeof setTimeout>;
     let failures = 0;
 
     const lookBack = async () => {
-      const found = await Promise.allSettled(dids.map((did) => recent(did, ending.signal)));
+      const { posts, reach } = now.current;
+      const found = await Promise.allSettled(
+        dids.map((did) =>
+          latest(did, ending.signal, reach[did] && posts.find((post) => post.did === did)?.at),
+        ),
+      );
       if (ending.signal.aborted) return;
-      const good = found.flatMap((each) => (each.status === "fulfilled" ? each.value : []));
-      setPosts((before) => withPosts(before, good));
+      change((before) => {
+        const after = { ...before.reach };
+        const more = found.flatMap((each, at) => {
+          if (each.status === "rejected") return [];
+          const { posts: got, cursor, oldest, face } = each.value;
+          const already = after[dids[at]];
+          after[dids[at]] = already ? { ...already, face } : { cursor, oldest, face };
+          return got;
+        });
+        return { posts: withPosts(before.posts, more), reach: after };
+      });
+      setSilent(dids.filter((_, at) => found[at].status === "rejected"));
     };
 
     const hear = ({ data }: MessageEvent<string>) => {
@@ -151,13 +206,14 @@ export function useBluesky(accounts: Account[]) {
       if (!message || !dids.includes(message.did)) return;
       const { did, operation, record, rkey, time } = message;
       if (operation === "delete") {
-        setPosts((before) => before.filter(({ id }) => id !== `${did}/${rkey}`));
+        const gone = `${did}/${rkey}`;
+        change((before) => ({ ...before, posts: before.posts.filter(({ id }) => id !== gone) }));
         return;
       }
       const post = postFrom(did, rkey, record, time);
       if (!post) return;
       const seenAt = operation === "create" ? Math.max(Date.now(), post.at) : undefined;
-      setPosts((before) => withPosts(before, [{ ...post, seenAt }]));
+      change((before) => ({ ...before, posts: withPosts(before.posts, [{ ...post, seenAt }]) }));
     };
 
     const listen = () => {
@@ -187,14 +243,54 @@ export function useBluesky(accounts: Account[]) {
       clearTimeout(again);
       stream?.close();
     };
-  }, [names]);
+  }, [names, change]);
 
+  const { posts, reach } = known;
   const releases = useMemo(() => {
-    const known = new Map(accounts.map((account) => [account.did, account]));
+    const by = new Map(writers.map((writer) => [writer.did, writer]));
     return posts.flatMap((post) => {
-      const account = known.get(post.did);
-      return account ? [asRelease(post, account)] : [];
+      const writer = by.get(post.did);
+      return writer ? [releaseOf(post, writer, reach[post.did]?.face)] : [];
     });
-  }, [accounts, posts]);
-  return { posts: releases, listening: (names ? open : "off") as Listening };
+  }, [writers, posts, reach]);
+
+  const past = useMemo((): Past => {
+    const more = (view: View) =>
+      writers.filter(
+        (writer) => inView(view, { kind: "social", ...writer }) && reach[writer.did]?.cursor,
+      );
+    const full = posts.length >= MOST_KEPT;
+    const loadedTo = (view: View) =>
+      Math.max(-Infinity, ...more(view).map(({ did }) => reach[did].oldest));
+    const older = async (view: View) => {
+      const signal = over.current?.signal;
+      const from = loadedTo(view) - TOGETHER;
+      const asked = more(view).filter(({ did }) => reach[did].oldest > from);
+      if (busy.current || !signal || !asked.length || full) return;
+      busy.current = true;
+      setLoading(true);
+      setFailed(false);
+      const found = await Promise.allSettled(
+        asked.map(({ did }) => pageOf(did, OLDER, signal, reach[did].cursor)),
+      );
+      busy.current = false;
+      setLoading(false);
+      if (signal.aborted) return;
+      change((before) => {
+        const after = { ...before.reach };
+        const got = found.flatMap((each, at) => {
+          if (each.status === "rejected") return [];
+          const { did } = asked[at];
+          const { posts: page, cursor, oldest } = each.value;
+          after[did] = { ...after[did], cursor, oldest: Math.min(oldest, after[did].oldest) };
+          return page;
+        });
+        return { posts: withPosts(before.posts, got), reach: after };
+      });
+      setFailed(found.some(({ status }) => status === "rejected"));
+    };
+    return { loadedTo, older: (view) => void older(view), loading, failed, full };
+  }, [writers, posts, reach, loading, failed, change]);
+
+  return { posts: releases, listening: (names ? open : "off") as Listening, silent, past };
 }
