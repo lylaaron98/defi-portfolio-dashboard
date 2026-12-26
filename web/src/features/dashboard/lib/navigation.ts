@@ -2,6 +2,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { type Account, opens } from "@/features/accounts/lib/access";
 import {
   type Icon,
+  IconAccessPoint,
   IconBuildingBank,
   IconCalendarDollar,
   IconChartArcs,
@@ -91,6 +92,7 @@ export const SIDE_NAMES: Side[] = ["crypto", "stocks"];
 
 /** On both sides, because these pages cover everything. */
 export const SHARED: NavItem[] = [
+  { label: "Signals", href: ROUTES.SIGNALS, icon: IconAccessPoint },
   { label: "Portfolio", href: ROUTES.PORTFOLIO, icon: IconChartBar },
   { label: "News", href: ROUTES.NEWS, icon: IconNews },
   { label: "Settings", href: ROUTES.SETTINGS, icon: IconSettings },

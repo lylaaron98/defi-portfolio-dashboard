@@ -56,5 +56,26 @@ export function kept<T>(key: string, schema: ZodType<T>, none: T) {
       listeners.forEach((listener) => listener());
       return saved;
     },
+    listen,
+    /** True when something has been saved, even if it can't be read. */
+    changed: () => {
+      try {
+        return localStorage.getItem(key) !== null;
+      } catch {
+        return read.text !== null;
+      }
+    },
+    /** Goes back to nothing saved. False when this browser won't let go of it. */
+    forget(): boolean {
+      let gone = true;
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        gone = false;
+      }
+      read = { text: null, value: none };
+      listeners.forEach((listener) => listener());
+      return gone;
+    },
   };
 }

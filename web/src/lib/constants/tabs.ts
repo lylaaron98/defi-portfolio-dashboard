@@ -44,6 +44,10 @@ export const TABS = {
     { id: "watch", label: "Watch" },
     { id: "sources", label: "Sources" },
   ],
+  [ROUTES.SIGNALS]: [
+    { id: "alerts", label: "Alerts" },
+    { id: "monitors", label: "Monitors" },
+  ],
   [ROUTES.PORTFOLIO]: [
     { id: "overview", label: "Overview" },
     { id: "holdings", label: "Holdings" },

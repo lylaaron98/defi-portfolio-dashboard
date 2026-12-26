@@ -18,6 +18,7 @@ export const ROUTES = {
   OPTIONS: "/dashboard/options",
   FUTURES: "/dashboard/futures",
   NEWS: "/dashboard/news",
+  SIGNALS: "/dashboard/signals",
   SETTINGS: "/dashboard/settings",
   ACCOUNTS: "/dashboard/accounts",
   LOGIN: "/login",

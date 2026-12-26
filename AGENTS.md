@@ -159,9 +159,16 @@ Use it for any chart that needs candles or zooming, and keep the credit and link
 Its strategies are textbook rules to look at: never add the owner's own, a profit figure or an order to them, and never mark
 a candle that's still growing.
 
+## Monitors and alerts
+
+The Signals page and its alerts are in `web/src/features/signals`. `lib/check.ts` decides when a monitor alerts, for the live checks
+and the preview alike: never decide it anywhere else. Monitors are kept encrypted by `web/src/server/monitors.ts`, one row for each
+admin. Never save a price that was read with them, or show a profit, a forecast or an order. They only check while the
+page is open. See `docs/signals.md`.
+
 ## Figures on the other pages
 
-Every page except Wallet and Markets gets its figures through `PageData` in
+Every page except Wallet, Markets and Signals gets its figures through `PageData` in
 `web/src/server/page-data`. News, price data, test results and pool prices are real on the owner's computer, and news is real on the
 live site too. The rest are samples so far. A page never names a source. Samples are
 always marked on the page, and never stand in when a real source fails. To connect a real source, see

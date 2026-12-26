@@ -1,0 +1,468 @@
+.state {
+  align-items: center;
+  color: var(--app-muted);
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 700;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.state svg {
+  flex-shrink: 0;
+}
+
+.state[data-show="alert"],
+.card[data-show="alert"] {
+  --tone: var(--app-loss);
+}
+
+.state[data-show="warning"],
+.card[data-show="warning"] {
+  --tone: var(--app-warn);
+}
+
+.state[data-show="ok"],
+.state[data-show="back"] {
+  --tone: var(--app-gain);
+}
+
+.state[data-show] {
+  color: var(--tone, var(--app-muted));
+}
+
+/* ── Whether prices are being checked ── */
+.checking {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 8px;
+}
+
+.light {
+  background: var(--app-muted);
+  border-radius: 50%;
+  height: 9px;
+  width: 9px;
+}
+
+.checking[data-moving] .light {
+  background: var(--app-gain);
+}
+
+/* ── What needs looking at now ── */
+.cards {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.card {
+  border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 26px 28px;
+}
+
+.main {
+  display: block;
+  font-size: 1.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.spark {
+  display: block;
+  height: 92px;
+  margin-top: auto;
+  overflow: visible;
+  width: 100%;
+}
+
+.spark path {
+  fill: none;
+  stroke: var(--tone, var(--app-accent));
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.spark .limit {
+  stroke: var(--app-muted);
+  stroke-dasharray: 5 5;
+  stroke-width: 1.5;
+}
+
+.split {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+}
+
+/* ── What happened ── */
+.events,
+.counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.events li {
+  border-top: 1px solid var(--app-border);
+  display: grid;
+  gap: 4px 20px;
+  grid-template-columns: 112px 118px minmax(0, 1fr);
+  padding: 13px 0;
+}
+
+.events li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.events time {
+  color: var(--app-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.counts li {
+  align-items: center;
+  border-top: 1px solid var(--app-border);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+/* ── Adding a monitor ── */
+.form {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.form > :nth-child(2) {
+  grid-row: span 2;
+}
+
+.kinds {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kind {
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  gap: 3px;
+  min-height: 44px;
+  padding: 12px 16px;
+  touch-action: manipulation;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.kind span {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.kind[aria-pressed="true"] {
+  background: var(--app-soft);
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.sentence {
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 2.5;
+}
+
+.sentence :is(select, input) {
+  appearance: none;
+  background: var(--app-soft);
+  border: 0;
+  border-bottom: 2px solid var(--app-accent);
+  border-radius: 8px 8px 0 0;
+  color: var(--app-accent);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  text-align: center;
+  text-align-last: center;
+}
+
+.sentence select {
+  cursor: pointer;
+}
+
+.sentence option {
+  background: var(--app-raised);
+  color: var(--app-text);
+}
+
+.sentence input {
+  width: 6.5em;
+}
+
+.sentence [aria-invalid="true"] {
+  border-color: var(--app-loss);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ── What it would have done ── */
+.plot {
+  height: 320px;
+  margin-block: 8px;
+  position: relative;
+}
+
+.plot svg {
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.plot path {
+  fill: none;
+  stroke: var(--app-accent);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.plot .day {
+  stroke: var(--app-border);
+  stroke-width: 1;
+}
+
+.plot .compared {
+  stroke: var(--app-line-blue);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.8;
+}
+
+.dot {
+  background: var(--app-loss);
+  border: 3px solid var(--app-bg);
+  border-radius: 50%;
+  height: 15px;
+  position: absolute;
+  translate: -50% -50%;
+  width: 15px;
+}
+
+.edge {
+  background: var(--app-bar);
+  border-radius: 5px;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  inset-inline-end: 0;
+  padding: 0 5px;
+  position: absolute;
+}
+
+.days {
+  color: var(--app-muted);
+  display: flex;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.times {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.times li:not(:first-child) {
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 13px;
+}
+
+.switch {
+  align-items: center;
+  border-top: 1px solid var(--app-border);
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+
+/* ── On every page ── */
+.bell {
+  border: 1px solid var(--app-border);
+  border-radius: 50%;
+  display: grid;
+  flex-shrink: 0;
+  height: 42px;
+  place-items: center;
+  position: relative;
+  width: 42px;
+}
+
+.bell:hover {
+  background: rgb(var(--app-ink) / 0.06);
+}
+
+.count {
+  background: var(--app-loss);
+  border-radius: 10px;
+  color: var(--app-bg);
+  display: grid;
+  font-size: 0.75rem;
+  font-weight: 700;
+  height: 20px;
+  inset: -4px -4px auto auto;
+  min-width: 20px;
+  padding-inline: 5px;
+  place-items: center;
+  position: absolute;
+}
+
+/* It's always there, so a screen reader hears what's put in it */
+.banners {
+  inset: calc(var(--header) + 12px) max(16px, env(safe-area-inset-right)) auto auto;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  position: fixed;
+  width: 400px;
+  z-index: 19;
+}
+
+.banner {
+  align-items: center;
+  animation: come 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  background: var(--app-raised);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--app-loss)) 60%, transparent);
+  border-radius: 20px;
+  box-shadow: 0 18px 40px var(--app-shadow);
+  display: flex;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  pointer-events: auto;
+}
+
+.banner[data-show="warning"] {
+  --tone: var(--app-warn);
+}
+
+.banner > svg {
+  color: var(--tone, var(--app-loss));
+  flex-shrink: 0;
+}
+
+.banner a {
+  flex: 1;
+  min-width: 0;
+}
+
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@media (max-width: 61.99rem) {
+  .split,
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form > :nth-child(2) {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  .card {
+    border-radius: 22px;
+    padding: 18px;
+  }
+
+  .events li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .events time {
+    order: 1;
+    text-align: end;
+  }
+
+  .events li > :last-child {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+
+  .kinds {
+    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .kind {
+    align-items: center;
+    font-size: 0.875rem;
+    justify-content: center;
+    padding: 0 2px;
+  }
+
+  .kind span {
+    display: none;
+  }
+
+  .sentence {
+    font-size: 1.1875rem;
+  }
+
+  .plot {
+    height: 190px;
+  }
+
+  /* Stays in reach above the menu while the preview scrolls behind it */
+  .actions {
+    background: var(--app-dock);
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    bottom: calc(128px + env(safe-area-inset-bottom));
+    display: grid;
+    gap: 6px;
+    grid-template-columns: 1fr auto;
+    padding: 5px;
+    position: sticky;
+    z-index: 2;
+  }
+
+  .banners {
+    inset-inline: 12px;
+    width: auto;
+  }
+}

@@ -14,6 +14,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useAskedPrices } from "../hooks/use-asked-prices";
 import { useChart } from "../hooks/use-chart";
@@ -30,6 +31,7 @@ import {
   pointsToDraw,
   type PriceSymbol,
   SYMBOLS,
+  symbolSchema,
   time,
 } from "../lib/chart-data";
 import { sourceName } from "../lib/connection";
@@ -152,7 +154,9 @@ function origin(data: ChartData | undefined) {
 
 /** `connect` is a source this visitor could see real prices from, and hasn't connected yet. */
 export function PricesPage({ connect = null }: { connect?: string | null }) {
-  const [symbol, setSymbol] = useState("QQQ");
+  // A link from another page can name the share to open
+  const asked = symbolSchema.safeParse(useSearchParams().get("share"));
+  const [symbol, setSymbol] = useState(asked.success ? asked.data : "QQQ");
   const [name, setName] = useState("");
   const chartRef = useRef<HTMLElement>(null);
   const tab = useTab(ROUTES.MARKETS);
@@ -166,8 +170,8 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const watchlist = useWatchlist(wanted && asks);
   // What's on the page, starting with what has to be there
   const shown = new Set<string>([...SYMBOLS, symbol, ...watchlist.all.map((each) => each.symbol)]);
-  const asked = useAskedPrices(wanted && asks, [...shown].slice(0, MOST_QUOTES).join(","));
-  const { live, tryAgain } = asks ? asked : sent;
+  const askedPrices = useAskedPrices(wanted && asks, [...shown].slice(0, MOST_QUOTES).join(","));
+  const { live, tryAgain } = asks ? askedPrices : sent;
 
   const pick = (share: Share) => {
     setSymbol(share.symbol);
