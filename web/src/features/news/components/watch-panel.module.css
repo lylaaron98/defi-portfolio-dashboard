@@ -1,0 +1,71 @@
+.screen {
+  aspect-ratio: 16 / 9;
+  background: #050404;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  display: grid;
+  /* YouTube asks for at least this much */
+  min-height: 202px;
+  overflow: hidden;
+  place-items: center;
+}
+
+.screen iframe {
+  border: 0;
+  height: 100%;
+  width: 100%;
+}
+
+.play {
+  background: var(--app-raised);
+  border: 1px solid var(--app-border);
+  border-radius: 50%;
+  color: var(--app-accent);
+  display: grid;
+  height: 84px;
+  place-items: center;
+  width: 84px;
+}
+
+.note {
+  color: var(--app-muted);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.open {
+  color: var(--app-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.channels {
+  display: grid;
+  gap: 6px;
+}
+
+.channel {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+}
+
+.channel:hover {
+  background: var(--app-raised);
+}
+
+.channel[aria-pressed="true"] {
+  background: var(--app-raised);
+  border-color: var(--app-accent);
+}
+
+.channel b {
+  font-weight: 600;
+}
+
+.channel span {
+  color: var(--app-muted);
+  font-size: 0.875rem;
+}
