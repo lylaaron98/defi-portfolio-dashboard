@@ -36,6 +36,12 @@ export class MoomooClient {
     private approval: Approval,
   ) {}
 
+  /** A token that lasts at least a few more minutes, for a connection that stays open. */
+  async access() {
+    this.approval = await fresh(this.userId, this.approval);
+    return this.approval.access;
+  }
+
   async ask(path: string, question: Question = {}): Promise<unknown> {
     try {
       return await this.once(path, question);

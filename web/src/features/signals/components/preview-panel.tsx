@@ -154,7 +154,7 @@ export function PreviewPanel({ monitor, found, loading, problem }: PreviewPanelP
         about what comes next. New York time.{" "}
         {rule.kind === "strategy"
           ? `It goes by ${SIZES[rule.size].minutes}-minute candles, as the live check does.`
-          : "It goes by 5-minute prices. The live check looks every few seconds, so it can alert sooner and more often."}
+          : "It goes by 5-minute prices. The live check looks at each new price, so it can alert sooner and more often."}
       </Text>
     </Panel>
   );

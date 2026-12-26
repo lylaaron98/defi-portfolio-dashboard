@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Point, problemSchema, type Quote, quoteSchema } from "../lib/chart-data";
+import { isCoin } from "../lib/coins";
 
 /** The engine says something at least every 5 seconds, even when no price changes. */
 const SILENCE = 16_000;
@@ -13,7 +14,7 @@ export interface LivePrices {
   /** Why there are no live prices. */
   problem?: string;
   prices: Prices;
-  /** True while something is trading. Out of hours the last prices still show, but they stay still. */
+  /** True while a share is trading. Coins always are, so they don't count. Out of hours the last prices still show, but they stay still. */
   moving?: boolean;
 }
 
@@ -23,7 +24,9 @@ const RECENT = 2 * 60_000;
 
 /** Judged by the last trade's own time, so holidays and early closes need no calendar here. */
 const isMoving = (prices: Prices) =>
-  Object.values(prices).some((each) => Date.now() - (each?.quote.lastAt ?? 0) * 1000 < RECENT);
+  Object.entries(prices).some(
+    ([symbol, each]) => !isCoin(symbol) && Date.now() - (each?.quote.lastAt ?? 0) * 1000 < RECENT,
+  );
 
 /** What the page shows once these quotes arrive. */
 export function withQuotes(prices: Prices, quotes: Quote[]): LivePrices {

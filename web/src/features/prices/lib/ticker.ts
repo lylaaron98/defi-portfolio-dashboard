@@ -5,6 +5,7 @@ import type { LivePrices } from "../hooks/use-live-prices";
 import { kept } from "@/lib/kept";
 import { z } from "zod";
 import { type ChartData, closeBefore, SYMBOLS } from "./chart-data";
+import { COINS } from "./coins";
 import type { Share } from "./shares";
 
 /** Large US companies, so the bar has something to show before anyone picks a share. */
@@ -22,11 +23,14 @@ export interface Tick {
   before: number | null;
 }
 
-/** The two funds, then the person's own list, then well-known companies, each once. */
+/** The two funds and the coins, then the person's own list, then well-known companies, each once. */
 export const symbolsFor = (own: Share[]) =>
-  [...new Set([...SYMBOLS, ...own.map(({ symbol }) => symbol), ...WELL_KNOWN])].slice(0, MOST);
+  [...new Set([...SYMBOLS, ...COINS, ...own.map(({ symbol }) => symbol), ...WELL_KNOWN])].slice(
+    0,
+    MOST,
+  );
 
-/** Prices asked for every few seconds. A share the source has no price for is left out. */
+/** Prices from the visitor's own source. A share the source has no price for is left out. */
 export function askedTicks(symbols: string[], { status, prices }: LivePrices): Tick[] {
   return symbols.flatMap((symbol) => {
     const quote = prices[symbol]?.quote;

@@ -98,6 +98,25 @@ describe("live prices on the live site", () => {
     await waitFor(() => expect(card()).toHaveTextContent("$124.00"));
   });
 
+  it("shows Bitcoin and Ether only once there are prices for them", async () => {
+    show(<PricesPage />);
+    await waitFor(() => expect(card()).toHaveTextContent("$123.45"));
+    expect(screen.queryByRole("region", { name: "Bitcoin" })).not.toBeInTheDocument();
+    const coin = {
+      symbol: "BTC-USD",
+      last: 90000,
+      lastAt: NOW,
+      bid: null,
+      ask: null,
+      before: 80000,
+    };
+    quotes = () => Response.json({ quotes: [coin] });
+    await pass(3.1);
+    const shown = await screen.findByRole("region", { name: "Bitcoin" });
+    expect(shown).toHaveTextContent("$90,000.00+12.50% since the last close");
+    expect(screen.queryByRole("region", { name: "Ether" })).not.toBeInTheDocument();
+  });
+
   it("opens the share a link names", async () => {
     window.history.pushState(null, "", "/dashboard/markets?share=SPY");
     show(<PricesPage />);
@@ -167,7 +186,7 @@ describe("shares beyond the two funds", () => {
     const table = await screen.findByRole("table", { name: "Moomoo list" });
     await waitFor(() => expect(table).toHaveTextContent("$210.00"));
     expect(table).toHaveTextContent("+5.00%");
-    expect(symbols).toBe("QQQ,SPY,AAPL");
+    expect(symbols).toBe("QQQ,SPY,BTC-USD,ETH-USD,AAPL");
     expect(screen.getByRole("combobox", { name: "Which Moomoo list" })).toHaveValue("All");
     expect(screen.getByText(/2 more on this list/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "AAPL" }));
@@ -224,7 +243,7 @@ describe("shares beyond the two funds", () => {
     expect(await screen.findByRole("table", { name: "Moomoo list" })).toHaveTextContent("MSFT");
     expect(screen.queryByRole("table", { name: "My list" })).not.toBeInTheDocument();
     // Both lists' prices are asked for, the saved ones first
-    await waitFor(() => expect(symbols).toBe("QQQ,SPY,AAPL,MSFT"));
+    await waitFor(() => expect(symbols).toBe("QQQ,SPY,AAPL,BTC-USD,ETH-USD,MSFT"));
   });
 
   it("still shows a saved share when the browser won't keep it, and says so", async () => {

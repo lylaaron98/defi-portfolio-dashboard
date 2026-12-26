@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COINS } from "./coins";
 
 export const SYMBOLS = ["QQQ", "SPY"] as const;
 export type PriceSymbol = (typeof SYMBOLS)[number];
@@ -23,7 +24,7 @@ export type Bar = z.infer<typeof barSchema>;
 export const chartSchema = z.object({
   /** Where the prices came from, or null when they're made up for the public site. */
   source: z.string().nullable(),
-  /** True when live prices are asked for every few seconds, instead of sent as they change. */
+  /** True when live prices come from the visitor's own source, which any US share can be asked of. */
   asked: z.boolean().optional(),
   /** How long each bar covers. Null means a day. */
   minutes: z.number().nullable(),
@@ -41,8 +42,11 @@ export const symbolSchema = z.string().regex(/^[A-Z]{1,6}(\.[A-Z]{1,2})?$/);
 export const isSample = (symbol: string): symbol is PriceSymbol =>
   SYMBOLS.some((each) => each === symbol);
 
+/** Anything with a live price: a US share, a fund or a coin. */
+export const pricedSchema = z.union([symbolSchema, z.enum(COINS)]);
+
 export const quoteSchema = z.object({
-  symbol: symbolSchema,
+  symbol: pricedSchema,
   last: z.number().nullable(),
   lastAt: z.number().nullable(),
   bid: z.number().nullable(),

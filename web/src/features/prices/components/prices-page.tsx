@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Group,
+  Paper,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -34,6 +35,7 @@ import {
   symbolSchema,
   time,
 } from "../lib/chart-data";
+import { COIN_NAMES, COINS } from "../lib/coins";
 import { sourceName } from "../lib/connection";
 import { pathThrough, scaleFor } from "../lib/scale";
 import { MOST_QUOTES, type Share } from "../lib/shares";
@@ -116,6 +118,41 @@ function SymbolCard({
   );
 }
 
+/** Coins trade all day and night, so theirs are live when no share's is. They have no charts yet. */
+function CoinCards({ live }: { live: LivePrices }) {
+  const known = COINS.flatMap((coin) => {
+    const quote = live.prices[coin]?.quote;
+    return quote?.last ? [{ coin, ...quote, last: quote.last }] : [];
+  });
+  // The source may not have these for every account
+  if (!known.length) return null;
+  return (
+    <SimpleGrid className="arrive" cols={2} spacing={{ base: "sm", sm: "lg" }}>
+      {known.map(({ coin, last, lastAt, before }) => (
+        <Paper
+          aria-label={COIN_NAMES[coin]}
+          className="gloss-card"
+          component="section"
+          key={coin}
+          p="md"
+          radius="lg"
+        >
+          <Text fw={700}>{COIN_NAMES[coin]}</Text>
+          <Text className={classes.price} fw={700}>
+            {dollars(last)}
+          </Text>
+          {before ? <Change from={before} since="since the last close" to={last} /> : null}
+          {lastAt ? (
+            <Text c="dimmed" size="xs">
+              Last price {day(lastAt)}, {time(lastAt)} in New York
+            </Text>
+          ) : null}
+        </Paper>
+      ))}
+    </SimpleGrid>
+  );
+}
+
 /** Its light pulses while prices are moving, and stays still when the market is quiet. */
 function LiveBadge({ live: { status, moving } }: { live: LivePrices }) {
   const { color, text } = {
@@ -169,7 +206,12 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
   const sent = useLivePrices(wanted && !asks);
   const watchlist = useWatchlist(wanted && asks);
   // What's on the page, starting with what has to be there
-  const shown = new Set<string>([...SYMBOLS, symbol, ...watchlist.all.map((each) => each.symbol)]);
+  const shown = new Set<string>([
+    ...SYMBOLS,
+    symbol,
+    ...COINS,
+    ...watchlist.all.map((each) => each.symbol),
+  ]);
   const askedPrices = useAskedPrices(wanted && asks, [...shown].slice(0, MOST_QUOTES).join(","));
   const { live, tryAgain } = asks ? askedPrices : sent;
 
@@ -247,6 +289,7 @@ export function PricesPage({ connect = null }: { connect?: string | null }) {
                   />
                 ))}
               </SimpleGrid>
+              <CoinCards live={live} />
 
               <ChartPanel
                 // Another share starts from its latest prices

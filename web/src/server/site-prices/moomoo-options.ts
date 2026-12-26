@@ -98,6 +98,11 @@ const contractOf = (listed: Listed, found: Snapshot | undefined): Contract => ({
   id: listed.code,
   kind: listed.option_type === "CALL" ? "call" : "put",
   strike: listed.strike_price,
+  ...patchOf(found),
+});
+
+/** The parts of a contract that change. */
+export const patchOf = (found: Snapshot | undefined) => ({
   bid: found?.bid_price || null,
   ask: found?.ask_price || null,
   volatility: found?.option_implied_volatility ? found.option_implied_volatility / 100 : null,

@@ -8,6 +8,7 @@ import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react
 import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
 import { useTicker } from "../hooks/use-ticker";
 import { dollars, percent } from "../lib/chart-data";
+import { COIN_NAMES, isCoin } from "../lib/coins";
 import type { Tick } from "../lib/ticker";
 import classes from "./price-ticker.module.css";
 
@@ -25,7 +26,7 @@ const Item = memo(function Item({ symbol, price, before }: Tick) {
   return (
     <li className={classes.item}>
       <span className={classes.symbol} translate="no">
-        {symbol}
+        {isCoin(symbol) ? COIN_NAMES[symbol] : symbol}
       </span>
       {/* A new price is a new element, so it moves in each time */}
       <span className={classes.price} data-went={seen.went} key={price}>
@@ -66,7 +67,7 @@ function Track({ ticks, still }: { ticks: Tick[]; still: boolean }) {
         // The rest only keep the loop unbroken
         <ul
           aria-hidden={copy > 0 || undefined}
-          aria-label={copy ? undefined : "Share prices, with the change since the last close"}
+          aria-label={copy ? undefined : "Prices, with the change since the last close"}
           className={classes.list}
           key={copy}
         >

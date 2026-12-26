@@ -14,3 +14,7 @@ export type Watchlist = z.infer<typeof watchlistSchema>;
 
 /** The most live prices to ask for at once. */
 export const MOST_QUOTES = 200;
+/** The most to follow on one connection. The bar, a page and the monitors share one. */
+export const MOST_FOLLOWED = 300;
+/** The most option contracts beside them. */
+export const MOST_CONTRACTS = 60;

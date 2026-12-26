@@ -1,10 +1,9 @@
 import { symbolSchema } from "@/features/prices/lib/chart-data";
 import { z } from "zod";
 
-const contractSchema = z.object({
+/** What changes about a contract while it's traded. */
+export const contractPriceSchema = z.object({
   id: z.string(),
-  kind: z.enum(["call", "put"]),
-  strike: z.number(),
   /** Null when nobody is offering a price. */
   bid: z.number().nullable(),
   ask: z.number().nullable(),
@@ -13,6 +12,12 @@ const contractSchema = z.object({
   volume: z.number().nullable(),
   /** Contracts still open. */
   open: z.number().nullable(),
+});
+export type ContractPrice = z.infer<typeof contractPriceSchema>;
+
+const contractSchema = contractPriceSchema.extend({
+  kind: z.enum(["call", "put"]),
+  strike: z.number(),
 });
 export type Contract = z.infer<typeof contractSchema>;
 

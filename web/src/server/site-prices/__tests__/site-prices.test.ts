@@ -9,6 +9,7 @@ import { GET as getQuotes } from "@/app/api/prices/quotes/route";
 import { GET as getCandles } from "@/app/api/prices/candles/route";
 import { GET as getChart } from "@/app/api/prices/route";
 import { GET as getSearch } from "@/app/api/prices/search/route";
+import { GET as getStream } from "@/app/api/prices/stream/route";
 import { GET as getWatchlists } from "@/app/api/prices/watchlists/route";
 import { makeTables, SECRET, testDatabase } from "@/server/accounts/__tests__/test-database";
 import { priceConnection } from "@/server/site-prices";
@@ -241,8 +242,8 @@ describe("who sees real prices on the live site", () => {
       const drawn = await getCandles(ask("/api/prices/candles?symbol=QQQ&size=1"));
       expect((await drawn.json()).source, name).toBeNull();
       expect((await quotes()).status, name).toBe(expected);
-      for (const route of [getWatchlists, getSearch, getOptions]) {
-        expect((await read(route, "symbol=QQQ&text=a")).status, name).toBe(expected);
+      for (const route of [getWatchlists, getSearch, getOptions, getStream]) {
+        expect((await read(route, "symbol=QQQ&text=a&symbols=QQQ")).status, name).toBe(expected);
       }
     }
     cookie = "";
@@ -275,6 +276,79 @@ describe("who sees real prices on the live site", () => {
     expect((await quotes()).status).toBe(404);
     vi.stubEnv("SIGN_IN_DATABASE_URL", database.database);
     expect(moomoo.asked).toHaveLength(0);
+  });
+});
+
+describe("prices sent as they change", () => {
+  /** Reads one event at a time. */
+  const events = (answer: Response) => {
+    const reader = answer.body!.pipeThrough(new TextDecoderStream()).getReader();
+    return async () => {
+      const { value = "", done } = await reader.read();
+      const [, event, data] = /^event: (\w+)\ndata: (.*)\n\n$/.exec(value) ?? [];
+      return done ? null : { event, data: JSON.parse(data) };
+    };
+  };
+
+  it("sends moomoo's pushes on to the admin who connected it, and hangs up with the page", async () => {
+    const sockets: FakeSocket[] = [];
+    class FakeSocket extends EventTarget {
+      sent: string[] = [];
+      close = vi.fn();
+      constructor(public address: string) {
+        super();
+        sockets.push(this);
+        setTimeout(() => this.dispatchEvent(new Event("open")));
+      }
+      send = (text: string) => this.sent.push(text);
+    }
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const push = (content: object) =>
+      sockets[0].dispatchEvent(new MessageEvent("message", { data: JSON.stringify(content) }));
+    await connected();
+    const page = new AbortController();
+    const asked = new Request(`${SITE}/api/prices/stream?symbols=QQQ,SPY`, {
+      headers: { host: HOST },
+      signal: page.signal,
+    });
+    const answer = await getStream(asked);
+    expect(answer.headers.get("content-type")).toBe("text/event-stream");
+    expect(answer.headers.get("cache-control")).toMatch(/no-store/);
+    const next = events(answer);
+    const first = await next();
+    expect(first?.event).toBe("news");
+    expect(first?.data.quotes).toHaveLength(2);
+    await vi.waitFor(() => expect(sockets[0]?.sent).toHaveLength(1));
+    // Only ever a sign-in with the reading permission
+    expect(JSON.parse(sockets[0].sent[0])).toMatchObject({ action: "auth" });
+    push({ session_id: "1" });
+    expect(JSON.parse(sockets[0].sent[1])).toEqual({
+      action: "subscribe",
+      quote: ["US.QQQ", "US.SPY"],
+    });
+    push({
+      type: "QUOTE",
+      symbol: "US.QQQ",
+      data: { data_time_ms: Date.parse("2026-01-08T15:00:21Z"), last_price: 102.25 },
+    });
+    const second = await next();
+    expect(second?.data.quotes).toMatchObject([{ symbol: "QQQ", last: 102.25, bid: 101.4 }]);
+    page.abort();
+    expect(await next()).toBeNull();
+    expect(sockets[0].close).toHaveBeenCalled();
+  });
+
+  it("says why when moomoo refuses, and refuses what can't be followed", async () => {
+    await connected();
+    moomoo.snapshot = { ret_code: -9 };
+    const next = events(await getStream(ask("/api/prices/stream?symbols=QQQ")));
+    const said = await next();
+    expect(said?.event).toBe("stopped");
+    expect(said?.data.problem).toMatch(/can’t see these prices/);
+    expect(await next()).toBeNull();
+    for (const query of ["", "symbols=qqq", "symbols=QQQ&contracts=../account"]) {
+      expect((await getStream(ask(`/api/prices/stream?${query}`))).status, query).toBe(400);
+    }
   });
 });
 

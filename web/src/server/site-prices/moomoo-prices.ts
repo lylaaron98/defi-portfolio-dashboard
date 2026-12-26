@@ -12,11 +12,12 @@ import {
   time,
 } from "@/features/prices/lib/chart-data";
 import { z } from "zod";
-import type { SitePrices } from ".";
+import type { News, SitePrices } from ".";
 import { type MoomooClient, readable } from "./moomoo-client";
 import { search, watchlist, watchlists } from "./moomoo-lists";
-import { options } from "./moomoo-options";
-import { quoteOf, snapshots } from "./moomoo-snapshot";
+import { options, patchOf } from "./moomoo-options";
+import { pushed } from "./moomoo-push";
+import { codeOf, quoteOf, snapshots } from "./moomoo-snapshot";
 import { PriceProblem } from "./price-problem";
 
 const PAGE = 370;
@@ -140,12 +141,28 @@ export class Moomoo implements SitePrices {
 
   /** One for each share asked for. moomoo leaves out any it has no price for, so those are empty. */
   async quotes(symbols: string[]): Promise<Quote[]> {
-    const found = await snapshots(
-      this.client,
-      symbols.map((symbol) => `US.${symbol}`),
-    );
+    const found = await snapshots(this.client, symbols.map(codeOf));
     if (!found.size) throw new PriceProblem("moomoo has no live prices for these shares.");
-    return symbols.map((symbol) => quoteOf(symbol, found.get(`US.${symbol}`)));
+    return symbols.map((symbol) => quoteOf(symbol, found.get(codeOf(symbol))));
+  }
+
+  /** The first answer has a quote for every share, like `quotes`. Later ones have what changed. */
+  async *follow(symbols: string[], contracts: string[], signal: AbortSignal): AsyncGenerator<News> {
+    const symbolOf = new Map(symbols.map((symbol) => [codeOf(symbol), symbol]));
+    let first = true;
+    const wanted = { prices: [...symbolOf.keys()], books: contracts };
+    for await (const found of pushed(this.client, wanted, signal)) {
+      if (first && !found.size) throw new PriceProblem("moomoo has no live prices for these.");
+      const codes = first ? wanted.prices : [...found.keys()].filter((code) => symbolOf.has(code));
+      yield {
+        quotes: codes.map((code) => quoteOf(symbolOf.get(code)!, found.get(code))),
+        contracts: contracts.flatMap((id) => {
+          const latest = found.get(id);
+          return latest ? { id, ...patchOf(latest) } : [];
+        }),
+      };
+      first = false;
+    }
   }
 
   watchlists = () => watchlists(this.client);

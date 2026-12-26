@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Quote } from "../lib/chart-data";
+import { canStream, join } from "../lib/price-stream";
 import { follow, sharedQuotes } from "../lib/shared-quotes";
 import { STARTING, withQuotes } from "./use-live-prices";
 
-/** How long to wait between asking. */
+/** How long to wait between asking, when prices can't be sent as they change. */
 const SOON = 3_000;
 /** When nothing has changed for a while, such as at night, asking often is a waste. */
 const LATER = 30_000;
 const SETTLED = 5 * 60_000;
 
 /**
- * Asks for the latest prices of `symbols`, written with commas between, every few seconds while `wanted`, and only while the page can be seen.
+ * The latest prices of `symbols`, written with commas between, while `wanted` and only while the page can be
+ * seen. They're sent as they change where that works, and otherwise asked for every few seconds.
  * After two failures in a row every live price is dropped, so an old one is never left looking
  * current, and the owner decides when to start again.
  */
@@ -20,7 +23,8 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
   useEffect(() => {
     if (!wanted) return;
     const asked = symbols.split(",");
-    const leave = follow(asked);
+    const stopSharing = follow(asked);
+    let leave: (() => void) | undefined;
     let over = false;
     let asking = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -28,28 +32,49 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
     let last = "";
     let changedAt = Date.now();
 
+    const stop = (problem: string) => {
+      setLive({ status: "stopped", problem, prices: {} });
+      over = true;
+    };
+    const show = (quotes: Quote[]) => setLive(({ prices }) => withQuotes(prices, quotes));
+
+    const start = () => {
+      if (leave) return;
+      if (!canStream()) return void next();
+      leave = join({
+        symbols: asked,
+        onNews: ({ quotes }) => show(quotes),
+        onEnd: (why) => {
+          leave = undefined;
+          if (over) return;
+          if (typeof why === "object") return stop(why.problem);
+          changedAt = why === "quiet" ? 0 : Date.now();
+          last = "";
+          void next();
+        },
+      });
+    };
+
     const next = async () => {
-      if (over || asking || document.hidden) return;
+      if (over || asking || leave || document.hidden) return;
       asking = true;
       clearTimeout(timer);
       try {
         const quotes = await sharedQuotes(asked);
-        if (over) return;
+        if (over || leave) return;
         failures = 0;
-        if (JSON.stringify(quotes) !== last) {
-          last = JSON.stringify(quotes);
-          changedAt = Date.now();
-        }
-        setLive(({ prices }) => withQuotes(prices, quotes));
+        const latest = JSON.stringify(quotes);
+        const changed = latest !== last && last !== "";
+        if (changed) changedAt = Date.now();
+        last = latest;
+        show(quotes);
+        if (changed && canStream() && !document.hidden) return start();
       } catch (error) {
-        if (over) return;
+        if (over || leave) return;
         if (++failures > 1) {
           // Errors from the browser itself don't say anything useful
           const known = error instanceof Error && error.constructor === Error;
-          const problem = known ? error.message : "The site stopped answering.";
-          setLive({ status: "stopped", problem, prices: {} });
-          over = true;
-          return;
+          return stop(known ? error.message : "The site stopped answering.");
         }
       } finally {
         asking = false;
@@ -60,6 +85,8 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
     const seen = () => {
       if (document.hidden) {
         clearTimeout(timer);
+        leave?.();
+        leave = undefined;
         return;
       }
       if (over) return;
@@ -75,13 +102,14 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
         ),
       }));
       changedAt = Date.now();
-      void next();
+      start();
     };
     document.addEventListener("visibilitychange", seen);
-    void next();
+    if (!document.hidden) start();
     return () => {
       over = true;
-      leave();
+      leave?.();
+      stopSharing();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", seen);
     };
