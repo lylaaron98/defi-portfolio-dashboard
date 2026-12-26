@@ -17,9 +17,11 @@ import { CollectorPanel } from "./collector-panel";
 import { FeedPanel } from "./feed-panel";
 import { FollowingPanel } from "./following-panel";
 import { CoveragePanel } from "./sources-panel";
+import { WatchPanel } from "./watch-panel";
 
 const NEXT = 4;
 const NOBODY: Account[] = [];
+const DECISION = "Interest rate decision";
 
 /** How often to look again. The live site asks each publisher less often than that. */
 const EVERY = 15_000;
@@ -37,6 +39,10 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
   const events = news.calendar.filter((event) => topic === "All" || event.topic === topic);
   const real = source !== null;
   const followed = following.use();
+  // The samples' dates are made up, and these channels are real
+  const decision = real
+    ? news.calendar.find(({ day, title }) => title === DECISION && day >= news.today)
+    : undefined;
   const { posts, listening } = useBluesky(real ? followed : NOBODY);
   const releases = useMemo(
     () => [...posts, ...news.releases].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
@@ -114,6 +120,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
               <CalendarPanel events={events} real={real} today={news.today} />
             </>
           ),
+          watch: <WatchPanel decision={decision?.day} />,
           sources: (
             <>
               {real ? <FollowingPanel accounts={followed} listening={listening} /> : null}

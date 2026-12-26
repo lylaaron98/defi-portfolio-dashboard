@@ -41,6 +41,7 @@ export const TABS = {
   [ROUTES.NEWS]: [
     { id: "latest", label: "Feed" },
     { id: "calendar", label: "Calendar" },
+    { id: "watch", label: "Watch" },
     { id: "sources", label: "Sources" },
   ],
   [ROUTES.PORTFOLIO]: [

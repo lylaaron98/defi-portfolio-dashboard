@@ -14,9 +14,27 @@ The page measures the real wait for each. It adds up two things: how long the pu
 long until the next check. This is fast for a person, but professional services are faster, so prices
 have usually moved by the time an alert arrives.
 
-The page has three tabs. Feed shows everything in one list, newest first, with a search. You can pick only official news
+The page has four tabs. Feed shows everything in one list, newest first, with a search. You can pick only official news
 or only news sites. Pause holds new items back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
-York's time or your device's. Sources shows when each publisher was last checked and, on your computer, the wait.
+York's time or your device's. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
+
+## Repeats
+
+When two publishers have the same story within 12 hours, it shows once, with **Also from** under it. Open that to see each headline,
+its link and how much earlier or later it came. The first publisher leads. A post never leads when a publisher has the story too.
+
+This compares words, amounts, share symbols and times, with no AI. When it isn't sure it shows both, so some repeats stay. It can
+also be wrong, which is why every headline in a group stays readable. One publisher's own headlines are never put together.
+
+## Watch
+
+Bloomberg Television, Yahoo Finance, CNA, Al Jazeera English, DW News and the Federal Reserve's press conferences, in YouTube's own
+player. It's free and needs no account.
+
+- YouTube is asked for nothing until you press play. After that it sees what you watch. Nothing is recorded here.
+- The page can't tell whether a channel is live. If YouTube says the video is unavailable, the channel isn't live, or only
+  plays on YouTube itself. **Open on YouTube** goes there.
+- It stops when you open another tab of the page.
 
 ## News sites
 
@@ -131,6 +149,11 @@ server remembers it.
 - News sites are in `site-news/news-sites.ts` and in the engine's `adapters/headline_feeds`. A test checks that the two match.
 - Bluesky is all in `web/src/features/news/lib`: `following.ts` keeps the list and `bluesky.ts` listens to its
   [Jetstream](https://bsky.network/docs/jetstream/).
+- Repeats are found in `web/src/features/news/lib/stories.ts`, in the browser. Nothing about them is stored.
+- Channels are in `lib/channels.ts`. Open `https://www.youtube.com/channel/` and the id to check whose it is before adding one.
+  YouTube doesn't document the address that plays whatever a channel has live, so it could stop working.
+- YouTube's [rules](https://developers.google.com/youtube/terms/required-minimum-functionality) want the player at least 200 by 200
+  pixels with nothing over it, and to be told which site is asking. Don't tighten the page's `Referrer-Policy`.
 - Headlines are kept for a week in `headlines.sqlite` in the data folder, and their pages aren't kept. They come all day, so in the
   main database they'd keep a hosted one awake.
 - `/news/live` on the engine's server tells an open page when something new is stored. The page then asks for everything again.
