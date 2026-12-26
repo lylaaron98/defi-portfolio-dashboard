@@ -515,7 +515,7 @@ describe("prices", () => {
       source: "moomoo",
       asked: true,
       minutes: 5,
-      bars: [[at("2026-01-07T14:30:00Z"), 99, 102, 98, 100]],
+      bars: [[at("2026-01-07T14:30:00Z"), 99, 102, 98, 100, null]],
       more: true,
     });
     expect(Object.fromEntries(moomoo.asked[0].query)).toMatchObject({
@@ -529,6 +529,17 @@ describe("prices", () => {
       more: false,
     });
     expect((await candles("size=day")).status).toBe(503);
+  });
+
+  it("says how much traded, in shares", async () => {
+    await open();
+    const traded = { ...bar("2026-01-07T14:30:00Z", 100), volume: 12345 };
+    moomoo.history = () => {
+      const found = bars([traded, bar("2026-01-07T14:35:00Z", 101)]);
+      return { ...found, data: { ...found.data, volume_precision: 1 } };
+    };
+    const { content } = await candles("size=5");
+    expect(content.bars.map((each: number[]) => each[5])).toEqual([1234.5, null]);
   });
 
   it("moves bars named after their end back to their start", async () => {

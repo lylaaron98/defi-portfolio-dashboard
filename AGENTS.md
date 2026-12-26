@@ -143,6 +143,8 @@ means samples. Every route that gives out real prices must ask one of them first
 
 The candle chart is `candle-chart.tsx` in `web/src/features/prices/components`, drawn with TradingView's Lightweight Charts.
 Use it for any chart that needs candles or zooming, and keep the credit and link under it, which its licence asks for.
+Its strategies are textbook rules to look at: never add the owner's own, a profit figure or an order to them, and never mark
+a candle that's still growing.
 
 ## Figures on the other pages
 

@@ -1,5 +1,6 @@
 """Stored prices made ready to draw. SYNTHETIC prices only."""
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -166,3 +167,13 @@ def test_candles_stop_before_the_time_asked_for(two_days: psycopg.Connection) ->
 def test_only_short_candles_include_early_and_late_trading(two_days: psycopg.Connection) -> None:
     counts = {size: len(candles(two_days, size).bars) for size in CANDLES}
     assert counts == {"1": 9, "5": 8, "30": 4, "day": 2}
+
+
+def test_volume_is_added_up_unless_a_minute_leaves_it_out(database: psycopg.Connection) -> None:
+    prices = [minute(f"2028-01-03 {at}", 100) for at in ("09:30", "09:31", "09:35", "09:36")]
+    traded = [Decimal(7), Decimal(5), Decimal(3), None]
+    save_prices(
+        database, [replace(price, volume=each) for price, each in zip(prices, traded, strict=True)]
+    )
+    assert [bar.volume for bar in candles(database, "1").bars] == traded
+    assert [bar.volume for bar in candles(database, "5").bars] == [12, None]

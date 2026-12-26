@@ -52,8 +52,11 @@ const historySchema = z.object({
         high: z.number(),
         low: z.number(),
         close: z.number(),
+        volume: z.number().nullish(),
       }),
     ),
+    /** Volumes are this many powers of ten too large. */
+    volume_precision: z.number().nullish(),
     next_time: z.number().nullish(),
   }),
   pagination: z.object({ has_more: z.boolean(), next_page_token: z.string().nullish() }).nullish(),
@@ -125,7 +128,7 @@ export class Moomoo implements SitePrices {
     const bars = (daily ? endedDays(found, now) : found)
       .map((bar): Bar => {
         const starts = daily ? lateMorning(bar.date) : at(bar) - late;
-        return [starts, bar.open, bar.high, bar.low, bar.close];
+        return [starts, bar.open, bar.high, bar.low, bar.close, bar.volume ?? null];
       })
       .filter(([starts]) => starts < end && (daily || starts + length <= now));
     // Going back ends with an empty answer. With nothing at all, there's no chart to show
@@ -175,7 +178,12 @@ export class Moomoo implements SitePrices {
         `/api/v1.0/quote/US.${symbol}/history-kline?${new URLSearchParams({ ...asked, ...next })}`,
       );
       const { data, pagination } = readable(historySchema, content);
-      found = [...data.kline_list, ...found];
+      const scale = 10 ** (data.volume_precision ?? 0);
+      const list = data.kline_list.map((bar) => ({
+        ...bar,
+        volume: typeof bar.volume === "number" ? bar.volume / scale : null,
+      }));
+      found = [...list, ...found];
       const enough =
         until === "day"
           ? found[0]?.date !== found[found.length - 1]?.date

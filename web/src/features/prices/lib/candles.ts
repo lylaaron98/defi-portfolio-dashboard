@@ -50,8 +50,8 @@ export const stretchSchema = z.object({
 });
 export type Stretch = z.infer<typeof stretchSchema>;
 
-const HOUR = 3600;
-const DAY = 86_400;
+export const HOUR = 3600;
+export const DAY = 86_400;
 const offsets = new Map<number, number>();
 
 /**
@@ -77,12 +77,18 @@ export interface Candle {
   high: number;
   low: number;
   close: number;
+  /** How much traded, or null when any part of it isn't known. */
+  volume: number | null;
 }
 
-const OPENS = 9.5 * HOUR;
+export const OPENS = 9.5 * HOUR;
+
+/** How long a candle lasts, in seconds. */
+export const lengthOf = (size: Size) =>
+  size === "1w" ? 7 * DAY : size === "1d" ? DAY : SIZES[size].minutes * 60;
 
 /** When the candle a bar belongs to starts. They're counted from 09:30, so none crosses the open. */
-function startOf(at: number, size: Size) {
+export function startOf(at: number, size: Size) {
   const clock = newYorkClock(at);
   const today = Math.floor(clock / DAY);
   const { minutes } = SIZES[size];
@@ -98,15 +104,16 @@ function startOf(at: number, size: Size) {
 /** Joins bars, oldest first, into candles of one length. The latest can still be unfinished. */
 export function candles(bars: Bar[], size: Size): Candle[] {
   const found: Candle[] = [];
-  for (const [at, open, high, low, close] of bars) {
+  for (const [at, open, high, low, close, volume = null] of bars) {
     const start = startOf(at, size);
     const last = found[found.length - 1];
     if (last?.time === start) {
       last.high = Math.max(last.high, high);
       last.low = Math.min(last.low, low);
       last.close = close;
+      last.volume = last.volume === null || volume === null ? null : last.volume + volume;
     } else {
-      found.push({ time: start, open, high, low, close });
+      found.push({ time: start, open, high, low, close, volume });
     }
   }
   return found;
@@ -149,13 +156,4 @@ export function firstOf(all: Candle[], range: Range) {
   const last = all[all.length - 1].time;
   const from = range === "1d" ? Math.floor(last / DAY) * DAY : last - LENGTHS[range] + 1;
   return all.findIndex((each) => each.time >= from);
-}
-
-/** The average of the last `count` closes at each candle, or null until there are that many. */
-export function averages(all: Pick<Candle, "close">[], count: number): (number | null)[] {
-  let sum = 0;
-  return all.map(({ close }, index) => {
-    sum += close - (index >= count ? all[index - count].close : 0);
-    return index >= count - 1 ? sum / count : null;
-  });
 }
