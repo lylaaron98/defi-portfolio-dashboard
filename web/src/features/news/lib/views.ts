@@ -5,6 +5,7 @@ import type { Release } from "./types";
 /** Someone whose posts are read: an outlet, someone this person follows, or both. */
 export interface Writer extends Account {
   desk?: Desk;
+  money?: boolean;
   followed?: boolean;
 }
 
@@ -31,7 +32,8 @@ export function isFrom(
 export function writersOf(outlets: Outlet[], followed: Account[]): Writer[] {
   const all = new Map<string, Writer>(outlets.map((each) => [each.did, each]));
   for (const each of followed) {
-    all.set(each.did, { ...each, desk: all.get(each.did)?.desk, followed: true });
+    const { desk, money } = all.get(each.did) ?? {};
+    all.set(each.did, { ...each, desk, money, followed: true });
   }
   return [...all.values()];
 }

@@ -149,6 +149,9 @@ send either through the site. The outlets in `outlets.ts` are on for everyone. W
 in their browser: never send it to the site or the engine. Never store a post, use one in a rule, test or alert, or show one
 without "Not confirmed". See `docs/news.md`.
 
+Outlets' posts only show when `lib/money.ts` in `web/src/features/news` takes them for financial news, unless someone switches that off.
+It uses no AI. After changing its words, read a few hundred real posts it shows and hides, and update the figures in `docs/news.md`.
+
 Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or
 hide a headline that's in a group. Older posts load as someone scrolls, and none may show until everyone's posts reach back that far. Live video plays only in YouTube's own player, after someone presses play. Never cover, record or
 fetch it another way.
