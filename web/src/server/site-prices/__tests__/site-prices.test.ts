@@ -966,6 +966,12 @@ describe("earnings dates", () => {
     ]);
   });
 
+  it("leaves out a name in Chinese, and keeps the symbol", async () => {
+    await open([listed("US.QQQ", "2026-01-09", { name: "示例公司" })]);
+    const { content } = await read(getEarnings, "month=2026-01");
+    expect(content.events[0]).toMatchObject({ title: "QQQ earnings", about: "Q4 2025" });
+  });
+
   it.each(["", "2026-13", "2025-12", "2026-09"])("refuses a month like %j", async (month) => {
     await open([]);
     expect((await read(getEarnings, `month=${month}`)).status).toBe(400);

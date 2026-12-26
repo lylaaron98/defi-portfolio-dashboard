@@ -36,6 +36,7 @@ York's time or your device's. See below. Watch plays live channels. Sources show
   corrects itself where the publisher's own timetable is on, which is the Bureau of Labor Statistics once `NEWS_CONTACT` is set.
 - Earnings need moomoo connected in Settings, with the same permission to read prices only. Only the admin who connected it sees
   them, and they aren't stored. moomoo says before or after the market, and no exact time.
+  It sends some names in Chinese. Those show the symbol alone.
 - Something without an exact time stays on New York's day when you pick **My time**. A company that reports after the US close does so
   the next morning in Asia.
 

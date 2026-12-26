@@ -70,11 +70,13 @@ async function between(client: MoomooClient, from: number, to: number): Promise<
     const symbol = symbolSchema.safeParse(each?.code.slice(3)).data;
     if (!each || !symbol) continue;
     const day = each.earnings_date;
+    // The rest of the page is in English, and the symbol already says which company it is
+    const name = /\p{Script=Han}/u.test(each.name ?? "") ? null : each.name;
     const quarter = /^(\d{4})Q([1-4])$/.exec(each.period_text ?? "");
     found.set(`${symbol}-${day}`, {
       id: `earnings-${symbol}-${day}`,
       title: `${symbol} earnings`,
-      about: [each.name, quarter && `Q${quarter[2]} ${quarter[1]}`].filter(Boolean).join(", "),
+      about: [name, quarter && `Q${quarter[2]} ${quarter[1]}`].filter(Boolean).join(", "),
       topic: "Earnings",
       day,
       time: null,
