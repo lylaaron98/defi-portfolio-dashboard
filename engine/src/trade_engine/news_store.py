@@ -16,6 +16,10 @@ from trade_engine.news import Kind, NewsItem
 _STEADY = timedelta(minutes=11)
 
 
+def is_steady(seen_at: datetime, checked_before: datetime | None) -> bool:
+    return checked_before is not None and seen_at - checked_before <= _STEADY
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Seen:
     """A piece of news as stored. No trading rule may use it before `seen_at`."""
@@ -27,7 +31,7 @@ class Seen:
 
     @property
     def steady(self) -> bool:
-        return self.checked_before is not None and self.seen_at - self.checked_before <= _STEADY
+        return is_steady(self.seen_at, self.checked_before)
 
 
 @dataclass(frozen=True, slots=True)

@@ -4,8 +4,9 @@
  * this server's memory, and never stored.
  */
 import type { CalendarEvent, Check, News, Release } from "@/features/news/lib/types";
-import { inNewYork } from "@/features/news/lib/new-york";
+import { inNewYork, momentOf } from "@/features/news/lib/new-york";
 import { readFeed } from "./feed";
+import { newsSites } from "./news-sites";
 import { type Feed, type Publisher, PUBLISHERS } from "./publishers";
 
 const DAY = 86_400_000;
@@ -92,29 +93,28 @@ function read<Item>(answer: Kept, how: (text: string) => Item[]) {
   }
 }
 
-interface Dated {
-  at: number;
-  release: Release;
-}
+type Dated = Release & { at: number };
 
-const releasesIn = (feed: Feed, publisher: string) => (text: string) =>
-  readFeed(text).map((entry): Dated => {
-    const stamped = inNewYork(entry.at);
-    const early = feed.out !== undefined && stamped.time < feed.out;
-    return {
-      at: entry.at,
-      release: {
-        id: `${publisher}/${entry.id}`,
+const releasesIn =
+  (feed: Feed, { name, kind }: Publisher) =>
+  (text: string) =>
+    readFeed(text, kind === "site").map((entry): Dated => {
+      const stamped = inNewYork(entry.at);
+      const early = feed.out !== undefined && stamped.time < feed.out;
+      const at = early && feed.out ? momentOf(stamped.day, feed.out) : entry.at;
+      return {
+        id: `${name}/${entry.id}`,
+        kind,
         topic: feed.topic,
         title: entry.title,
-        summary: entry.summary,
-        publisher,
+        summary: kind === "site" ? "" : entry.summary,
+        publisher: name,
         link: entry.link,
+        at,
         day: stamped.day,
-        published: early && feed.out ? feed.out : stamped.time,
-      },
-    };
-  });
+        published: inNewYork(at).time,
+      };
+    });
 
 interface Told {
   check: Check;
@@ -131,7 +131,7 @@ async function askPublisher(publisher: Publisher): Promise<Told> {
     Promise.all(feeds.map(({ address }) => latest(address, publisher))),
     timetable ? latest(timetable.address, publisher, DAY / 2) : null,
   ]);
-  const found = answers.map((answer, at) => read(answer, releasesIn(feeds[at], name)));
+  const found = answers.map((answer, at) => read(answer, releasesIn(feeds[at], publisher)));
   const due = timetable && dates ? read(dates, timetable.read) : null;
   const checks = answers.map(({ checkedAt }) => checkedAt);
   // The oldest, so the page never claims to be fresher than it is
@@ -147,19 +147,22 @@ async function askPublisher(publisher: Publisher): Promise<Told> {
   };
 }
 
-export async function siteNews(): Promise<News> {
-  const told = await Promise.all(PUBLISHERS.map(askPublisher));
+/** `admin` adds the news sites the owner turned on. */
+export async function siteNews(admin: boolean): Promise<News> {
+  const sites = admin ? newsSites() : [];
+  const told = await Promise.all([...PUBLISHERS, ...sites].map(askPublisher));
   const now = Date.now();
   const today = inNewYork(now);
   const last = inNewYork(now + DUE_SOON).day;
   const moment = ({ day, time }: { day: string; time: string }) => `${day} ${time}`;
   return {
     today: today.day,
+    now,
+    sitesOff: admin && !sites.length,
     releases: told
       .flatMap(({ releases }) => releases)
       .filter(({ at }) => at > now - RECENT)
-      .map(({ release }) => release)
-      .sort((a, b) => `${b.day} ${b.published}`.localeCompare(`${a.day} ${a.published}`)),
+      .sort((a, b) => b.at - a.at),
     calendar: told
       .flatMap(({ due }) => due)
       .filter((event) => moment(event) > moment(today) && event.day <= last)

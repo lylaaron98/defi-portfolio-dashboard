@@ -1,5 +1,5 @@
 /** Turns the engine's answer into what the News page shows. */
-import { shortDay } from "@/lib/format";
+import { shortDay, weekday } from "@/lib/format";
 import { z } from "zod";
 import { inNewYork } from "./new-york";
 import { type News, TOPICS } from "./types";
@@ -15,6 +15,18 @@ export const newsSchema = z.object({
       title: z.string(),
       summary: z.string(),
       // A link of any other kind could run code when it's clicked
+      link: z.url({ protocol: /^https$/ }),
+      publishedAt: moment,
+      seenAt: moment,
+      steady: z.boolean(),
+    }),
+  ),
+  headlines: z.array(
+    z.object({
+      id: z.string(),
+      publisher: z.string(),
+      official: z.boolean(),
+      title: z.string(),
       link: z.url({ protocol: /^https$/ }),
       publishedAt: moment,
       seenAt: moment,
@@ -52,27 +64,58 @@ export function howLong(seconds: number): string {
   return minutes < 120 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`;
 }
 
+/** Such as "4 min ago", or the day once it's a day old. */
+export function howLongAgo(gone: number, day: string): string {
+  const minutes = Math.floor(gone / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} h ago` : weekday(day);
+}
+
+type Stored = Pick<
+  z.infer<typeof newsSchema>["items"][number],
+  "publishedAt" | "seenAt" | "steady"
+>;
+
+function times({ publishedAt, seenAt, steady }: Stored) {
+  const [out, seen] = [inNewYork(publishedAt), inNewYork(seenAt)];
+  const at = Date.parse(publishedAt);
+  return {
+    at,
+    day: out.day,
+    published: out.time,
+    seen: seen.day === out.day ? seen.time : `${shortDay(seen.day)}, ${seen.time}`,
+    delay: steady ? howLong((Date.parse(seenAt) - at) / 1000) : undefined,
+  };
+}
+
 export function realNews(answer: z.infer<typeof newsSchema>, now: Date): News {
   const names = new Map(answer.sources.map(({ name, publisher }) => [name, publisher]));
   const speeds = new Map(answer.speeds.map((speed) => [speed.source, speed]));
+  const releases = answer.items.map((item) => ({
+    id: item.id,
+    kind: "official" as const,
+    topic: item.topic,
+    title: item.title,
+    summary: item.summary,
+    publisher: names.get(item.source) ?? item.source,
+    link: item.link,
+    ...times(item),
+  }));
+  const headlines = answer.headlines.map((item) => ({
+    id: item.id,
+    kind: item.official ? ("official" as const) : ("site" as const),
+    title: item.title,
+    summary: "",
+    publisher: item.publisher,
+    link: item.link,
+    ...times(item),
+  }));
   return {
     today: inNewYork(now).day,
-    releases: answer.items.map((item) => {
-      const [out, seen] = [inNewYork(item.publishedAt), inNewYork(item.seenAt)];
-      const late = (Date.parse(item.seenAt) - Date.parse(item.publishedAt)) / 1000;
-      return {
-        id: item.id,
-        topic: item.topic,
-        title: item.title,
-        summary: item.summary,
-        publisher: names.get(item.source) ?? item.source,
-        link: item.link,
-        day: out.day,
-        published: out.time,
-        seen: seen.day === out.day ? seen.time : `${shortDay(seen.day)}, ${seen.time}`,
-        delay: item.steady ? howLong(late) : undefined,
-      };
-    }),
+    now: now.getTime(),
+    releases: [...releases, ...headlines].sort((a, b) => b.at - a.at),
+    sitesOff: !headlines.some(({ kind }) => kind === "site"),
     calendar: answer.events.map(({ id, title, topic, at }) => {
       const { day, time } = inNewYork(at);
       return { id, title, topic, day, time };

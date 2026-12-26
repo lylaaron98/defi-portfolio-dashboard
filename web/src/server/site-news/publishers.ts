@@ -1,5 +1,5 @@
 /*
- * The publishers the live site reads, straight from their own free feeds. The engine has the same two,
+ * The publishers the live site reads, straight from their own free feeds. The engine has the same,
  * and company filings, for the owner's computer: see `docs/news.md`.
  */
 import type { CalendarEvent, Topic } from "@/features/news/lib/types";
@@ -7,13 +7,15 @@ import { readTimetable } from "./feed";
 
 export interface Feed {
   address: string;
-  topic: Topic;
+  topic?: Topic;
   /** The official New York time, where the feed is stamped before the release is public. */
   out?: string;
 }
 
 export interface Publisher {
   name: string;
+  /** A news site gives a headline and a link only, and one odd story there doesn't hide the rest. */
+  kind: "official" | "site";
   /** Asks programs for a contact email, so it's off without one. */
   asksForContact: boolean;
   /** How long an answer is used before asking again, in milliseconds. */
@@ -48,8 +50,9 @@ const RELEASES = [
 export const PUBLISHERS: Publisher[] = [
   {
     name: "Federal Reserve",
+    kind: "official",
     asksForContact: false,
-    fresh: MINUTE,
+    fresh: MINUTE / 2,
     feeds: ["press_monetary", "speeches_and_testimony"].map((feed) => ({
       address: `https://www.federalreserve.gov/feeds/${feed}.xml`,
       topic: "Fed",
@@ -64,6 +67,7 @@ export const PUBLISHERS: Publisher[] = [
   },
   {
     name: "Bureau of Labor Statistics",
+    kind: "official",
     asksForContact: true,
     // It blocks programs that ask too often
     fresh: 5 * MINUTE,
@@ -79,5 +83,12 @@ export const PUBLISHERS: Publisher[] = [
           .filter(({ title }) => RELEASES.some((release) => release.title === title))
           .map((due) => ({ ...due, id: `${due.title}-${due.day}`, topic: "Economy" })),
     },
+  },
+  {
+    name: "European Central Bank",
+    kind: "official",
+    asksForContact: false,
+    fresh: MINUTE / 2,
+    feeds: [{ address: "https://www.ecb.europa.eu/rss/press.html" }],
   },
 ];

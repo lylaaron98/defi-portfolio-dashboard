@@ -12,23 +12,25 @@ import { useRefresh } from "../lib/use-refresh";
 import { CalendarPanel, dueColumns } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
-import { LatestPanel } from "./latest-panel";
+import { FeedPanel } from "./feed-panel";
 import { CoveragePanel } from "./sources-panel";
 
 const NEXT = 4;
 
-/** How often to look again. The collector is on this computer, and the live site asks each publisher. */
-const refreshFor = ({ collector, checks }: News) => (collector ? 15_000 : checks ? 60_000 : null);
+/** How often to look again. The live site asks each publisher less often than that. */
+const EVERY = 15_000;
+
+/** What keeps the feed up to date, or null when nothing does. */
+const liveWords = ({ collector, checks }: News) =>
+  collector ? (collector.running ? "Live" : "Not running") : checks ? "Checking" : null;
 
 export function NewsPage({ news, source }: { news: News; source: string | null }) {
   const [topic, setTopic] = useState("All");
   // Here and not on Sources, so every tab stays up to date
-  useRefresh(refreshFor(news));
-  const wanted = <Item extends { topic: string }>(items: Item[]) =>
-    items.filter((item) => topic === "All" || item.topic === topic);
+  useRefresh(news.collector || news.checks ? EVERY : null, !!news.collector);
   // The live site has no filings
   const topics = news.checks ? TOPICS.filter((each) => each !== "Filings") : TOPICS;
-  const events = wanted(news.calendar);
+  const events = news.calendar.filter((event) => topic === "All" || event.topic === topic);
   const real = source !== null;
   const topicSwitch = (
     <SegmentedControl
@@ -46,8 +48,8 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
     <Stack gap="xl">
       <PageHead source={source} title="News">
         {news.checks
-          ? "Releases straight from the Federal Reserve and US statistics offices, and what’s due next."
-          : "Releases straight from the Federal Reserve, US statistics offices and company filings, and what’s due next."}
+          ? "Official releases and news sites in one feed, newest first, and what’s due next."
+          : "Official releases, company filings and news sites in one feed, newest first, and what’s due next."}
       </PageHead>
       {news.problem ? (
         <Alert color="red" radius="lg" title="News can’t be shown">
@@ -59,39 +61,41 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
         page={ROUTES.NEWS}
         parts={{
           latest: (
-            <>
-              {topicSwitch}
-              <Grid gap="lg">
-                <Grid.Col span={{ base: 12, lg: 7 }}>
-                  <LatestPanel onSite={!!news.checks} releases={wanted(news.releases)} />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, lg: 5 }}>
-                  <Panel
-                    note="New York time."
-                    order={2}
-                    title="Coming up"
-                    tools={
-                      <Button
-                        onClick={() => openTab(ROUTES.NEWS, "calendar")}
-                        radius="xl"
-                        size="xs"
-                        variant="light"
-                      >
-                        See the calendar
-                      </Button>
-                    }
-                  >
-                    <DataTable<CalendarEvent>
-                      columns={dueColumns(news.today, real)}
-                      empty="Nothing due on this topic."
-                      id={({ id }) => id}
-                      label="Coming releases"
-                      rows={events.slice(0, NEXT)}
-                    />
-                  </Panel>
-                </Grid.Col>
-              </Grid>
-            </>
+            <Grid gap="lg">
+              <Grid.Col span={{ base: 12, lg: 7 }}>
+                <FeedPanel
+                  live={liveWords(news)}
+                  now={news.now}
+                  onSite={!!news.checks}
+                  releases={news.releases}
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, lg: 5 }}>
+                <Panel
+                  note="New York time."
+                  order={2}
+                  title="Coming up"
+                  tools={
+                    <Button
+                      onClick={() => openTab(ROUTES.NEWS, "calendar")}
+                      radius="xl"
+                      size="xs"
+                      variant="light"
+                    >
+                      See the calendar
+                    </Button>
+                  }
+                >
+                  <DataTable<CalendarEvent>
+                    columns={dueColumns(news.today, real)}
+                    empty="Nothing due."
+                    id={({ id }) => id}
+                    label="Coming releases"
+                    rows={news.calendar.slice(0, NEXT)}
+                  />
+                </Panel>
+              </Grid.Col>
+            </Grid>
           ),
           calendar: (
             <>
@@ -103,7 +107,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
             <>
               {news.collector ? <CollectorPanel collector={news.collector} /> : null}
               {news.checks ? <ChecksPanel checks={news.checks} /> : null}
-              <CoveragePanel releases={news.releases} />
+              <CoveragePanel releases={news.releases} sitesOff={news.sitesOff} />
             </>
           ),
         }}

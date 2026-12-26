@@ -6,7 +6,9 @@ import { fireEvent, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { readFeed, readTimetable } from "../feed";
-import { DECISIONS } from "../publishers";
+import { siteNews } from "..";
+import { newsSites } from "../news-sites";
+import { DECISIONS, PUBLISHERS } from "../publishers";
 
 const router = { refresh: vi.fn() };
 vi.mock("next/navigation", async () => ({
@@ -109,7 +111,7 @@ it("gives the contact address only to the publisher that asks for one", async ()
     agent: new Headers(init.headers).get("User-Agent"),
     redirect: init.redirect,
   }));
-  expect(told).toHaveLength(7);
+  expect(told).toHaveLength(8);
   for (const { host, agent, redirect } of told) {
     expect(agent?.includes(CONTACT)).toBe(host === "www.bls.gov");
     expect(redirect).toBe("error");
@@ -122,22 +124,22 @@ it.each(["", "not an address", `${CONTACT}\r\nX-Other: 1`])(
   async (given) => {
     vi.stubEnv("NEWS_CONTACT", given);
     await show();
-    expect(online.mock.calls.every(([address]) => address.includes("federalreserve"))).toBe(true);
+    expect(online.mock.calls.every(([address]) => !address.includes("bls.gov"))).toBe(true);
     openSources();
     expect(screen.getByRole("table", { name: /last checked/ })).toHaveTextContent("Not set up yet");
   },
 );
 
-it("asks once a minute at most, however often the page is opened", async () => {
+it("asks twice a minute at most, however often the page is opened", async () => {
   vi.stubEnv("NEWS_CONTACT", "");
   const first = await show();
   first.unmount();
   const second = await show();
   second.unmount();
-  expect(online).toHaveBeenCalledTimes(2);
-  vi.setSystemTime(Date.now() + 61_000);
+  expect(online).toHaveBeenCalledTimes(3);
+  vi.setSystemTime(Date.now() + 31_000);
   await show();
-  expect(online).toHaveBeenCalledTimes(4);
+  expect(online).toHaveBeenCalledTimes(6);
 });
 
 it.each([
@@ -199,6 +201,44 @@ it.each([
   ["no date", RSS.replace("Wed, 15 Mar 2028 18:00:00 GMT", "soon")],
 ])("refuses %s", (_, text) => {
   expect(() => readFeed(text)).toThrow();
+});
+
+it("gives news sites to a signed-in admin only", async () => {
+  vi.stubEnv("NEWS_SITES", "bbc, unknown");
+  const sites = async (admin: boolean) =>
+    (await siteNews(admin)).releases.filter(({ kind }) => kind === "site");
+  expect(await sites(false)).toEqual([]);
+  expect(online.mock.calls.some(([address]) => address.includes("bbci"))).toBe(false);
+  const [headline] = await sites(true);
+  expect(headline).toMatchObject({ publisher: "BBC News", summary: "" });
+  // Sign-in is off in this test, so nobody is an admin and the page has none
+  await show();
+  expect(screen.queryByText("BBC News")).not.toBeInTheDocument();
+});
+
+it("says when no news site is on, but only to an admin", async () => {
+  expect((await siteNews(true)).sitesOff).toBe(true);
+  expect((await siteNews(false)).sitesOff).toBe(false);
+});
+
+it("leaves out a news site's odd story and keeps the rest", () => {
+  const good = RSS.slice(RSS.indexOf("<item>"), RSS.indexOf("</item>") + 7);
+  const odd = good.replace("Wed, 15 Mar 2028 18:00:00 GMT", "soon");
+  const both = RSS.replace(good, odd + good);
+  expect(() => readFeed(both)).toThrow();
+  expect(readFeed(both, true)).toHaveLength(1);
+  expect(() => readFeed(RSS.replace(good, odd), true)).toThrow();
+});
+
+it("reads the same news sites as the engine", () => {
+  const file = path.resolve(
+    process.cwd(),
+    "../engine/src/trade_engine/adapters/headline_feeds/__init__.py",
+  );
+  const engine = [...readFileSync(file, "utf8").matchAll(/"(https:[^"]+)"/g)].map(([, at]) => at);
+  vi.stubEnv("NEWS_SITES", "all");
+  const here = [...PUBLISHERS.slice(-1), ...newsSites()].flatMap(({ feeds }) => feeds);
+  expect(here.map(({ address }) => address)).toEqual(engine);
 });
 
 it("refuses a page instead of a timetable", () => {

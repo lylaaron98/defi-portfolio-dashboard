@@ -39,7 +39,7 @@ export const TABS = {
     { id: "stored", label: "Stored" },
   ],
   [ROUTES.NEWS]: [
-    { id: "latest", label: "Latest" },
+    { id: "latest", label: "Feed" },
     { id: "calendar", label: "Calendar" },
     { id: "sources", label: "Sources" },
   ],

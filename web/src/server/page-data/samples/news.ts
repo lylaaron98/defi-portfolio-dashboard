@@ -6,7 +6,18 @@ export const sampleNews = (): News => ({
   today: TODAY,
   releases: [
     {
+      id: "site",
+      kind: "site",
+      title: "Example: a headline from a news site",
+      summary: "",
+      publisher: "A news site",
+      day: "2026-01-07",
+      published: "14:20",
+      seen: "14:21",
+    },
+    {
       id: "minutes",
+      kind: "official",
       topic: "Fed",
       title: "Example: minutes of the last rate meeting",
       summary:
@@ -18,6 +29,7 @@ export const sampleNews = (): News => ({
     },
     {
       id: "quarterly",
+      kind: "official",
       topic: "Filings",
       title: "Example: Sample Company One files a quarterly report",
       summary: "The type of filing, the period it covers and a link to the whole document.",
@@ -28,6 +40,7 @@ export const sampleNews = (): News => ({
     },
     {
       id: "openings",
+      kind: "official",
       topic: "Economy",
       title: "Example: job openings for the month",
       summary: "The new figure beside the one before it, as published.",
@@ -38,6 +51,7 @@ export const sampleNews = (): News => ({
     },
     {
       id: "speech",
+      kind: "official",
       topic: "Fed",
       title: "Example: a speech by a Fed official",
       summary: "Who spoke, where, and a link to the full text.",
@@ -48,6 +62,7 @@ export const sampleNews = (): News => ({
     },
     {
       id: "event",
+      kind: "official",
       topic: "Filings",
       title: "Example: Sample Company Two reports a change of director",
       summary: "The reason a company gave for filing between its regular reports.",

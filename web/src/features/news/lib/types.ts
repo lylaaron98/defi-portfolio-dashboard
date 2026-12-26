@@ -3,10 +3,15 @@ export type Topic = (typeof TOPICS)[number];
 
 export interface Release {
   id: string;
-  topic: Topic;
+  /** Straight from whoever it's about, or a headline from a news site. */
+  kind: "official" | "site";
+  /** Official releases have one. A site's headlines can be about anything. */
+  topic?: Topic;
   title: string;
   summary: string;
   publisher: string;
+  /** When it came out, in milliseconds since 1970. Samples have none. */
+  at?: number;
   day: string;
   /** New York time it was published. */
   published: string;
@@ -59,12 +64,16 @@ export interface Check {
 export interface News {
   /** The date the page was made for. */
   today: string;
+  /** When the page was made, in milliseconds since 1970. Samples have none. */
+  now?: number;
   releases: Release[];
   calendar: CalendarEvent[];
   /** Only with real news on the owner's computer. */
   collector?: Collector;
   /** Only with real news on the live site. */
   checks?: Check[];
+  /** No news site is on, and the one looking can change that. */
+  sitesOff?: boolean;
   /** Why real news can't be shown. Samples never stand in for it. */
   problem?: string;
 }

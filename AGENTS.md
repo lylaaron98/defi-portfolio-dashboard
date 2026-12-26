@@ -131,8 +131,13 @@ Each item keeps when it came out and when the engine saw it, and no trading rule
 second. The database is only asked when something new arrives, so a hosted one can sleep. The contact
 address only goes to publishers that ask for one. See `docs/news.md`.
 
-The live site reads official news itself, in `web/src/server/site-news`, only while someone has the page open. It stores
+The live site reads news itself, in `web/src/server/site-news`, only while someone has the page open. It stores
 nothing and never shows which companies the owner follows. No rule or test may use it.
+
+News sites follow `HeadlineSource` in `engine/src/trade_engine/headlines.py`. They're off until the owner names them in
+`NEWS_SITES`, and on the live site only a signed-in admin sees them. Keep a title and a link and nothing more, for a week, in
+a file in the data folder: never in the database, which would never sleep. No rule, test or alert may use them. Never
+get past a site that refuses programs. See `docs/news.md`.
 
 ## Real prices in the app
 

@@ -8,7 +8,7 @@ import ssl
 import urllib.error
 import urllib.request
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -117,20 +117,35 @@ class Entry:
     published_at: datetime
 
 
-def read_feed(body: bytes) -> list[Entry]:
-    """The entries of an RSS or Atom feed."""
+def read_feed(body: bytes, skip_bad: bool = False) -> list[Entry]:
+    """The entries of an RSS or Atom feed. `skip_bad` leaves out one that can't be read."""
     # These feeds never define their own shorthand, which is how a small file can be made huge.
     if b"<!DOCTYPE" in body or b"<!ENTITY" in body:
         raise NewsError("A feed has something in it that isn't safe to read.")
     try:
         root = ElementTree.fromstring(body)  # noqa: S314
         if root.tag == f"{_ATOM}feed":
-            return [_atom(each) for each in root.iter(f"{_ATOM}entry")]
+            return _entries(root.iter(f"{_ATOM}entry"), _atom, skip_bad)
         if root.tag == "rss":
-            return [_rss(each) for each in root.iter("item")]
+            return _entries(root.iter("item"), _rss, skip_bad)
     except (ElementTree.ParseError, ValueError, TypeError) as error:
         raise NewsError(f"A feed can't be read ({type(error).__name__}).") from None
     raise NewsError("A page came instead of a feed.")
+
+
+def _entries(
+    found: Iterable[ElementTree.Element],
+    read: Callable[[ElementTree.Element], Entry],
+    skip_bad: bool,
+) -> list[Entry]:
+    entries = []
+    for each in found:
+        try:
+            entries.append(read(each))
+        except (ValueError, TypeError):
+            if not skip_bad:
+                raise
+    return entries
 
 
 def _rss(item: ElementTree.Element) -> Entry:

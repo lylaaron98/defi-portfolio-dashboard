@@ -1,7 +1,7 @@
 import { problemSchema } from "@/features/prices/lib/chart-data";
 import { newsSchema, realNews } from "@/features/news/lib/real-news";
 import type { News } from "@/features/news/lib/types";
-import { refusal } from "@/server/accounts";
+import { refusal, visitor } from "@/server/accounts";
 import { askEngine, realPricesAllowed } from "@/server/real-prices";
 import { siteNews, siteNewsAllowed } from "@/server/site-news";
 import { headers } from "next/headers";
@@ -12,12 +12,20 @@ const SOURCE = "each publisher’s own feed";
 const LONGEST_WAIT = 20_000;
 
 /**
+ * News sites let people read their headlines, not pass them on. So on the live site only an admin who's
+ * signed in gets them, and nobody does when sign-in is off.
+ */
+async function isAdmin() {
+  return (await visitor()).state === "in" && !(await refusal("owner"));
+}
+
+/**
  * On the owner's own computer, everything the engine collects, which shows the companies they follow. On
- * the live site, only what's the same for everyone.
+ * the live site, official news for everyone who can sign in, and news sites for an admin.
  */
 export async function news(): Promise<Sourced<News>> {
   if (!realPricesAllowed({ headers: await headers() }) || (await refusal("owner"))) {
-    if (siteNewsAllowed()) return { source: SOURCE, data: await siteNews() };
+    if (siteNewsAllowed()) return { source: SOURCE, data: await siteNews(await isAdmin()) };
     return { source: null, data: sampleNews() };
   }
   // From here a failure is shown as one. Samples never stand in for real news.
