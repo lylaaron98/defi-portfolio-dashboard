@@ -96,7 +96,7 @@ function read<Item>(answer: Kept, how: (text: string) => Item[]) {
 type Dated = Release & { at: number };
 
 const releasesIn =
-  (feed: Feed, { name, kind }: Publisher) =>
+  (feed: Feed, { name, kind, titleOnly }: Publisher) =>
   (text: string) =>
     readFeed(text, kind === "site").map((entry): Dated => {
       const stamped = inNewYork(entry.at);
@@ -107,7 +107,7 @@ const releasesIn =
         kind,
         topic: feed.topic,
         title: entry.title,
-        summary: kind === "site" ? "" : entry.summary,
+        summary: titleOnly || kind === "site" ? "" : entry.summary,
         publisher: name,
         link: entry.link,
         at,

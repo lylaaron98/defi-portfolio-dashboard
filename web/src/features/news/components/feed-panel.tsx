@@ -30,11 +30,12 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "all", label: "All" },
   { value: "business", label: "Business" },
   { value: "world", label: "World" },
+  { value: "officials", label: "Policy" },
   { value: "official", label: "Official" },
   { value: "following", label: "Following" },
 ];
 /** These only ever hold posts, which never show beside samples. */
-const SOCIAL = new Set<View>(["world", "following"]);
+const SOCIAL = new Set<View>(["world", "officials", "following"]);
 
 const TITLES: Record<Side, string> = { crypto: "Crypto", stocks: "Stocks and options" };
 

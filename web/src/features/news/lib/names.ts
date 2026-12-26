@@ -7,31 +7,31 @@ import { matcher } from "./words";
 /** A person stands for the company whose price moves on what they say or do. */
 const SHARES: Record<string, string> = {
   Nvidia: "nvidia|nvda|jensen huang",
-  Apple: "apple|aapl|tim cook",
+  Apple: "apple|aapl|tim cook|john ternus",
   Microsoft: "microsoft|msft|satya nadella",
-  Alphabet: "alphabet|google|googl|waymo|sundar pichai",
-  Amazon: "amazon|aws|amzn|andy jassy",
-  Meta: "meta|zuckerberg",
+  Alphabet: "alphabet|google|googl|waymo|sundar pichai|demis hassabis",
+  Amazon: "amazon|aws|amzn|andy jassy|jeff bezos|bezos",
+  Meta: "meta|zuckerberg|whatsapp",
   Tesla: "tesla|tsla|cybercab|elon musk|musk(?:’|')s",
   SpaceX: "spacex|starlink|elon musk|musk(?:’|')s",
   OpenAI: "openai|chatgpt|sam altman",
   Anthropic: "anthropic|dario amodei",
-  Broadcom: "broadcom|avgo",
-  AMD: "amd",
-  Intel: "intel",
+  Broadcom: "broadcom|avgo|hock tan",
+  AMD: "amd|lisa su",
+  Intel: "intel|lip-bu tan",
   TSMC: "tsmc|tsm",
   Samsung: "samsung",
-  Oracle: "oracle|orcl",
+  Oracle: "oracle|orcl|larry ellison|safra catz",
   Dell: "dell",
-  IBM: "ibm",
+  IBM: "ibm|arvind krishna",
   Qualcomm: "qualcomm|qcom",
   Arm: "arm holdings",
   ASML: "asml",
   "SK Hynix": "sk hynix",
-  Micron: "micron",
+  Micron: "micron|sanjay mehrotra",
   CoreWeave: "coreweave|crwv",
-  Palantir: "palantir|pltr",
-  Salesforce: "salesforce",
+  Palantir: "palantir|pltr|alex karp|peter thiel",
+  Salesforce: "salesforce|(?:marc )?benioff",
   Adobe: "adobe",
   "Super Micro": "super micro(?: computer)?|supermicro|smci",
   Snowflake: "snowflake inc",
@@ -46,7 +46,7 @@ const SHARES: Record<string, string> = {
   Snap: "snap inc|snapchat",
   Pinterest: "pinterest",
   Roblox: "roblox",
-  Netflix: "netflix|nflx",
+  Netflix: "netflix|nflx|ted sarandos",
   Disney: "disney",
   Paramount: "paramount",
   "Warner Bros": "warner bros",
@@ -55,21 +55,21 @@ const SHARES: Record<string, string> = {
   "AT&T": "at&t",
   Verizon: "verizon",
   "T-Mobile": "t-mobile",
-  Uber: "uber",
+  Uber: "uber|dara khosrowshahi",
   Lyft: "lyft",
   DoorDash: "doordash",
-  Airbnb: "airbnb",
+  Airbnb: "airbnb|brian chesky",
   Expedia: "expedia",
   PayPal: "paypal",
   Stripe: "stripe",
-  Block: "block inc|cash app",
+  Block: "block inc|cash app|jack dorsey",
   Visa: "visa inc",
   Mastercard: "mastercard",
   "American Express": "american express|amex",
   "Capital One": "capital one",
   X: "x money",
   "Berkshire Hathaway": "berkshire(?: hathaway)?|buffett",
-  JPMorgan: "jpmorgan|jamie dimon",
+  JPMorgan: "jpmorgan|jamie dimon|dimon",
   "Goldman Sachs": "goldman(?: sachs)?",
   "Morgan Stanley": "morgan stanley",
   Citigroup: "citigroup|citi",
@@ -93,7 +93,7 @@ const SHARES: Record<string, string> = {
   Volkswagen: "volkswagen|vw",
   BMW: "bmw",
   Mercedes: "mercedes(?:-benz)?",
-  Ford: "ford",
+  Ford: "ford|jim farley",
   "General Motors": "gm|general motors",
   Stellantis: "stellantis",
   BYD: "byd",
@@ -102,7 +102,7 @@ const SHARES: Record<string, string> = {
   Lucid: "lucid motors",
   Nio: "nio",
   Ferrari: "ferrari",
-  Boeing: "boeing",
+  Boeing: "boeing|kelly ortberg",
   Airbus: "airbus",
   "Lockheed Martin": "lockheed(?: martin)?",
   RTX: "raytheon|rtx",
@@ -183,7 +183,7 @@ const SHARES: Record<string, string> = {
 /** Shares that follow crypto prices, so their news belongs on both sides. */
 const CRYPTO_SHARES: Record<string, string> = {
   Coinbase: "coinbase|brian armstrong",
-  Robinhood: "robinhood",
+  Robinhood: "robinhood|vlad tenev",
   Strategy:
     "microstrategy|mstr|(?:michael )?saylor|strategy(?= (?:buys|sells|sold|bought|adds|added|hits|holds|holders|paid|raises|stock|shares)(?![a-z]))",
   Circle: "circle internet|crcl",
@@ -210,16 +210,50 @@ const COIN_NAMES: Record<string, string> = {
   "World Liberty": "world liberty(?: financial)?",
 };
 
+/**
+ * Politicians, officials and investors whose words move whole markets rather than one share. A name alone says
+ * nothing about money, so it needs more beside it. Last names are only here when nobody else in the news shares them.
+ */
+const PEOPLE: Record<string, string> = {
+  Trump: "trump(?! (?:tower|organization|hotel|golf|library)s?)",
+  Vance: "jd vance|vance",
+  Bessent: "bessent",
+  Lutnick: "lutnick",
+  "US trade office": "jamieson greer|ustr|trade representative",
+  Hassett: "kevin hassett|hassett",
+  Warsh: "warsh",
+  Powell: "(?:jerome|jay|chair(?:man)?) powell",
+  Lagarde: "lagarde",
+  "Bank of Japan": "ueda|bank of japan|boj",
+  "Bank of England": "bank of england|boe",
+  Xi: "xi jinping",
+  "Elizabeth Warren": "elizabeth warren|sen(?:ator|\\.)? warren",
+  Schumer: "schumer",
+  "von der Leyen": "von der leyen",
+  Carney: "carney",
+  "SEC chair": "paul atkins|sec chair(?:man)?",
+  "Michael Burry": "michael burry|burry",
+  "Cathie Wood": "cathie wood",
+  "Bill Ackman": "ackman",
+  "Ray Dalio": "dalio",
+  "Mark Cuban": "mark cuban",
+  "Vitalik Buterin": "vitalik(?: buterin)?|buterin",
+  "Changpeng Zhao": "changpeng zhao|cz_binance",
+};
+
 const all = (names: Record<string, string>) => matcher(Object.values(names).join("\n"));
 /** A name isn't always about its business, so it needs something more. */
 export const COMPANIES = all({ ...SHARES, ...CRYPTO_SHARES });
 export const LINKED = all(CRYPTO_SHARES);
 export const COINS = all(COIN_NAMES);
+export const MOVERS = all(PEOPLE);
 
-const LIST = Object.entries({ ...SHARES, ...CRYPTO_SHARES, ...COIN_NAMES }).map(([name, list]) => ({
-  name,
-  list: matcher(list),
-}));
+const LIST = Object.entries({ ...SHARES, ...CRYPTO_SHARES, ...COIN_NAMES, ...PEOPLE }).map(
+  ([name, list]) => ({
+    name,
+    list: matcher(list),
+  }),
+);
 
 /** Whose names it says, in the order it says them. */
 export const namesIn = (text: string): string[] =>

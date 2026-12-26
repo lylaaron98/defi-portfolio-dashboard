@@ -11,7 +11,7 @@ export interface Writer extends Account {
   followed?: boolean;
 }
 
-export type View = "all" | "business" | "world" | "official" | "following";
+export type View = "all" | "business" | "world" | "officials" | "official" | "following";
 
 /** One site, everything from Bluesky, or a platform that isn't connected. */
 export type From = `site:${string}` | "bluesky" | "x" | "telegram";
@@ -32,10 +32,17 @@ export function isFrom(
 
 const BOTH: Side[] = ["crypto", "stocks"];
 
+/** A government office publishes about everything, so what it says is read too. A central bank's is always about money. */
+const PUBLISHES_ANYTHING = /^White House /;
+
 /** Reads a release or a site's headline the way posts are read. Official figures and decisions move everything. */
 export function placed(release: Release): Release {
-  const { kind, link, summary, title, topic } = release;
-  if (kind === "official" && topic !== "Filings") return { ...release, sides: BOTH };
+  const { kind, link, publisher, summary, title, topic } = release;
+  if (kind === "official" && topic !== "Filings") {
+    if (!PUBLISHES_ANYTHING.test(publisher)) return { ...release, sides: BOTH };
+    const { money, why } = readPost({ text: title });
+    return { ...release, general: !money, desk: "officials", sides: BOTH, why };
+  }
   const { money, sides, why } = readPost({ text: title, title: summary, link }, "business", true);
   if (kind === "site") return { ...release, general: !money, sides: sides ?? ["stocks"], why };
   // A filing is always about a share

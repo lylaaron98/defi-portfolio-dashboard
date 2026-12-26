@@ -1,6 +1,6 @@
 # News and phone alerts
 
-The News page is one feed that fills by itself all day: what 26 news outlets and writers post, and official releases straight from
+The News page is one feed that fills by itself all day: what 43 news outlets, writers, officials and politicians post, and official releases straight from
 the people who publish them. You can add headlines from news sites and people to follow. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
 
 | From | What you get | How soon |
@@ -8,6 +8,7 @@ the people who publish them. You can add headlines from news sites and people to
 | [Federal Reserve](https://www.federalreserve.gov/feeds/) | Rate decisions, minutes, speeches | It doesn't say |
 | [Bureau of Labor Statistics](https://www.bls.gov/feed/) | Consumer and producer prices, jobs, job openings | It doesn't say |
 | [European Central Bank](https://www.ecb.europa.eu/rss) | Press releases, speeches, interviews. No alerts | It doesn't say |
+| [White House](https://www.whitehouse.gov/presidential-actions/) | Orders, and statements such as trade agreements, with a title and a link. No alerts | It doesn't say |
 | [SEC](https://www.sec.gov/os/webmaster-faq) | Filings by companies you choose | "Often" 1 to 3 minutes after it accepts one, and longer when busy |
 
 The page measures the real wait for each. It adds up two things: how long the publisher takes, and how
@@ -15,7 +16,7 @@ long until the next check. This is fast for a person, but professional services 
 have usually moved by the time an alert arrives.
 
 The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
-down, for as long as you like up to 5,000. You can pick only Business, World, Official, or who you follow. The box next to
+down, for as long as you like up to 5,000. You can pick only Business, World, Policy (officials and politicians), Official, or who you follow. The box next to
 that picks one site, such as Reuters, or one platform. X and Telegram are in it too, and say that they aren't connected. Pause holds new items
 back, and so does scrolling down, until you press **Show new**. Calendar shows what's coming by month, in New
 York's time or your device's. See below. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
@@ -84,15 +85,18 @@ the real wait. No trading rule or test uses these headlines, and they don't send
 
 ## News outlets
 
-These fill the feed without any setup. Each is an account on Bluesky, and all but the last three are under the
-outlet's own web address. Those are Crypto News, Unusual Whales, which posts about shares and options, and Nick Timiraos, who covers the Federal
-Reserve for the Wall Street Journal. Bluesky has verified the last two.
+These fill the feed without any setup. Each is an account on Bluesky. Most are under the owner's own web address, and Bluesky has
+verified the others except Crypto News. The writers are Nick Timiraos, who covers the Federal Reserve for the Wall Street Journal,
+Carl Quintanilla of CNBC, the economist Mohamed El-Erian, and Rory Johnston, who writes about oil. Unusual Whales posts about shares and options.
 
-| Business | World |
-| --- | --- |
-| Reuters, Bloomberg, CNBC, Wall Street Journal, Financial Times, MarketWatch, Yahoo Finance, The Economist, Nikkei Asia, Business Insider, Fortune, The Information, TechCrunch, Decrypt, Protos, Crypto News, Unusual Whales, Nick Timiraos | Associated Press, New York Times, Washington Post, The Guardian, Al Jazeera, CNN, NPR, Politico |
+| Business | World | Officials and politicians |
+| --- | --- | --- |
+| Reuters, Bloomberg, CNBC, Wall Street Journal, Financial Times, MarketWatch, Yahoo Finance, The Economist, Nikkei Asia, Business Insider, Fortune, The Information, TechCrunch, Decrypt, Protos, Crypto News, Unusual Whales, Nick Timiraos, Carl Quintanilla, Mohamed El-Erian, Rory Johnston | Associated Press, New York Times, Washington Post, The Guardian, Al Jazeera, CNN, NPR, Politico, Axios | Federal Reserve, New York Fed, Atlanta Fed, European Central Bank, The White House, JD Vance, Chuck Schumer, Elizabeth Warren, Ro Khanna, Mark Carney, European Commission, Ursula von der Leyen, International Energy Agency |
 
-- Together they posted close to 600 times a day over Christmas 2026, which is probably a quiet time.
+- **Donald Trump** posts on Truth Social, which has no free feed and rules out copying, so his posts aren't read. What he says reaches the
+  feed through the outlets, and what he signs through the White House. The White House and JD Vance rarely post on Bluesky.
+- More Democrats than Republicans use Bluesky, so the politicians here lean that way. Each has a switch.
+- Together the first 26 posted close to 600 times a day over Christmas 2026, which is probably a quiet time.
 - They're a choice of each outlet's stories and not all of them. Some stories need a subscription.
 - Every one is on at first. Sources has a switch for each, kept in that browser.
 - It's free and needs no key or account. A post shows about a second after it's written.
@@ -101,8 +105,10 @@ Reserve for the Wall Street Journal. Bluesky has verified the last two.
 ## Only financial news
 
 Outlets post about everything, so only what's financial shows at first: shares, options, markets, the economy, companies, central banks,
-crypto, and politics or conflicts that move prices. To see the rest too, switch off **Only financial news** above the feed. It's kept
-in that browser. Official releases and people you follow always show.
+crypto, and politics or conflicts that move prices. What counts follows
+[what moves markets](what-moves-markets.md). To see the rest too, switch off **Only financial news** above the feed. It's kept
+in that browser. Official releases and people you follow always show, except that the White House publishes about everything, so its releases
+are read by the same rules.
 
 One set of rules reads every source, by the words in a post and the section of the outlet's site, in
 `web/src/features/news/lib/money.ts`. There's no AI in it, so it's sometimes wrong. On 6,545 real posts from December 2026 it kept
@@ -112,17 +118,20 @@ about 4 in 10. Then 330 of them, 15 from each outlet, were sorted by reading the
 - 162 clearly weren't. It showed 3.
 - 58 could go either way, such as a new AI product. It showed 29.
 
+Those posts come from the first 26 outlets. The 17 added later were only looked through.
+
 ## Which side, and what it's about
 
 The feed follows the Crypto and Stocks switch in the menu, which stays on News when it's pressed there. Rate decisions, inflation and
 jobs figures show on both, and so do shares that follow crypto, such as Coinbase. Anyone you follow shows on both unless the post is
 plainly about one.
 
-Under each post are up to three things it's about: companies and coins by name, then subjects such as **Price move** or **Options**. They
+Under each post are up to three things it's about: companies, coins and people by name, then subjects such as **Price move**, **Trade policy** or **Analyst view**. They
 come from the post's own words. **Price move** means the post says a price moved, never that the post moved it. Searching the feed
 for one of them finds the rest.
 
-About 200 companies, coins and people are known by name, in `lib/names.ts`. Elon Musk counts for Tesla and SpaceX, for example. Any other share is
+About 220 companies, coins and people are known by name, in `lib/names.ts`. Company heads count for their companies, such as Elon Musk for Tesla and SpaceX.
+Politicians, central bankers and well-known investors have their own name. A name alone never gets a post in: it has to say something about money too. Any other share is
 found by its symbol, such as $ABC or (NYSE: ABC), or by what's said, such as "shares fell".
 
 Most crypto news comes from Decrypt, Protos and **Crypto News**, an account that passes on stories from CoinDesk, Cointelegraph and others about
@@ -160,7 +169,7 @@ only them. Anyone can write a post, so check what it says. Replies and posts the
 3. In the `web` folder, run `npm run news`. Leave it open. Ctrl and C stops it.
 4. Open the News page with `npm run local`. A new item shows about a second after it's collected.
 
-With nothing filled in, you still get the Federal Reserve and the European Central Bank.
+With nothing filled in, you still get the Federal Reserve, the European Central Bank and the White House.
 
 ## Alerts on your phone
 
@@ -201,6 +210,7 @@ sign in sees the same official news, and only an admin sees news sites.
 | --- | --- | --- |
 | Federal Reserve | Yes | Yes |
 | European Central Bank | Yes | Yes |
+| White House | Yes | Yes |
 | News sites | For an admin, once `NEWS_SITES` is set on Vercel | Once it's in `.env` |
 | Bureau of Labor Statistics | Once `NEWS_CONTACT` is set on Vercel | Once it's in `.env` |
 | Company filings | No, because they show which companies you follow | Yes |
@@ -211,7 +221,7 @@ To turn on news sites or the Bureau of Labor Statistics, open the project on Ver
 The page never shows the address.
 
 It only looks while someone has the page open, at most every 5 minutes for the Bureau of Labor
-Statistics and every 30 seconds for the rest. The open page looks again every 15 seconds, by asking `/api/news` for
+Statistics and the White House, and every 30 seconds for the rest. The open page looks again every 15 seconds, by asking `/api/news` for
 the news alone. If one stops answering, the page says so and keeps its last news for as long as the
 server remembers it.
 

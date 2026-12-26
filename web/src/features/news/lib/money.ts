@@ -4,7 +4,7 @@
  * outlet's own site, so nothing is sent anywhere and it's sometimes wrong. docs/news.md says how often.
  */
 import type { Side } from "@/features/dashboard/lib/navigation";
-import { COINS, COMPANIES, LINKED, namesIn } from "./names";
+import { COINS, COMPANIES, LINKED, MOVERS, namesIn } from "./names";
 import type { Desk } from "./outlets";
 import { matcher } from "./words";
 
@@ -24,7 +24,7 @@ const SURE = [
     stocks|equities|share ?holders?|share (?:price|sale|buyback)s?|shares (?:rise|fall|jump|surge|slump|slide|soar|sink|drop|gain|tumble|plunge|climb|hit|of)
     (?:stock|shares?) (?:rises?|falls?|jumps?|surges?|slumps?|slides?|soars?|sinks?|drops?|gains?|tumbles?|plunges?|climbs?|split|pick|exchange|index)
     s&p(?: 500)?|nasdaq|dow jones|nikkei 225|ftse(?: 100)?|russell 2000|stoxx|hang seng|kospi|wall street|wall st
-    bull market|bear market|sell-?off|investors?|investments?|investing|hedge funds?|private equity|private credit|venture capital|mutual funds?|index funds?|etfs?|ipos?|goes? public|going public|dividends?|buybacks?|earnings|short[- ]sellers?|market (?:value|cap)
+    bull market|bear market|sell-?off|investors?|investments?|investing|hedge funds?|private equity|private credit|venture capital|mutual funds?|index funds?|etfs?|ipos?|goes? public|going public|dividends?|buybacks?|earnings|short[- ]sellers?|market (?:value|cap)|sec (?:sues?|charges?|probes?|fines?|approves?|clears?|rejects?)
     (?:treasury|bond|gilt)s? yields?|treasuries|gilts|bonds|bondholders?|yen|yuan|renminbi|sterling|stronger dollar|weaker dollar|the dollar|basis points?|perps
     commodit(?:y|ies)|crude|brent|opec\\+?|barrels?|oil (?:price|supply|supplies|tanker|demand|producer|export|shock)s?|natural gas|lng|copper|lithium|nickel|rare earths?|bullion|gold (?:prices?|heads|rises|falls|slips|gains|climbs|hits)|hormuz|oil tankers?
   `,
@@ -118,28 +118,65 @@ const JOBS = matcher(
 );
 const GROWTH = matcher("recession|gdp");
 
-/** Why a post was picked, for what isn't a name. Only what its own words say. */
+/*
+ * The kinds of news that studies tie to the biggest moves. docs/what-moves-markets.md says which, and how far each
+ * was measured.
+ */
+const ANALYSTS = matcher(`
+  (?:up|down)grad(?:es?|ed|ing)(?=[^.!?\\n]{0,60}(?:stock|shares?|rating|buy|sell|hold|neutral|outperform|overweight|underweight|analysts?))
+  price targets?|(?:buy|sell|hold|neutral|outperform|overweight|underweight|equal[- ]weight) rating|(?:initiates?|initiated|resumes?) coverage|analysts? (?:cuts?|raises?|lifts?|lowers?|upgrades?|downgrades?|calls?)|credit rating|moody(?:’|')s|fitch ratings
+`);
+const RESULTS = matcher(`
+  earnings|profits?|revenues?|quarterly|sales (?:rise|fall|drop|slump|jump|growth)|guidance|profit warning|(?:raises?|cuts?|lowers?|lifts?|slashes?) (?:its |their |full-year |annual |profit |sales )*(?:outlook|forecast|guidance)|(?:beats?|misses|tops?) (?:estimates|expectations|forecasts)
+`);
+const POLICY = matcher(`
+  tariffs?|trade (?:war|deal|talks|truce|agreement)|reciprocal[^.!?\\n]{0,24} trade|adjust(?:s|ing)? imports|(?:oil|chip|arms|farm) deals?|chip (?:sales|exports?|crackdown)|export (?:control|curb|ban)s?|sanctions?|price controls?|price caps?|section (?:232|301|338)
+`);
+const LEGAL = matcher(`
+  antitrust|(?:sec|ftc|doj|cftc|justice department|regulators?) (?:sues?|charges?|probes?|investigat(?:es?|ing|ion)|fines?|approves?|blocks?|clears?|rejects?)|lawsuits?|sues|sued|class action|(?:settles?|settlement)|investigation|fined|indict(?:ed|ment)|genius act|clarity act
+`);
+const LEADERS = matcher(`
+  (?:ceo|cfo|chief executive|finance chief|chairman|chair|boss|founder)[^.!?\\n]{0,40} (?:resigns?|resigned|steps? down|stepping down|ousted|fired|departs?|replaced|retires?|quits?|exits?|out|returns?|reinstated)|(?:names?|named|appoints?|appointed|taps?|hires?)[^.!?\\n]{0,40} (?:ceo|cfo|chief executive|finance chief|chairman)
+`);
+const APPROVALS = matcher(
+  "fda|(?:drug|clinical|late-stage|phase (?:2|3|ii|iii)) trials?|trial results|recalls?|recalled|emergency use",
+);
+const PAYOUTS = matcher(
+  "dividends?|buybacks?|share repurchases?|stock splits?|share (?:sale|offering)s?|secondary offering|convertible notes?|insider (?:selling|buying)",
+);
+const HACKS = matcher(
+  "hack(?:s|ed|ers?|ing)?|exploit(?:s|ed)?|cyber-?attacks?|data breach(?:es)?|security breach|outages?|drained|rug pull|depeg(?:s|ged)?",
+);
+const FLOWS = matcher(
+  "etf (?:in|out)?flows?|(?:in|out)flows|net (?:withdrawals|inflows|outflows)|short interest|short sellers?|short report|index (?:inclusion|rebalanc(?:e|ing))|joins? the (?:s&p|nasdaq)|added to the (?:s&p|nasdaq)",
+);
+const DEALS = matcher(
+  "takeovers?|mergers?|acquisitions?|acquires?|acquiring|buyout|to buy|funding rounds?|raises \\$",
+);
+
+/** Why a post was picked, for what isn't a name. Only what its own words say, with what tends to matter most first. */
 const TOPICS: [string, RegExp][] = [
   ["Price move", MOVE],
-  ["Options", OPTIONS],
-  ["Interest rates", RATES],
-  ["Inflation", INFLATION],
-  ["Jobs", JOBS],
   [
-    "Results",
-    matcher("earnings|profits?|revenues?|quarterly|sales (?:rise|fall|drop|slump|jump|growth)"),
-  ],
-  ["Listings", matcher("ipos?|goes? public|going public|public offering|stock debut|market debut")],
-  [
-    "Deals",
+    "Interest rates",
     matcher(
-      "takeovers?|mergers?|acquisitions?|acquires?|acquiring|buyout|to buy|funding rounds?|raises \\$",
+      "interest[- ]rates?|(?:policy |deposit |mortgage |lending )?rate[ -](?:hike|cut|rise|increase|decision|path)s?|basis points|monetary policy|(?:raises?|cuts?|holds?|lifts?|lowers?|hikes?) rates|fomc|fed minutes|treasury yields?",
     ),
   ],
-  [
-    "Trade rules",
-    matcher("tariffs?|trade (?:war|deal|talks|truce)|export (?:control|curb|ban)s?|sanctions?"),
-  ],
+  ["Results", RESULTS],
+  ["Analyst view", ANALYSTS],
+  ["Trade policy", POLICY],
+  ["Inflation", INFLATION],
+  ["Jobs", JOBS],
+  ["Options", OPTIONS],
+  ["Deals", DEALS],
+  ["Listings", matcher("ipos?|goes? public|going public|public offering|stock debut|market debut")],
+  ["Leadership", LEADERS],
+  ["Medical approvals", APPROVALS],
+  ["Rules and lawsuits", LEGAL],
+  ["Hacks and outages", HACKS],
+  ["Money flows", FLOWS],
+  ["Payouts", PAYOUTS],
   ["Oil and gas", matcher("oil|crude|opec|natural gas|lng|hormuz")],
   ["Metals", matcher("gold|silver|copper|lithium|nickel|rare earths?|bullion")],
   ["Growth", GROWTH],
@@ -168,6 +205,12 @@ export interface Reading {
 }
 
 const BOTH: Side[] = ["crypto", "stocks"];
+/** How many signs a post needs. Politicians talk about the economy in passing, so theirs need the most. */
+const LEAST: Record<Desk, number> = { business: 2, world: 3, officials: 4 };
+/** Where to hear a podcast, which says nothing about those companies. */
+const PLAYERS = /\b(?:apple|spotify)\b/giu;
+const toHear = (text: string) =>
+  /podcast|episode|listen/i.test(text) && /\bapple\b/i.test(text) && /\bspotify\b/i.test(text);
 
 /** `money` is for an outlet that writes about little else, so its posts count unless they look like something else. */
 export function readPost(
@@ -175,7 +218,8 @@ export function readPost(
   desk: Desk = "business",
   money = false,
 ): Reading {
-  const all = `${text}\n${title}`;
+  const said = `${text}\n${title}`;
+  const all = toHear(said) ? said.replace(PLAYERS, "") : said;
   const path = link.replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "");
   const symbols = [...new Set([...all.matchAll(SYMBOL)].map(([, one, other]) => one ?? other))];
   const life = count(all, LIFE) + (OTHER_SECTION.test(path) ? 1 : 0);
@@ -187,16 +231,23 @@ export function readPost(
   const known = COMPANIES.test(all);
   const moved = MOVE.test(all);
   const options = OPTIONS.test(all);
+  const analysts = ANALYSTS.test(all);
+  const policy = POLICY.test(all);
   const section = SECTION.test(path);
+  const firm =
+    sure > 0 || known || moved || options || analysts || policy || symbols.length > 0 || section;
   const signs =
     sure +
     (symbols.length || options ? 2 : 0) +
     (known ? 1 : 0) +
     (moved ? 1 : 0) +
+    (analysts ? 2 : 0) +
+    (policy ? 1 : 0) +
+    // Politics alone isn't about money
+    (firm && MOVERS.test(all) ? 1 : 0) +
     count(all, MAYBE) +
     (section ? 2 : 0);
-  const firm = sure > 0 || known || moved || options || symbols.length > 0 || section;
-  const least = (desk === "business" ? 2 : 3) + (firm ? 0 : 1);
+  const least = LEAST[desk] + (firm ? 0 : 1);
   const counts = money ? signs > life * 2 : signs >= least + life * 2;
   return counts
     ? { money: true, sides: sidesOf(all, symbols), why: reasons(all, symbols) }
@@ -220,5 +271,7 @@ function reasons(all: string, symbols: string[]): string[] {
   const others = names.length ? [] : symbols.slice(0, 2).map((each) => `$${each}`);
   const topics = TOPICS.flatMap(([name, list]) => (list.test(all) ? [name] : []));
   const close = [...names, ...others, ...topics].slice(0, MOST_REASONS);
-  return close.length ? close : BROAD.filter((_, at) => count(all, SURE[at])).slice(0, 1);
+  if (close.length) return close;
+  if (RATES.test(all)) return ["Central banks"];
+  return BROAD.filter((_, at) => count(all, SURE[at])).slice(0, 1);
 }

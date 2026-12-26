@@ -28,7 +28,7 @@ export interface Release {
   /** The whole thing, on the publisher's own site. */
   link?: string;
   /** What a news outlet writes about, for a post from its own account. */
-  desk?: "business" | "world";
+  desk?: "business" | "world" | "officials";
   /** An outlet's post that doesn't look like financial news. */
   general?: boolean;
   /** Which sides of the site it belongs on, or nothing when that isn't clear, so it shows on both. */

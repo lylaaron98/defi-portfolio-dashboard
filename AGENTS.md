@@ -154,7 +154,7 @@ without "Not confirmed". See `docs/news.md`.
 
 Every source is read by `lib/money.ts` in `web/src/features/news`. It decides what's financial, which side of the Crypto and Stocks switch
 it goes on, and what it's about: never decide those anywhere else, or say that a post moved a price.
-It uses no AI. After changing its words, read a few hundred real posts it shows and hides, and update the figures in `docs/news.md`.
+It uses no AI. What counts follows `docs/what-moves-markets.md`, and a name alone never gets a post in. After changing its words, read a few hundred real posts it shows and hides, and update the figures in `docs/news.md`.
 
 Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or
 hide a headline that's in a group. Older posts load as someone scrolls, and none may show until everyone's posts reach back that far. Live video plays only in YouTube's own player, after someone presses play. Never cover, record or
