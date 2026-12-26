@@ -138,7 +138,8 @@ To turn on news sites or the Bureau of Labor Statistics, open the project on Ver
 The page never shows the address.
 
 It only looks while someone has the page open, at most every 5 minutes for the Bureau of Labor
-Statistics and every 30 seconds for the rest. The open page looks again every 15 seconds. If one stops answering, the page says so and keeps its last news for as long as the
+Statistics and every 30 seconds for the rest. The open page looks again every 15 seconds, by asking `/api/news` for
+the news alone. If one stops answering, the page says so and keeps its last news for as long as the
 server remembers it.
 
 ## For whoever changes this

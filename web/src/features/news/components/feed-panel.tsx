@@ -18,6 +18,8 @@ import type { Release } from "../lib/types";
 import classes from "./news-page.module.css";
 
 const FIRST = 30;
+/** The words that mean new items are on their way. */
+const MOVING = new Set(["Live", "Checking"]);
 
 const NOTES = {
   computer: "New York time. No test uses news sites.",
@@ -95,7 +97,9 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
       tools={
         live ? (
           <div className={classes.live}>
-            <span data-on={!paused || undefined}>{paused ? "Paused" : live}</span>
+            <span data-on={(!paused && MOVING.has(live)) || undefined}>
+              {paused ? "Paused" : live}
+            </span>
             <Button
               leftSection={
                 paused ? (
