@@ -152,7 +152,8 @@ send either through the site. The outlets in `outlets.ts` are on for everyone. W
 in their browser: never send it to the site or the engine. Never store a post, use one in a rule, test or alert, or show one
 without "Not confirmed". See `docs/news.md`.
 
-Outlets' posts only show when `lib/money.ts` in `web/src/features/news` takes them for financial news, unless someone switches that off.
+Every source is read by `lib/money.ts` in `web/src/features/news`. It decides what's financial, which side of the Crypto and Stocks switch
+it goes on, and what it's about: never decide those anywhere else, or say that a post moved a price.
 It uses no AI. After changing its words, read a few hundred real posts it shows and hides, and update the figures in `docs/news.md`.
 
 Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or

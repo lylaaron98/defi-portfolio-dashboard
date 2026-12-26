@@ -1,6 +1,7 @@
 "use client";
 
 import { Panel } from "@/components/page/panel";
+import type { Side } from "@/features/dashboard/lib/navigation";
 import { openTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { amount } from "@/lib/format";
@@ -35,6 +36,8 @@ const VIEWS: { value: View; label: string }[] = [
 /** These only ever hold posts, which never show beside samples. */
 const SOCIAL = new Set<View>(["world", "following"]);
 
+const TITLES: Record<Side, string> = { crypto: "Crypto", stocks: "Stocks and options" };
+
 const EMPTY: Partial<Record<View, string>> = {
   following: "No posts yet. Choose who to follow on Sources.",
 };
@@ -58,6 +61,8 @@ interface FeedPanelProps {
   silent?: number;
   /** Outlets' posts about anything else show too. */
   general?: boolean;
+  /** Which side of the site this is, once that's known. */
+  side?: Side | null;
   /** The names of everyone whose posts are read, whether or not one is here yet. */
   names?: string[];
 }
@@ -70,6 +75,7 @@ export function FeedPanel({
   past,
   silent = 0,
   general = false,
+  side = null,
   names = NOBODY,
 }: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
@@ -129,11 +135,13 @@ export function FeedPanel({
 
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = ({ lead, others }: Story) =>
-    [lead, ...others].some(({ by = "", title, summary, publisher, story, topic = "" }) => {
-      const text =
-        `${title} ${summary} ${publisher} ${by} ${topic} ${story?.title ?? ""}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
+    [lead, ...others].some(
+      ({ by = "", title, summary, publisher, story, topic = "", why = [] }) => {
+        const text =
+          `${title} ${summary} ${publisher} ${by} ${topic} ${story?.title ?? ""} ${why.join(" ")}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      },
+    );
   // A repeat of something already here isn't new
   const before = new Set(stories.map(({ lead }) => lead.id));
   const waiting =
@@ -176,7 +184,7 @@ export function FeedPanel({
 
   return (
     <Panel
-      title="Latest"
+      title={side ? TITLES[side] : "Latest"}
       tools={
         live ? (
           <div className={classes.live}>

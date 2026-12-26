@@ -171,6 +171,22 @@ describe("DashboardShell", () => {
     expect(within(control).getByRole("link", { current: true })).toHaveTextContent(side);
   });
 
+  it("changes side without leaving News, which has different news on each", async () => {
+    pathname = "/dashboard/replay";
+    renderShell().unmount();
+    pathname = "/dashboard/news";
+    renderShell();
+    const [control] = screen.getAllByRole("group", { name: "Crypto or stocks" });
+    const links = within(control).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([pathname, pathname]);
+    await userEvent.click(links[0]);
+    expect(within(control).getByRole("link", { current: true })).toHaveTextContent("Crypto");
+    const [menu] = screen.getAllByRole("navigation", { name: "Main" });
+    expect(within(menu).getByRole("link", { name: "Wallet" })).toBeInTheDocument();
+    await userEvent.click(links[1]);
+    expect(within(control).getByRole("link", { current: true })).toHaveTextContent("Stocks");
+  });
+
   it("opens a page from the search box", async () => {
     renderShell();
     await userEvent.type(screen.getByRole("combobox", { name: "Search pages" }), "vau");

@@ -1,4 +1,6 @@
+import type { Side } from "@/features/dashboard/lib/navigation";
 import type { Account } from "./following";
+import { readPost } from "./money";
 import type { Desk, Outlet } from "./outlets";
 import type { Release } from "./types";
 
@@ -27,6 +29,22 @@ export function isFrom(
   if (!from) return true;
   return from === "bluesky" ? kind === "social" : from === `site:${publisher}`;
 }
+
+const BOTH: Side[] = ["crypto", "stocks"];
+
+/** Reads a release or a site's headline the way posts are read. Official figures and decisions move everything. */
+export function placed(release: Release): Release {
+  const { kind, link, summary, title, topic } = release;
+  if (kind === "official" && topic !== "Filings") return { ...release, sides: BOTH };
+  const { money, sides, why } = readPost({ text: title, title: summary, link }, "business", true);
+  if (kind === "site") return { ...release, general: !money, sides: sides ?? ["stocks"], why };
+  // A filing is always about a share
+  return { ...release, sides: sides?.includes("crypto") ? BOTH : ["stocks"], why };
+}
+
+/** Whether it belongs on this side of the site. One that doesn't say is on both. */
+export const onSide = (side: Side | null, { sides }: Pick<Release, "sides">): boolean =>
+  !side || !sides || sides.includes(side);
 
 /** Everyone to read, once each. */
 export function writersOf(outlets: Outlet[], followed: Account[]): Writer[] {

@@ -20,8 +20,22 @@ function read(): Side {
   return last;
 }
 
-/** Only the page changes the side, and the menu is drawn again with it, so nothing needs telling. */
-const subscribe = () => () => {};
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** Changes the side without leaving the page, for one that shows something else on each. */
+export function chooseSide(side: Side) {
+  last = side;
+  try {
+    localStorage.setItem(MENU_SIDE_KEY, side);
+  } catch {
+    // It still works until the page is closed
+  }
+  listeners.forEach((listener) => listener());
+}
 
 /**
  * Which side of the menu to show. A page on one side decides it, and a page on both keeps the side
@@ -32,13 +46,7 @@ export function useMenuSide(page: string): Side | null {
   const saved = useSyncExternalStore<Side | null>(subscribe, read, () => null);
 
   useEffect(() => {
-    if (!own) return;
-    last = own;
-    try {
-      localStorage.setItem(MENU_SIDE_KEY, own);
-    } catch {
-      // It still works until the page is closed
-    }
+    if (own) chooseSide(own);
   }, [own]);
 
   return own ?? saved;

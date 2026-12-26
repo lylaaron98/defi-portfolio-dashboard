@@ -47,7 +47,8 @@ export function Face({ release: { face, kind } }: { release: Release }) {
 }
 
 export function FeedItem({ story: { lead, others }, now }: { story: Story; now?: number }) {
-  const { by, delay, kind, link, post, publisher, published, seen, summary, title, topic } = lead;
+  const { by, delay, kind, link, post, publisher, published, seen, summary, title, topic, why } =
+    lead;
   return (
     <li>
       <Face release={lead} />
@@ -68,6 +69,13 @@ export function FeedItem({ story: { lead, others }, now }: { story: Story; now?:
         </h3>
         {summary ? <p>{summary}</p> : null}
         <Card release={lead} />
+        {why?.length ? (
+          <ul aria-label="What it’s about" className={classes.why}>
+            {why.map((each) => (
+              <li key={each}>{each}</li>
+            ))}
+          </ul>
+        ) : null}
         <div className={classes.when}>
           {kind === "official" ? <b>Straight from the source</b> : null}
           {kind === "social" ? <b>Not confirmed</b> : null}

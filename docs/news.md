@@ -1,6 +1,6 @@
 # News and phone alerts
 
-The News page is one feed that fills by itself all day: what 22 news outlets post, and official releases straight from
+The News page is one feed that fills by itself all day: what 26 news outlets and writers post, and official releases straight from
 the people who publish them. You can add headlines from news sites and people to follow. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
 
 | From | What you get | How soon |
@@ -84,11 +84,13 @@ the real wait. No trading rule or test uses these headlines, and they don't send
 
 ## News outlets
 
-These fill the feed without any setup. Each is the outlet's own account on Bluesky, under its own web address.
+These fill the feed without any setup. Each is an account on Bluesky, and all but the last three are under the
+outlet's own web address. Those are Crypto News, Unusual Whales, which posts about shares and options, and Nick Timiraos, who covers the Federal
+Reserve for the Wall Street Journal. Bluesky has verified the last two.
 
 | Business | World |
 | --- | --- |
-| Reuters, Bloomberg, CNBC, Wall Street Journal, Financial Times, MarketWatch, Yahoo Finance, The Economist, Nikkei Asia, Business Insider, Fortune, The Information, TechCrunch, Decrypt | Associated Press, New York Times, Washington Post, The Guardian, Al Jazeera, CNN, NPR, Politico |
+| Reuters, Bloomberg, CNBC, Wall Street Journal, Financial Times, MarketWatch, Yahoo Finance, The Economist, Nikkei Asia, Business Insider, Fortune, The Information, TechCrunch, Decrypt, Protos, Crypto News, Unusual Whales, Nick Timiraos | Associated Press, New York Times, Washington Post, The Guardian, Al Jazeera, CNN, NPR, Politico |
 
 - Together they posted close to 600 times a day over Christmas 2026, which is probably a quiet time.
 - They're a choice of each outlet's stories and not all of them. Some stories need a subscription.
@@ -98,17 +100,33 @@ These fill the feed without any setup. Each is the outlet's own account on Blues
 
 ## Only financial news
 
-Outlets post about everything, so only their financial posts show at first: markets, the economy, companies, central banks, crypto,
-and politics or conflicts that move prices. To see the rest too, switch off **Only financial news** above the feed. It's kept
-in that browser. Official releases, news sites and people you follow always show.
+Outlets post about everything, so only what's financial shows at first: shares, options, markets, the economy, companies, central banks,
+crypto, and politics or conflicts that move prices. To see the rest too, switch off **Only financial news** above the feed. It's kept
+in that browser. Official releases and people you follow always show.
 
-It goes by the words in a post and the section of the outlet's site, in `web/src/features/news/lib/money.ts`. There's no AI in it, so
-it's sometimes wrong. On 6,545 real posts from December 2026 it kept about 4 in 10: almost all of Decrypt's and The
-Information's, and under 1 in 10 of The Guardian's or CNN's. Then 330 of them, 15 from each outlet, were sorted by reading them:
+One set of rules reads every source, by the words in a post and the section of the outlet's site, in
+`web/src/features/news/lib/money.ts`. There's no AI in it, so it's sometimes wrong. On 6,545 real posts from December 2026 it kept
+about 4 in 10. Then 330 of them, 15 from each outlet, were sorted by reading them:
 
 - 110 were clearly financial. It showed 99 and missed 11.
 - 162 clearly weren't. It showed 3.
 - 58 could go either way, such as a new AI product. It showed 29.
+
+## Which side, and what it's about
+
+The feed follows the Crypto and Stocks switch in the menu, which stays on News when it's pressed there. Rate decisions, inflation and
+jobs figures show on both, and so do shares that follow crypto, such as Coinbase. Anyone you follow shows on both unless the post is
+plainly about one.
+
+Under each post are up to three things it's about: companies and coins by name, then subjects such as **Price move** or **Options**. They
+come from the post's own words. **Price move** means the post says a price moved, never that the post moved it. Searching the feed
+for one of them finds the rest.
+
+About 200 companies, coins and people are known by name, in `lib/names.ts`. Elon Musk counts for Tesla and SpaceX, for example. Any other share is
+found by its symbol, such as $ABC or (NYSE: ABC), or by what's said, such as "shares fell".
+
+Most crypto news comes from Decrypt, Protos and **Crypto News**, an account that passes on stories from CoinDesk, Cointelegraph and others about
+once an hour. It isn't run by those sites.
 
 ## Following people
 
