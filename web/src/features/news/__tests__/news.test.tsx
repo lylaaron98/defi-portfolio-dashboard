@@ -1,4 +1,5 @@
 // SYNTHETIC: every release, company and time here is made up
+import { GET } from "@/app/api/news/route";
 import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
@@ -215,15 +216,101 @@ it("lays a month out in weeks from Monday", () => {
   expect(monthsFrom("2027-12-31", "2028-02-01")).toEqual(["2027-12", "2028-01", "2028-02"]);
 });
 
-it("looks again while it's open, whichever tab it's on", async () => {
+describe("while it's open", () => {
+  const latest = realNews(newsSchema.parse({ ...answer, headlines: [headline] }), new Date());
+  const site = vi.fn<(address: string) => Promise<Response>>();
+  const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+  const open = async () => {
+    vi.useFakeTimers();
+    const page = await show();
+    vi.stubGlobal("fetch", site);
+    return page;
+  };
+  beforeEach(() => {
+    site
+      .mockReset()
+      .mockImplementation(async () => Response.json({ source: "SYNTHETIC", data: latest }));
+  });
+
+  it("asks for the news alone every 15 seconds, whichever tab it's on", async () => {
+    const { unmount } = await open();
+    tab("Calendar");
+    await pass(30);
+    expect(site.mock.calls.map(([address]) => address)).toEqual(["/api/news", "/api/news"]);
+    // Refreshing the page would have the menu fetch every other page again
+    expect(refresh).not.toHaveBeenCalled();
+    tab("Feed");
+    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    unmount();
+    await pass(60);
+    expect(site).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for nothing while nobody can see it, and at once when they can", async () => {
+    await open();
+    const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await pass(60);
+    expect(site).not.toHaveBeenCalled();
+    seen.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(site).toHaveBeenCalledTimes(1);
+    seen.mockRestore();
+  });
+
+  it("keeps its news when the site stops answering, and says it isn't updating", async () => {
+    await open();
+    site.mockRejectedValue(new Error("away"));
+    await pass(15);
+    expect(screen.queryByText("Not updating")).not.toBeInTheDocument();
+    await pass(15);
+    expect(screen.getByText("Not updating")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC decision")).toBeInTheDocument();
+    site.mockResolvedValue(Response.json({ source: "SYNTHETIC", data: latest }));
+    await pass(15);
+    expect(screen.queryByText("Not updating")).not.toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+  });
+
+  it("has the page itself deal with someone who's signed out", async () => {
+    await open();
+    site.mockResolvedValue(Response.json({ problem: "Sign in first." }, { status: 401 }));
+    await pass(15);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks at once when the engine has something new, and again if that came during an answer", async () => {
+    const { unmount } = await open();
+    const [stream] = FakeStream.opened;
+    expect(stream.address).toBe("/api/news/live");
+    act(() => {
+      stream.dispatchEvent(new Event("changed"));
+      stream.dispatchEvent(new Event("changed"));
+      stream.dispatchEvent(new Event("changed"));
+    });
+    expect(site).toHaveBeenCalledTimes(1);
+    await pass(0);
+    expect(site).toHaveBeenCalledTimes(2);
+    unmount();
+    expect(stream.closed).toBe(true);
+  });
+});
+
+it("never asks again for samples", async () => {
+  vi.stubEnv("REAL_PRICES", "");
   vi.useFakeTimers();
-  const { unmount } = await show();
-  tab("Calendar");
-  act(() => void vi.advanceTimersByTime(30_000));
-  expect(refresh).toHaveBeenCalledTimes(2);
-  unmount();
-  vi.advanceTimersByTime(60_000);
-  expect(refresh).toHaveBeenCalledTimes(2);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(engine).not.toHaveBeenCalled();
+  expect(FakeStream.opened).toHaveLength(0);
+});
+
+it("gives an open page the same news as the page itself", async () => {
+  engine.mockResolvedValue(Response.json(answer));
+  const reply = await GET();
+  expect(reply.headers.get("cache-control")).toBe("no-store");
+  expect(await reply.json()).toMatchObject({
+    data: { releases: [{ title: "SYNTHETIC decision" }] },
+  });
 });
 
 it("puts news sites in the same feed, marked apart from official news", async () => {
@@ -244,16 +331,6 @@ it("says how to turn news sites on while none is", async () => {
   await show();
   tab("Sources");
   expect(screen.getByText(/NEWS_SITES/)).toBeInTheDocument();
-});
-
-it("asks at once when the engine has something new", async () => {
-  const { unmount } = await show();
-  const [stream] = FakeStream.opened;
-  expect(stream.address).toBe("/api/news/live");
-  act(() => void stream.dispatchEvent(new Event("changed")));
-  expect(refresh).toHaveBeenCalledTimes(1);
-  unmount();
-  expect(stream.closed).toBe(true);
 });
 
 describe("while new items keep coming", () => {

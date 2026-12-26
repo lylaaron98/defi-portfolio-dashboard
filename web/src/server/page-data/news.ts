@@ -1,3 +1,4 @@
+import { reaches } from "@/features/accounts/lib/access";
 import { problemSchema } from "@/features/prices/lib/chart-data";
 import { newsSchema, realNews } from "@/features/news/lib/real-news";
 import type { News } from "@/features/news/lib/types";
@@ -16,7 +17,8 @@ const LONGEST_WAIT = 20_000;
  * signed in gets them, and nobody does when sign-in is off.
  */
 async function isAdmin() {
-  return (await visitor()).state === "in" && !(await refusal("owner"));
+  const { state, account } = await visitor();
+  return state === "in" && reaches(account, "owner");
 }
 
 /**

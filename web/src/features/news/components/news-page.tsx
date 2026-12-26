@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { type CalendarEvent, type News, TOPICS } from "../lib/types";
 import { useBluesky } from "../lib/bluesky";
 import { type Account, following } from "../lib/following";
-import { useRefresh } from "../lib/use-refresh";
+import { useLatestNews } from "../lib/use-latest-news";
 import { CalendarPanel, dueColumns } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
@@ -23,17 +23,22 @@ const NEXT = 4;
 const NOBODY: Account[] = [];
 const DECISION = "Interest rate decision";
 
-/** How often to look again. The live site asks each publisher less often than that. */
-const EVERY = 15_000;
-
 /** What keeps the feed up to date, or null when nothing does. */
-const liveWords = ({ collector, checks }: News) =>
-  collector ? (collector.running ? "Live" : "Not running") : checks ? "Checking" : null;
+const liveWords = ({ collector, checks }: News, stuck: boolean) =>
+  stuck
+    ? "Not updating"
+    : collector
+      ? collector.running
+        ? "Live"
+        : "Not running"
+      : checks
+        ? "Checking"
+        : null;
 
-export function NewsPage({ news, source }: { news: News; source: string | null }) {
+export function NewsPage(opened: { news: News; source: string | null }) {
   const [topic, setTopic] = useState("All");
   // Here and not on Sources, so every tab stays up to date
-  useRefresh(news.collector || news.checks ? EVERY : null, !!news.collector);
+  const { news, source, stuck } = useLatestNews(opened.news, opened.source);
   // The live site has no filings
   const topics = news.checks ? TOPICS.filter((each) => each !== "Filings") : TOPICS;
   const events = news.calendar.filter((event) => topic === "All" || event.topic === topic);
@@ -80,7 +85,7 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
             <Grid gap="lg">
               <Grid.Col span={{ base: 12, lg: 7 }}>
                 <FeedPanel
-                  live={liveWords(news)}
+                  live={liveWords(news, stuck)}
                   now={news.now}
                   onSite={!!news.checks}
                   releases={releases}

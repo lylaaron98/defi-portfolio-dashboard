@@ -136,6 +136,9 @@ address only goes to publishers that ask for one. See `docs/news.md`.
 The live site reads news itself, in `web/src/server/site-news`, only while someone has the page open. It stores
 nothing and never shows which companies the owner follows. No rule or test may use it.
 
+An open page that looks again by itself asks a route for what changed, as `useLatestNews` does. Never call `router.refresh()` on a timer:
+the menu then fetches every other page again too, and Vercel's free plan can run out.
+
 News sites follow `HeadlineSource` in `engine/src/trade_engine/headlines.py`. They're off until the owner names them in
 `NEWS_SITES`, and on the live site only a signed-in admin sees them. Keep a title and a link and nothing more, for a week, in
 a file in the data folder: never in the database, which would never sleep. No rule, test or alert may use them. Never
