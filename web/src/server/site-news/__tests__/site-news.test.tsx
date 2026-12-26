@@ -111,7 +111,7 @@ it("gives the contact address only to the publisher that asks for one", async ()
     agent: new Headers(init.headers).get("User-Agent"),
     redirect: init.redirect,
   }));
-  expect(told).toHaveLength(8);
+  expect(told).toHaveLength(10);
   for (const { host, agent, redirect } of told) {
     expect(agent?.includes(CONTACT)).toBe(host === "www.bls.gov");
     expect(redirect).toBe("error");
@@ -130,16 +130,19 @@ it.each(["", "not an address", `${CONTACT}\r\nX-Other: 1`])(
   },
 );
 
-it("asks twice a minute at most, however often the page is opened", async () => {
+it("asks as often as each publisher allows, however often the page is opened", async () => {
   vi.stubEnv("NEWS_CONTACT", "");
   const first = await show();
   first.unmount();
   const second = await show();
   second.unmount();
-  expect(online).toHaveBeenCalledTimes(3);
+  expect(online).toHaveBeenCalledTimes(5);
   vi.setSystemTime(Date.now() + 31_000);
   await show();
-  expect(online).toHaveBeenCalledTimes(6);
+  expect(online).toHaveBeenCalledTimes(8);
+  vi.setSystemTime(Date.now() + 301_000);
+  await show();
+  expect(online).toHaveBeenCalledTimes(13);
 });
 
 it.each([
@@ -237,7 +240,7 @@ it("reads the same news sites as the engine", () => {
   );
   const engine = [...readFileSync(file, "utf8").matchAll(/"(https:[^"]+)"/g)].map(([, at]) => at);
   vi.stubEnv("NEWS_SITES", "all");
-  const here = [...PUBLISHERS.slice(-1), ...newsSites()].flatMap(({ feeds }) => feeds);
+  const here = [...PUBLISHERS.slice(-3), ...newsSites()].flatMap(({ feeds }) => feeds);
   expect(here.map(({ address }) => address)).toEqual(engine);
 });
 
@@ -256,4 +259,11 @@ it("has the same rate decision dates as the engine", () => {
       [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-"),
     ),
   ).toEqual(DECISIONS);
+});
+
+it("leaves out a summary that only repeats a form of words", async () => {
+  const { releases } = await siteNews(false);
+  const from = (name: string) => releases.find(({ publisher }) => publisher === name);
+  expect(from("White House orders")).toMatchObject({ kind: "official", summary: "" });
+  expect(from("Federal Reserve")?.summary).not.toBe("");
 });

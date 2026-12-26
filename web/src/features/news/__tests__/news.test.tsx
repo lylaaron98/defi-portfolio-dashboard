@@ -4,7 +4,7 @@ import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { onSide, placed } from "../lib/views";
+import { inView, onSide, placed } from "../lib/views";
 import { monthsFrom, weeksOf } from "../lib/calendar";
 import { inNewYork, momentOf } from "../lib/new-york";
 import { NewsPage } from "../components/news-page";
@@ -404,6 +404,24 @@ it.each([
   [7200, "2 hours"],
 ])("writes %s seconds as %s", (seconds, text) => {
   expect(howLong(seconds)).toBe(text);
+});
+
+it.each([
+  ["SYNTHETIC: Adjusting imports of widgets into the United States", false],
+  ["SYNTHETIC: Presidential message on a holiday", true],
+])("shows a government office's release only when it's about money: %s", (title, general) => {
+  const read = placed({
+    id: "1",
+    kind: "official",
+    title,
+    summary: "",
+    publisher: "White House orders",
+    day: "2028-01-04",
+    published: "",
+  });
+  expect(read).toMatchObject({ general, sides: ["crypto", "stocks"] });
+  expect(inView("officials", read)).toBe(true);
+  expect(inView("official", read)).toBe(true);
 });
 
 describe("where a release or a site's headline belongs", () => {

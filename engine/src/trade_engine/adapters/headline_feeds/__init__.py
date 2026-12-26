@@ -54,6 +54,21 @@ NEWS_SITES: tuple[HeadlineSource, ...] = (
     NewsSite(
         "ecb", "European Central Bank", "https://www.ecb.europa.eu/rss/press.html", official=True
     ),
+    # Its own pages say to keep an answer for 5 minutes.
+    NewsSite(
+        "white-house-orders",
+        "White House orders",
+        "https://www.whitehouse.gov/presidential-actions/feed/",
+        official=True,
+        seconds=300,
+    ),
+    NewsSite(
+        "white-house-statements",
+        "White House statements",
+        "https://www.whitehouse.gov/briefings-statements/feed/",
+        official=True,
+        seconds=300,
+    ),
     NewsSite(
         "marketwatch",
         "MarketWatch",

@@ -1,7 +1,8 @@
 // SYNTHETIC: every post here is made up
 import { readPost } from "../lib/money";
+import type { Desk } from "../lib/outlets";
 
-const shows = (text: string, desk: "business" | "world" = "business", more = {}, money = false) =>
+const shows = (text: string, desk: Desk = "business", more = {}, money = false) =>
   readPost({ text, ...more }, desk, money).money;
 
 it.each([
@@ -95,7 +96,7 @@ it("says which shares a person's words are about, and that a price moved only wh
   expect(about("Nvidia shares fell 4% on export controls").why).toEqual([
     "Nvidia",
     "Price move",
-    "Trade rules",
+    "Trade policy",
   ]);
   expect(about("Bitcoin developers drop a plan for the blockchain").why).toEqual(["Bitcoin"]);
 });
@@ -103,4 +104,43 @@ it("says which shares a person's words are about, and that a price moved only wh
 it("gives a broad reason when nothing closer fits, and none for what isn't picked", () => {
   expect(about("Hedge funds have a quiet week").why).toEqual(["Markets"]);
   expect(about("A soup recipe for a cold evening")).toEqual({ money: false, why: [] });
+});
+
+it.each([
+  ["Trump raises tariffs on made-up widgets", ["Trump", "Trade policy"]],
+  ["Senator Warren asks why the bank bailout cost so much", ["Elizabeth Warren"]],
+  ["AMD’s Lisa Su says demand for its chips is growing next quarter", ["AMD"]],
+  ["Analysts at Example Bank raise their price target on Acme stock", ["Analyst view"]],
+  ["Acme cuts its full-year outlook as revenue slows", ["Results"]],
+  ["Acme Bank’s chief executive resigns after a trading loss", ["Leadership"]],
+  ["FDA approves a drug from Acme Pharma, whose shares are up", ["Medical approvals"]],
+  ["SEC sues Acme over its stock sale", ["Rules and lawsuits"]],
+  ["Hackers steal funds from a made-up crypto exchange", ["Hacks and outages"]],
+  ["Acme announces a $2bn share buyback for shareholders", ["Payouts"]],
+  ["The Fed names a new head of banking research", ["Central banks"]],
+])("says what kind of news it is: %s", (text, why) => {
+  const read = readPost({ text });
+  expect(read.money).toBe(true);
+  expect(read.why).toEqual(expect.arrayContaining(why));
+});
+
+it.each([
+  "Trump speaks at a rally in a small town",
+  "Warren wishes everyone a happy new year",
+  "President Trump honours a made-up war hero",
+])("wants more than a politician's name: %s", (text) => {
+  expect(shows(text)).toBe(false);
+  expect(shows(text, "officials")).toBe(false);
+});
+
+it("doesn't take where to hear a podcast for the companies that carry it", () => {
+  const text = "Oil markets in our new podcast episode. Spotify: a.example. Apple: b.example";
+  expect(readPost({ text }).why).toEqual(["Oil and gas"]);
+  expect(readPost({ text: "Apple and Spotify shares rise" }).why).toContain("Spotify");
+});
+
+it("wants more from a politician, who talks about the economy in passing", () => {
+  const text = "The economy should work for all of us";
+  expect(shows(text)).toBe(true);
+  expect(shows(text, "officials")).toBe(false);
 });

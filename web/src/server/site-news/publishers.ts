@@ -14,6 +14,8 @@ export interface Feed {
 
 export interface Publisher {
   name: string;
+  /** Leaves the summary out, where it only repeats a form of words. */
+  titleOnly?: boolean;
   /** A news site gives a headline and a link only, and one odd story there doesn't hide the rest. */
   kind: "official" | "site";
   /** Asks programs for a contact email, so it's off without one. */
@@ -91,4 +93,18 @@ export const PUBLISHERS: Publisher[] = [
     fresh: MINUTE / 2,
     feeds: [{ address: "https://www.ecb.europa.eu/rss/press.html" }],
   },
+  // Its own pages say to keep an answer for 5 minutes
+  ...[
+    { name: "White House orders", page: "presidential-actions" },
+    { name: "White House statements", page: "briefings-statements" },
+  ].map(
+    ({ name, page }): Publisher => ({
+      name,
+      kind: "official",
+      titleOnly: true,
+      asksForContact: false,
+      fresh: 5 * MINUTE,
+      feeds: [{ address: `https://www.whitehouse.gov/${page}/feed/` }],
+    }),
+  ),
 ];

@@ -16,6 +16,7 @@ const STATES: Record<Listening, string> = {
 const DESKS: { desk: Desk; name: string }[] = [
   { desk: "business", name: "Business" },
   { desk: "world", name: "World" },
+  { desk: "officials", name: "Officials and politicians" },
 ];
 
 interface OutletsPanelProps {
