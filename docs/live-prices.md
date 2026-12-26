@@ -87,6 +87,8 @@ copy an address from one page to the other.
   Charts come from moomoo as well. No price is stored.
 - **Bitcoin and Ether** are on Markets and in the bar, in US dollars. moomoo gives them free for now, and they move at
   weekends too. Without them on your account, nothing shows. They have no chart, monitor or option prices yet.
+  Asking moomoo for a coin can give a price minutes old, with a different last close from the one it sends. So the page
+  never goes back to an older price, and the change since the last close only shows once moomoo has sent it.
 - **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes
   from `SIGN_IN_SECRET`, so changing that secret means connecting again. **Disconnect** deletes it here.
   To end it at moomoo too, remove it in moomoo's own settings.

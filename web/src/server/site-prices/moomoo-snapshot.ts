@@ -39,8 +39,15 @@ export async function snapshots(client: MoomooClient, codes: string[], denied?: 
     denied,
   });
   const { data } = readable(snapshotSchema, content);
-  return new Map(data.snapshot_list.map((each) => [each.code, each]));
+  return new Map(data.snapshot_list.map((each) => [each.code, withoutCoinClose(each)]));
 }
+
+/**
+ * For a coin, this can be minutes behind what moomoo pushes, with another day's close. Only the pushed one is
+ * used, or the change since then would jump between the two.
+ */
+const withoutCoinClose = (each: Snapshot): Snapshot =>
+  each.code.startsWith("CC.") ? { ...each, prev_close_price: null } : each;
 
 /** moomoo's name for a US share, a fund or a coin priced in US dollars. */
 export const codeOf = (symbol: string) =>

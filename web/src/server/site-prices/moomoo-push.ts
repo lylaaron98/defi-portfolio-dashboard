@@ -128,6 +128,7 @@ export async function* pushed(
         continue;
       }
       const next = { ...before, ...latest };
+      next.prev_close_price ??= before?.prev_close_price;
       if (before && older(latest, before)) {
         for (const name of TIMED) next[name] = before[name];
       }
