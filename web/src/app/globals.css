@@ -28,6 +28,10 @@
   --app-sol: #76bfdd;
   --app-usdc: #8cc896;
   --app-fiat: #b59a86;
+  /* Lines on a price chart, told apart by people with any colour vision */
+  --app-line-blue: #389bd0;
+  --app-line-amber: #cc8433;
+  --app-line-violet: #8a5cf0;
   --app-glide: 440ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -58,6 +62,9 @@
   --app-sol: #22779b;
   --app-usdc: #3b7c4a;
   --app-fiat: #a48770;
+  --app-line-blue: #1f86c4;
+  --app-line-amber: #b0651a;
+  --app-line-violet: #6b2fb5;
 }
 
 :root[data-mantine-color-scheme] {

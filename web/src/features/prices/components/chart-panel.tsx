@@ -8,20 +8,20 @@ import {
   SegmentedControl,
   Skeleton,
   Stack,
-  Switch,
   Text,
 } from "@mantine/core";
 import { useFocusTrap, useMergedRef } from "@mantine/hooks";
 import { IconMaximize, IconX } from "@tabler/icons-react";
-import { type CSSProperties, type ReactNode, type Ref, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useMemo, useState } from "react";
 import { useCandles } from "../hooks/use-candles";
+import { useDrawings } from "../hooks/use-drawings";
 import { useFullScreen } from "../hooks/use-full-screen";
 import type { LivePrices } from "../hooks/use-live-prices";
 import {
   allBars,
-  averages,
   candles as candlesOf,
   firstOf,
+  lengthOf,
   type Size,
   SIZE_FOR,
   SIZE_NAMES,
@@ -29,9 +29,13 @@ import {
 } from "../lib/candles";
 import { dollars, type Range, RANGES } from "../lib/chart-data";
 import { chartStyle } from "../lib/chart-style";
+import { tooEarly } from "../lib/drawings";
+import { signalsOf, strategy as strategyOf, worksOn } from "../lib/strategies";
+import { pricesOf, study, STUDY_NAMES } from "../lib/studies";
 import { CandleChart } from "./candle-chart";
 import { Change, Problem } from "./change";
 import classes from "./chart-panel.module.css";
+import { ChartTools, DrawingTools, StrategyNote } from "./chart-tools";
 
 const RANGE_NAMES: Record<Range, string> = {
   "1d": "1D",
@@ -42,8 +46,8 @@ const RANGE_NAMES: Record<Range, string> = {
   "2y": "2Y",
 };
 
-const AVERAGES = [20, 50];
-const NONE: { name: string; values: (number | null)[] }[] = [];
+/** Older prices are read for a calculation that needs them, up to this many times. */
+const MOST_STRETCHES = 5;
 
 /** While a market moves, a source that's asked has a new minute every minute. */
 const SOON = 60_000;
@@ -71,6 +75,7 @@ export function ChartPanel({
   const { part, full, setFull } = useFullScreen();
   const trap = useFocusTrap(full);
   const { size, range } = view;
+  const [drawing, setDrawing] = useState(false);
 
   return (
     <Paper
@@ -109,7 +114,7 @@ export function ChartPanel({
             value={size}
           />
         </div>
-        <Group className={classes.drawn} gap="md" wrap="nowrap">
+        <Group className={classes.drawn} gap="xs">
           <SegmentedControl
             aria-label="How prices are drawn"
             data={[
@@ -121,14 +126,7 @@ export function ChartPanel({
             size="xs"
             value={style.candles ? "candles" : "line"}
           />
-          <Switch
-            checked={style.averages}
-            label="Averages"
-            onChange={({ currentTarget }) =>
-              chartStyle.save({ ...style, averages: currentTarget.checked })
-            }
-            size="sm"
-          />
+          <ChartTools drawing={drawing} onDraw={() => setDrawing(!drawing)} />
         </Group>
         <ActionIcon
           aria-label={full ? "Leave full screen" : "Full screen"}
@@ -141,7 +139,17 @@ export function ChartPanel({
           {full ? <IconX size={18} /> : <IconMaximize size={18} />}
         </ActionIcon>
       </div>
-      <Prices full={full} live={live} symbol={symbol} view={view} />
+      <Prices
+        drawing={drawing}
+        full={full}
+        // What's in hand belongs to one share
+        key={symbol}
+        live={live}
+        onDrawing={setDrawing}
+        onView={setView}
+        symbol={symbol}
+        view={view}
+      />
     </Paper>
   );
 }
@@ -151,16 +159,24 @@ function Prices({
   view,
   live,
   full,
+  drawing,
+  onDrawing,
+  onView,
 }: {
   symbol: string;
   view: View;
   live: LivePrices;
   full: boolean;
+  /** True while the drawing tools are out. */
+  drawing: boolean;
+  onDrawing: (out: boolean) => void;
+  onView: (view: View) => void;
 }) {
   const style = chartStyle.use();
   const every = live.moving && SIZES[view.size].minutes !== null ? SOON : LATER;
   const {
     data,
+    dataUpdatedAt,
     error,
     fetchNextPage,
     hasNextPage,
@@ -176,16 +192,35 @@ function Prices({
 
   const bars = useMemo(() => allBars(data?.pages ?? []), [data]);
   const drawn = useMemo(() => candlesOf(bars, size), [bars, size]);
-  const lines = useMemo(
-    () =>
-      style.averages
-        ? AVERAGES.map((count) => ({
-            name: `Average of the last ${count} candles`,
-            values: averages(drawn, count),
-          }))
-        : NONE,
-    [drawn, style.averages],
+  const drawings = useDrawings(symbol);
+
+  const { strategy } = style;
+  const prices = useMemo(() => pricesOf(bars, drawn, size), [bars, drawn, size]);
+  const studies = useMemo(() => {
+    const wanted: string[] = [...style.studies, ...(strategy ? strategyOf(strategy).studies : [])];
+    return STUDY_NAMES.filter((name) => wanted.includes(name)).map((name) => ({
+      name,
+      lines: study(name).lines(prices),
+    }));
+  }, [style.studies, strategy, prices]);
+  const signals = useMemo(
+    () => (strategy ? signalsOf(strategy, prices, dataUpdatedAt / 1000) : []),
+    [strategy, prices, dataUpdatedAt],
   );
+
+  const daily = SIZES[size].minutes === null;
+  const empty = studies
+    .filter(({ lines }) => lines.every(({ values }) => values.every((value) => value === null)))
+    .map(({ name }) => study(name));
+  // A few more candles than it takes, so there's something to see
+  const short =
+    drawn.length < 2 * Math.max(0, ...studies.map(({ name }) => study(name).needs)) ||
+    empty.some(({ withinDay }) => !daily || !withinDay);
+  const further = short && hasNextPage && (data?.pages.length ?? 0) < MOST_STRETCHES;
+  const waiting = isFetchingNextPage || isFetchNextPageError || isPlaceholderData;
+  useEffect(() => {
+    if (further && !waiting) void fetchNextPage({ cancelRefetch: false });
+  }, [further, waiting, fetchNextPage]);
 
   if (error && !data) {
     return (
@@ -212,11 +247,31 @@ function Prices({
           ) : null}
         </Group>
       ) : null}
+      {strategy ? (
+        <StrategyNote
+          candles={drawn}
+          daily={daily}
+          name={strategy}
+          onShorter={() => onView({ size: "5m", range: "1d" })}
+          signals={signals}
+          works={worksOn(strategyOf(strategy), size)}
+        />
+      ) : null}
+      {drawing || drawings.selected ? (
+        <DrawingTools
+          drawings={drawings}
+          onClose={() => {
+            drawings.pick(null);
+            onDrawing(false);
+          }}
+        />
+      ) : null}
       <CandleChart
-        averages={lines}
         candles={drawn}
-        daily={SIZES[size].minutes === null}
+        daily={daily}
+        drawings={drawings}
         full={full}
+        length={lengthOf(size)}
         line={!style.candles}
         live={quote?.last}
         loading={isPlaceholderData}
@@ -227,8 +282,23 @@ function Prices({
             void fetchNextPage({ cancelRefetch: false });
           }
         }}
+        signals={signals}
+        studies={studies}
         view={{ key: `${size} ${range}`, first: range ? firstOf(drawn, range) : undefined }}
       />
+      {empty.length && !further && !isPlaceholderData ? (
+        <Text c="dimmed" size="xs">
+          Nothing to draw for {empty.map(({ label }) => label).join(", ")}:{" "}
+          {daily && empty.every(({ withinDay }) => withinDay)
+            ? "pick candles shorter than a day."
+            : "these prices don’t have enough to work it out."}
+        </Text>
+      ) : null}
+      {drawings.list.some((each) => tooEarly(each, drawn, lengthOf(size))) ? (
+        <Text c="dimmed" size="xs">
+          Something you drew starts before these candles. Go back, or pick longer ones, to see it.
+        </Text>
+      ) : null}
       {isFetchNextPageError ? (
         <Group gap="sm" role="alert">
           <Text c="dimmed" size="sm">

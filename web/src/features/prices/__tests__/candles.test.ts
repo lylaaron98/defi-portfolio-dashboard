@@ -1,7 +1,6 @@
 // SYNTHETIC: every price here is made up
 import {
   allBars,
-  averages,
   BASES,
   candles,
   firstOf,
@@ -19,7 +18,14 @@ import { sampleCandles } from "../lib/sample-prices";
 
 const at = (text: string) => Date.parse(text) / 1000;
 /** A bar that starts then, and closes one above its open. */
-const bar = (text: string, open: number): Bar => [at(text), open, open + 2, open - 1, open + 1];
+const bar = (text: string, open: number, volume: number | null = 10): Bar => [
+  at(text),
+  open,
+  open + 2,
+  open - 1,
+  open + 1,
+  volume,
+];
 const stretch = (bars: Bar[]): Stretch => ({ source: null, minutes: 1, bars, more: true });
 const starts = (bars: Bar[], size: (typeof SIZE_NAMES)[number]) =>
   candles(bars, size).map(({ time }) => new Date(time * 1000).toISOString().slice(0, 16));
@@ -41,10 +47,16 @@ it("joins minutes into two-minute candles without losing a price", () => {
   ];
   expect(candles(bars, "2m")).toEqual([
     // The minute before the open stays out of the open's candle
-    { time: at("2026-01-07T09:28:00Z"), open: 100, high: 102, low: 99, close: 101 },
-    { time: at("2026-01-07T09:30:00Z"), open: 110, high: 112, low: 104, close: 106 },
-    { time: at("2026-01-07T09:32:00Z"), open: 107, high: 109, low: 106, close: 108 },
+    { time: at("2026-01-07T09:28:00Z"), open: 100, high: 102, low: 99, close: 101, volume: 10 },
+    { time: at("2026-01-07T09:30:00Z"), open: 110, high: 112, low: 104, close: 106, volume: 20 },
+    { time: at("2026-01-07T09:32:00Z"), open: 107, high: 109, low: 106, close: 108, volume: 10 },
   ]);
+});
+
+it("doesn't say how much traded in a candle when part of it is unknown", () => {
+  const bars = [bar("2026-01-07T14:30:00Z", 100), bar("2026-01-07T14:31:00Z", 100, null)];
+  expect(candles(bars, "2m")[0].volume).toBeNull();
+  expect(candles(bars, "1m").map(({ volume }) => volume)).toEqual([10, null]);
 });
 
 it("counts hours from the open, and starts weeks on a Monday", () => {
@@ -108,11 +120,6 @@ describe("putting in the newest prices", () => {
     expect(withNewest(old, later)).toEqual([later]);
     expect(withNewest(old, stretch([]))).toBe(old);
   });
-});
-
-it("averages only once there are enough prices", () => {
-  const all = [1, 2, 3, 7].map((close) => ({ close }));
-  expect(averages(all, 3)).toEqual([null, null, 2, 4]);
 });
 
 it("names years, months, days and times under the chart", () => {

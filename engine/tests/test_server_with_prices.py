@@ -28,6 +28,7 @@ def test_a_chart_reaches_the_app(sample_prices: None) -> None:
             assert [close["day"] for close in content["closes"]] == ["2026-01-07", "2026-01-06"]
             status, latest, _ = get(server, "/candles?symbol=SPY&size=1")
             assert (status, latest["source"], latest["minutes"]) == (200, "sample", 1)
+            assert latest["bars"][0][5] > 0
             first = latest["bars"][0][0]
             status, older, _ = get(server, f"/candles?symbol=SPY&size=1&before={first}")
             assert status == 200

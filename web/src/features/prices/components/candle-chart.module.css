@@ -14,8 +14,33 @@
   flex: 1;
 }
 
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+.chart[data-full] .stage {
+  flex: 1;
+}
+
+/* Over the chart while a tool is in hand, so a finger draws in place of moving the chart */
+.surface {
+  cursor: crosshair;
+  inset: 0;
+  position: absolute;
+  touch-action: none;
+  z-index: 3;
+}
+
+.surface[data-moving] {
+  cursor: move;
+}
+
 .plot {
-  height: clamp(280px, 46vh, 460px);
+  /* Each calculation with a chart of its own adds to the height, so the prices keep theirs */
+  height: calc(clamp(280px, 46vh, 460px) + var(--under, 0) * 100px);
   position: relative;
   /* Holding a finger down reads a candle, so it mustn't select anything */
   -webkit-touch-callout: none;
@@ -37,6 +62,12 @@
   border-radius: 8px;
   outline: 2px solid var(--app-accent);
   outline-offset: 4px;
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .readout {
@@ -61,13 +92,13 @@
   color: var(--app-loss);
 }
 
-/* The two averages are told apart by their colour and by one being dashed */
 .legend {
   color: var(--app-muted);
   display: flex;
   flex-wrap: wrap;
   font-size: 0.75rem;
-  gap: 4px 18px;
+  font-variant-numeric: tabular-nums;
+  gap: 4px 16px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -76,17 +107,52 @@
 .legend li {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
+.legend b {
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+/* Lines of one colour are told apart by being dashed */
 .legend li::before {
-  border-top: 2px solid var(--app-sol);
+  border-top: 2px solid var(--line);
   content: "";
   width: 18px;
 }
 
-.legend li + li::before {
-  border-top: 2px dashed var(--app-btc);
+.legend li[data-dashed]::before {
+  border-top-style: dashed;
+}
+
+.legend li[data-bars]::before {
+  border-top-width: 8px;
+  opacity: 0.6;
+  width: 8px;
+}
+
+@media (max-height: 500px) {
+  .chart[data-full] .reading {
+    flex-direction: row;
+    gap: 18px;
+  }
+
+  .chart[data-full] .readout {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+
+  .chart[data-full] .legend {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chart[data-full] {
+    gap: 4px;
+  }
 }
 
 .tools {

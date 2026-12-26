@@ -6,8 +6,18 @@ export type PriceSymbol = (typeof SYMBOLS)[number];
 export const RANGES = ["1d", "1w", "1m", "6m", "1y", "2y"] as const;
 export type Range = (typeof RANGES)[number];
 
-/** When it starts, in seconds since 1970, then its open, high, low and close. */
-export const barSchema = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]);
+/**
+ * When it starts, in seconds since 1970, then its open, high, low and close. Candles also say how much
+ * traded, or null when the source doesn't.
+ */
+export const barSchema = z.tuple([
+  z.number(),
+  z.number(),
+  z.number(),
+  z.number(),
+  z.number(),
+  z.number().nullable().optional(),
+]);
 export type Bar = z.infer<typeof barSchema>;
 
 export const chartSchema = z.object({

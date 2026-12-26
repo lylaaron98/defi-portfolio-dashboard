@@ -35,6 +35,8 @@ let candlesAsked: string[];
 beforeEach(() => {
   source = null;
   problem = null;
+  localStorage.clear();
+  drawing.added = 0;
   candlesAsked = [];
   FakeEventSource.opened = [];
   vi.stubGlobal("EventSource", FakeEventSource);
@@ -213,4 +215,101 @@ it("credits the chart library, as its licence asks", async () => {
     "href",
     "https://www.tradingview.com/",
   );
+});
+
+const drawnNames = () =>
+  within(screen.getByRole("list", { name: "Drawn on the chart" }))
+    .getAllByRole("listitem")
+    .map((each) => each.textContent!.replace(/ \S+$/, ""));
+
+it("draws what's picked under Indicators, and keeps the choice", async () => {
+  await open();
+  await userEvent.click(screen.getByRole("button", { name: "Indicators, 1 on" }));
+  await userEvent.click(await screen.findByRole("checkbox", { name: "MACD" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "SMA 20" }));
+  expect(drawnNames()).toEqual(["SMA 20", "Volume", "Gap", "MACD", "Signal line"]);
+  // The candles, the line and these five
+  await waitFor(() => expect(drawing.added).toBe(7));
+  expect(JSON.parse(localStorage.getItem("chart-style")!).studies).toEqual([
+    "sma20",
+    "volume",
+    "macd",
+  ]);
+  await userEvent.click(screen.getByRole("checkbox", { name: "MACD" }));
+  await waitFor(() => expect(drawing.added).toBe(4));
+});
+
+it("marks a strategy's signals, says what it looks for, and takes it off again", async () => {
+  await open();
+  await userEvent.click(screen.getByRole("button", { name: "Strategies" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Average crossover/ }));
+  const note = screen.getByRole("group", { name: "Average crossover strategy" });
+  expect(note).toHaveTextContent("Buy when EMA 9 rises above EMA 21");
+  expect(note).toHaveTextContent(/\d+ signals on this chart\. Latest: (buy|sell) at \$/);
+  expect(note).toHaveTextContent("not advice");
+  expect(drawnNames()).toEqual(["EMA 9", "EMA 21", "Volume"]);
+  await waitFor(() => expect(drawing.marks.length).toBeGreaterThan(3));
+  await userEvent.click(screen.getByRole("button", { name: "Remove Average crossover" }));
+  await waitFor(() => expect(drawing.marks).toEqual([]));
+  expect(drawnNames()).toEqual(["Volume"]);
+});
+
+it("offers shorter candles when a strategy needs them", async () => {
+  await open();
+  await userEvent.click(screen.getByRole("radio", { name: "1Y" }));
+  await userEvent.click(screen.getByRole("button", { name: "Strategies" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^VWAP cross/ }));
+  expect(await screen.findByText(/pick candles shorter than a day/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Use 5-minute candles" }));
+  expect(await screen.findByText(/signals on this chart/)).toBeInTheDocument();
+  expect(screen.queryByText(/Nothing to draw/)).not.toBeInTheDocument();
+});
+
+it("reads older prices by itself when a calculation needs them", async () => {
+  await open();
+  expect(candlesAsked.some((each) => each.includes("before"))).toBe(false);
+  await userEvent.click(screen.getByRole("radio", { name: "1h" }));
+  await userEvent.click(screen.getByRole("button", { name: "Strategies" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Golden cross/ }));
+  await waitFor(() => expect(candlesAsked.some((each) => each.includes("before"))).toBe(true));
+  await waitFor(() => expect(screen.queryByText(/Nothing to draw/)).not.toBeInTheDocument());
+});
+
+it("draws with the keyboard, and undoes, deletes and keeps what's drawn", async () => {
+  await open();
+  const saved = () => JSON.parse(localStorage.getItem("chart-drawings") ?? "{}").QQQ ?? [];
+  const tools = () => within(screen.getByRole("group", { name: "Drawing tools" }));
+  await userEvent.click(screen.getByRole("button", { name: "Draw" }));
+  await userEvent.click(tools().getByRole("radio", { name: "Line" }));
+  act(() => screen.getByRole("slider", { name: "QQQ price" }).focus());
+  await userEvent.keyboard("{ArrowLeft}{Enter}{PageUp}{Enter}");
+  expect(saved()).toHaveLength(1);
+  expect(saved()[0]).toMatchObject({ tool: "line" });
+  const [from, to] = saved()[0].places;
+  expect(to.time - from.time).toBe(300);
+
+  await userEvent.click(tools().getByRole("radio", { name: "Price" }));
+  act(() => screen.getByRole("slider", { name: "QQQ price" }).focus());
+  await userEvent.keyboard("{Enter}");
+  expect(saved()).toHaveLength(2);
+  await userEvent.keyboard("{Delete}");
+  expect(saved()).toHaveLength(1);
+  await userEvent.click(tools().getByRole("button", { name: "Undo" }));
+  expect(saved()).toHaveLength(2);
+  await userEvent.click(tools().getByRole("button", { name: /Delete|Clear all/ }));
+  await userEvent.click(tools().getByRole("button", { name: /Clear all/ }));
+  expect(saved()).toEqual([]);
+});
+
+it("puts a tool away with Escape before it leaves the full screen", async () => {
+  await open();
+  await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  await userEvent.click(screen.getByRole("button", { name: "Draw" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Trend" }));
+  act(() => screen.getByRole("slider", { name: "QQQ price" }).focus());
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("radio", { name: "Trend" })).not.toBeChecked();
+  expect(screen.getByRole("dialog", { name: "QQQ chart, full screen" })).toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: /full screen/ })).not.toBeInTheDocument();
 });

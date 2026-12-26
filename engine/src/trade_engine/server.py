@@ -419,7 +419,10 @@ def _bars_content(bars: Sequence[Bar]) -> list[list[float]]:
 def _candles_content(candles: Candles) -> dict[str, Any]:
     return {
         "minutes": candles.minutes,
-        "bars": _bars_content(candles.bars),
+        "bars": [
+            [*prices, None if bar.volume is None else float(bar.volume)]
+            for prices, bar in zip(_bars_content(candles.bars), candles.bars, strict=True)
+        ],
         "more": candles.more,
     }
 

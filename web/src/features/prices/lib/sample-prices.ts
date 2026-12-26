@@ -39,6 +39,18 @@ export function samplePrice(symbol: PriceSymbol, minute: number) {
   return Math.round((base + 14 + days * rise + waves) * 100) / 100;
 }
 
+/** Made-up shares traded in a stretch: most near the open and the close, like a real day. */
+function sampleVolume(symbol: PriceSymbol, first: number, minutes: number) {
+  const share = (at: number) => {
+    const middle = ((((at % SESSION) + SESSION) % SESSION) / SESSION - 0.5) * 2;
+    return 600 + 1800 * middle ** 2 + 500 * (1 + Math.sin(at * 2.3 + SHAPE[symbol].shift));
+  };
+  const step = Math.max(minutes / 30, 1);
+  let sum = 0;
+  for (let at = first; at < first + minutes; at += step) sum += share(at) * step;
+  return Math.round(sum);
+}
+
 /** The last weekdays, oldest first, as the time each session opens. */
 export function sampleSessions(count: number) {
   const found: number[] = [];
@@ -62,6 +74,7 @@ function sessionBars(symbol: PriceSymbol, opens: number, index: number, minutes:
       Math.max(...inside),
       Math.min(...inside),
       inside[1],
+      sampleVolume(symbol, first, minutes),
     ];
   });
 }

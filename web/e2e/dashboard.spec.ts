@@ -423,4 +423,50 @@ test.describe("the candle chart on a phone", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(full).toBeHidden();
   });
+
+  test("marks a strategy, and draws a line that a finger can move", async ({ page }) => {
+    test.skip(test.info().project.name !== "chromium", "Only Chromium can pretend to be touched");
+    await page.goto("/dashboard/markets");
+    const chart = page.getByRole("slider", { name: "QQQ price" });
+    await expect(chart.locator("canvas").first()).toBeVisible();
+    await page.getByRole("button", { name: "Strategies" }).tap();
+    await page.getByRole("button", { name: /^MACD crossover/ }).tap();
+    await expect(page.getByText(/signals on this chart/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Draw" }).tap();
+    const tools = page.getByRole("group", { name: "Drawing tools" });
+    await tools.getByText("Line", { exact: true }).tap();
+    await chart.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await chart.boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const swipe = async (from: [number, number], to: [number, number]) => {
+      const at = ([x, y]: [number, number]) => [{ x: box.x + x, y: box.y + y }];
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+      for (const part of [0.3, 0.6, 1]) {
+        const now = [0, 1].map((side) => from[side] + (to[side] - from[side]) * part);
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: at(now as [number, number]),
+        });
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const saved = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("chart-drawings") ?? "{}").QQQ ?? []);
+    await swipe([60, 60], [180, 140]);
+    await expect.poll(async () => (await saved()).length).toBe(1);
+    const [before] = await saved();
+    expect(before.places[1].time).toBeGreaterThan(before.places[0].time);
+    expect(before.places[1].price).toBeLessThan(before.places[0].price);
+
+    // The end that was just drawn, taken higher. The start stays where it was
+    await swipe([180, 140], [200, 40]);
+    await expect
+      .poll(async () => (await saved())[0].places[1].price)
+      .toBeGreaterThan(before.places[1].price);
+    expect((await saved())[0].places[0]).toEqual(before.places[0]);
+
+    await tools.getByRole("button", { name: "Delete" }).tap();
+    await expect.poll(saved).toEqual([]);
+  });
 });

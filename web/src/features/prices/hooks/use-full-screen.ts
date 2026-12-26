@@ -61,7 +61,11 @@ export function useFullScreen() {
 
   useEffect(() => {
     if (!full) return;
-    const leave = (event: KeyboardEvent) => event.key === "Escape" && setFull(false);
+    const leave = ({ key, target }: KeyboardEvent) => {
+      // An open menu closes first
+      const inMenu = target instanceof Element && target.closest("[data-choices]");
+      if (key === "Escape" && !inMenu) setFull(false);
+    };
     window.addEventListener("keydown", leave);
     return () => window.removeEventListener("keydown", leave);
   }, [full]);

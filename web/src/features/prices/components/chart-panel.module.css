@@ -10,7 +10,7 @@
   grid-template-areas:
     "title ranges fill"
     "sizes drawn drawn";
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto 34px;
 }
 
 .title {
@@ -19,6 +19,7 @@
 
 .ranges {
   grid-area: ranges;
+  justify-self: end;
 }
 
 .fill {
@@ -102,10 +103,12 @@
   }
 
   .ranges {
+    justify-self: auto;
     width: 100%;
   }
 
   .drawn {
+    gap: 6px;
     justify-self: start;
   }
 }

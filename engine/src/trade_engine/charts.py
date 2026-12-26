@@ -55,6 +55,8 @@ class Bar:
     high: Decimal
     low: Decimal
     close: Decimal
+    volume: Decimal | None = None
+    """How many were traded. None once any minute in it didn't say."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +85,8 @@ class Candles:
 
 # Times are stored in UTC. New York's clock decides which day and session a minute belongs to.
 _MINUTES = """
-    SELECT starts_at, open, high, low, close, (starts_at AT TIME ZONE 'America/New_York') AS local
+    SELECT starts_at, open, high, low, close, volume,
+        (starts_at AT TIME ZONE 'America/New_York') AS local
     FROM engine.price
     WHERE instrument_id = (SELECT id FROM engine.instrument WHERE name = %(name)s)
         AND seconds = 60 AND source = %(source)s AND kind = 'trade'
@@ -99,7 +102,8 @@ _LAST_DAY = f"""
 # The first line of conditions repeats the second in UTC, so the database can use its index.
 _BARS = f"""
     SELECT min(starts_at), (array_agg(open ORDER BY starts_at))[1], max(high), min(low),
-        (array_agg(close ORDER BY starts_at DESC))[1]
+        (array_agg(close ORDER BY starts_at DESC))[1],
+        CASE WHEN count(volume) = count(*) THEN sum(volume) END
     FROM ({_MINUTES}
         AND starts_at >= %(last)s::date - %(back)s::interval
         AND starts_at < %(last)s::date + interval '2 days'

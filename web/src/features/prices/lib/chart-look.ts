@@ -13,7 +13,12 @@ export function chartColors() {
     accent: read("accent"),
     gain: read("gain"),
     loss: read("loss"),
-    averages: [read("sol"), read("btc")],
+    lines: {
+      blue: read("line-blue"),
+      amber: read("line-amber"),
+      violet: read("line-violet"),
+      muted: read("muted"),
+    },
   };
 }
 

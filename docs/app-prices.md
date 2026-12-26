@@ -73,12 +73,54 @@ from 1D to 2Y, pick a length that's easy to read.
 A live price is a line across the chart and never part of a candle. With moomoo connected, new candles are read every
 minute while the market moves. The last candle can still be growing.
 
+### Indicators
+
+**Indicators** draws calculations: moving averages (SMA 20, 50 and 200, EMA 9 and 21), VWAP, Bollinger Bands, a price
+channel, the previous day's levels, the opening range, volume, RSI and MACD. RSI and MACD get a chart of their own
+under the prices. The numbers above the chart are for the candle you point at. Older prices load by themselves when a
+calculation needs them.
+
+VWAP and the levels follow [price-levels.md](price-levels.md), worked out from the bars the chart has, so they're a little
+less exact than the engine's. The chart doesn't know about early closes either: on those few days, trading after 13:00
+counts too, and the next day's previous levels include it.
+
+### Strategies
+
+**Strategies** has eight well-known rules. Picking one draws what it needs and marks each finished candle that met it:
+
+| Strategy | Buy | Sell |
+| --- | --- | --- |
+| Average crossover | EMA 9 rises above EMA 21 | It falls below |
+| Golden cross | SMA 50 rises above SMA 200 | It falls below |
+| RSI reversal | RSI 14 comes back above 30 | It comes back below 70 |
+| MACD crossover | MACD (12, 26) rises above its signal line (9) | It falls below |
+| Bollinger bounce | The close comes back above the lower band (20, 2) | It comes back below the upper one |
+| Channel breakout | The close is above the 20 candles before | After a buy, it's below the 10 before |
+| VWAP cross | The close rises above VWAP | It falls below |
+| Opening range breakout | The first close above the first 30 minutes | The first close below them |
+
+They're textbook rules for studying a chart. A mark doesn't say whether it made money, because it leaves out fees, the gap
+between bid and ask, and luck. To test a rule properly, write it as a [trading rule](trading-rules.md) and use
+[the simulator](simulator.md). Nothing here places an order.
+
+A candle that's still growing never gets a mark. An average that counts every earlier price, such as an EMA, can shift
+slightly on its oldest candles when more history loads.
+
+### Drawing
+
+**Draw** has a line, a trend line that carries on to the right, a price across the chart, and Fibonacci levels. Tap or
+drag to place one. Tap it later to move or delete it. With the keyboard, pick a candle with the arrows and press Enter.
+Points jump to a candle's own high, low, open or close when they're near it.
+
+Drawings and choices stay in this browser. They're never sent anywhere, and another device doesn't have them.
+
 It's drawn with TradingView's Lightweight Charts, which is free under the Apache 2.0 licence. The licence asks for
 its notice and a link to TradingView on the page, so keep both under the chart.
 
 **For whoever changes this:** the source gives bars of 1, 5 and 30 minutes and a day, through
 `/api/prices/candles`, and `candles.ts` in `web/src/features/prices/lib` joins them into the other lengths. The chart
-library only knows UTC, so `newYorkClock` there writes New York's clock as if it were UTC.
+library only knows UTC, so `newYorkClock` there writes New York's clock as if it were UTC. Calculations are in `studies.ts`, strategies in
+`strategies.ts` and drawings in `drawings.ts`. Tests check that no calculation or signal uses a later price.
 
 ## The bar at the top of every page
 
