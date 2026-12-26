@@ -92,11 +92,17 @@ const writer = ({ publisher, by }: Release) => by ?? publisher;
 /** `releases` are newest first, and so are the stories. */
 export function storiesIn(releases: Release[]): Story[] {
   const groups: Release[][] = [];
+  let near = 0;
   for (const release of [...releases].reverse()) {
+    // Going forward in time, a group that's too old for this one is too old for the rest
+    while (near < groups.length && (release.at ?? 0) - (groups[near][0].at ?? 0) > APART) near += 1;
     // One publisher's second headline is an update, so it stays separate
-    const group = groups.find(
-      (each) => sameStory(each[0], release) && !each.some((had) => writer(had) === writer(release)),
-    );
+    let group: Release[] | undefined;
+    for (let at = near; at < groups.length && !group; at += 1) {
+      const each = groups[at];
+      if (sameStory(each[0], release) && !each.some((had) => writer(had) === writer(release)))
+        group = each;
+    }
     if (group) group.push(release);
     else groups.push([release]);
   }

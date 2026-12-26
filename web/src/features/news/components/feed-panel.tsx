@@ -1,44 +1,48 @@
 "use client";
 
 import { Panel } from "@/components/page/panel";
-import { amount, weekday } from "@/lib/format";
-import { Button, SegmentedControl, TextInput } from "@mantine/core";
-import {
-  IconBrandBluesky,
-  IconBuildingBank,
-  IconNews,
-  IconPlayerPause,
-  IconPlayerPlay,
-  IconSearch,
-} from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { howLongAgo } from "../lib/real-news";
-import { apart, storiesIn, type Story } from "../lib/stories";
+import { openTab } from "@/components/page/sub-pages";
+import { ROUTES } from "@/lib/constants/routes";
+import { amount } from "@/lib/format";
+import { Button, Loader, SegmentedControl, Select, TextInput } from "@mantine/core";
+import { IconArrowUp, IconPlayerPause, IconPlayerPlay, IconSearch } from "@tabler/icons-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import type { Past } from "../lib/bluesky";
+import { storiesIn, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
-import classes from "./news-page.module.css";
+import { type From, inView, isFrom, NOT_CONNECTED, type View } from "../lib/views";
+import { Face, FeedItem } from "./feed-item";
+import classes from "./feed.module.css";
 
-const FIRST = 30;
+/** How many show at first, and how many more each time someone nears the end. */
+const STEP = 30;
+/** How far below the screen the end can be when more is fetched, so it's there before it's needed. */
+const AHEAD = "1200px";
+const FACES = 3;
 /** The words that mean new items are on their way. */
 const MOVING = new Set(["Live", "Checking"]);
+const NO_STORIES: Story[] = [];
+const NOBODY: string[] = [];
 
-const NOTES = {
-  computer: "New York time. No test uses news sites.",
-  site: "New York time.",
-};
-
-const KINDS = [
+const VIEWS: { value: View; label: string }[] = [
   { value: "all", label: "All" },
+  { value: "business", label: "Business" },
+  { value: "world", label: "World" },
   { value: "official", label: "Official" },
-  { value: "site", label: "News sites" },
-  { value: "social", label: "Bluesky" },
+  { value: "following", label: "Following" },
 ];
+/** These only ever hold posts, which never show beside samples. */
+const SOCIAL = new Set<View>(["world", "following"]);
 
-const EMPTY: Record<string, string> = {
-  site: "No headlines from news sites here.",
-  social: "No posts yet. Choose who to follow on Sources.",
+const EMPTY: Partial<Record<View, string>> = {
+  following: "No posts yet. Choose who to follow on Sources.",
 };
 
-const ICONS = { official: IconBuildingBank, site: IconNews, social: IconBrandBluesky };
+const PLATFORMS: { value: From; label: string }[] = [
+  { value: "bluesky", label: "Bluesky" },
+  { value: "x", label: "X (not connected)" },
+  { value: "telegram", label: "Telegram (not connected)" },
+];
 
 interface FeedPanelProps {
   /** Newest first. */
@@ -47,23 +51,38 @@ interface FeedPanelProps {
   now?: number;
   /** What's keeping it up to date, or null when nothing is. */
   live: string | null;
-  /** The live site doesn't keep track of when it saw each one. */
-  onSite: boolean;
-  /** Posts are genuine, so they never show beside samples. */
-  social: boolean;
+  /** For going further back through the posts, or null beside samples. */
+  past: Past | null;
+  /** How many writers didn't answer, so their posts are missing. */
+  silent?: number;
+  /** The names of everyone whose posts are read, whether or not one is here yet. */
+  names?: string[];
 }
 
-/** Everything that has come out, in one list that grows at the top. */
-export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProps) {
+/** Everything that has come out, in one list that grows at the top, and at the end as someone reads. */
+export function FeedPanel({
+  releases,
+  now,
+  live,
+  past,
+  silent = 0,
+  names = NOBODY,
+}: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState("all");
+  const end = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>("all");
+  const [from, setFrom] = useState<From | null>(null);
   const [asked, setAsked] = useState("");
-  const [all, setAll] = useState(false);
+  const [most, setMost] = useState(STEP);
   const [paused, setPaused] = useState(false);
   const [reading, setReading] = useState(false);
-  // What's on the page. New items wait while it's paused, or while someone is reading further down
-  const [shown, setShown] = useState(releases);
-  if (!paused && !reading && shown !== releases) setShown(releases);
+  const loadedTo = past?.loadedTo(view, from) ?? -Infinity;
+  const allTo = past?.loadedTo("all") ?? -Infinity;
+  // What was there when someone paused or scrolled down. New items wait, but older ones can still join the end
+  const [held, setHeld] = useState({ releases, to: allTo });
+  const holding = paused || reading;
+  if (!holding && (held.releases !== releases || held.to !== allTo))
+    setHeld({ releases, to: allTo });
 
   useEffect(() => {
     const look = () => setReading((top.current?.getBoundingClientRect().top ?? 0) < 0);
@@ -71,28 +90,88 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
     return () => window.removeEventListener("scroll", look);
   }, []);
 
-  const stories = useMemo(() => storiesOf(shown, kind), [shown, kind]);
-  const latest = useMemo(() => storiesOf(releases, kind), [releases, kind]);
+  const latest = useMemo(
+    () =>
+      storiesIn(
+        releases.filter(
+          (release) =>
+            inView(view, release) && isFrom(from, release) && (release.at ?? Infinity) >= loadedTo,
+        ),
+      ),
+    [releases, view, from, loadedTo],
+  );
+  const stories = useMemo(() => {
+    if (!holding || held.releases === releases) return latest;
+    const there = new Set(held.releases.map(({ id }) => id));
+    return storiesIn(
+      releases.filter(
+        (release) =>
+          inView(view, release) &&
+          isFrom(from, release) &&
+          (release.at ?? Infinity) >= loadedTo &&
+          (there.has(release.id) || (release.at ?? Infinity) <= held.to),
+      ),
+    );
+  }, [holding, held, releases, latest, view, from, loadedTo]);
+
+  const sites = useMemo(
+    () =>
+      [...new Set([...names, ...releases.map(({ publisher }) => publisher)])]
+        .sort((a, b) => a.localeCompare(b, "en"))
+        .map((name) => ({ value: `site:${name}`, label: name })),
+    [names, releases],
+  );
+  const off = from && NOT_CONNECTED[from];
+
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = ({ lead, others }: Story) =>
-    [lead, ...others].some(({ by = "", title, summary, publisher, topic = "" }) => {
-      const text = `${title} ${summary} ${publisher} ${by} ${topic}`.toLowerCase();
+    [lead, ...others].some(({ by = "", title, summary, publisher, story, topic = "" }) => {
+      const text =
+        `${title} ${summary} ${publisher} ${by} ${topic} ${story?.title ?? ""}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
   // A repeat of something already here isn't new
   const before = new Set(stories.map(({ lead }) => lead.id));
-  const waiting = latest.filter((story) => !before.has(story.lead.id) && wanted(story)).length;
-  const found = stories.filter(wanted);
-  const listed = all ? found : found.slice(0, FIRST);
+  const waiting =
+    stories === latest
+      ? NO_STORIES
+      : latest.filter((story) => !before.has(story.lead.id) && wanted(story));
+  const found = words.length ? stories.filter(wanted) : stories;
+  const listed = found.slice(0, most);
+  const hidden = found.length > listed.length;
+  const further = loadedTo > -Infinity && !past?.full;
 
   const showNew = () => {
-    setShown(releases);
+    setHeld({ releases, to: allTo });
+    setMost(STEP);
     if (reading) top.current?.scrollIntoView({ block: "start" });
   };
+  const change = (how: () => void) => {
+    how();
+    setMost(STEP);
+  };
+  const more = () => {
+    if (hidden) setMost(most + STEP);
+    else past?.older(view, from);
+  };
+  // A search that finds little would otherwise go back through everything by itself
+  const byItself = hidden || (further && !past?.loading && !past?.failed && !words.length);
+  const nearEnd = useEffectEvent(more);
+  useEffect(() => {
+    if (!byItself || !end.current || !("IntersectionObserver" in window)) return;
+    const watcher = new IntersectionObserver(
+      (seen) => {
+        if (seen.some(({ isIntersecting }) => isIntersecting)) nearEnd();
+      },
+      { rootMargin: `0px 0px ${AHEAD}` },
+    );
+    watcher.observe(end.current);
+    return () => watcher.disconnect();
+    // Watching again after each step asks once more when the end is still in sight
+  }, [byItself, most, loadedTo, view, from]);
 
   return (
     <Panel
-      note={onSite ? NOTES.site : NOTES.computer}
       title="Latest"
       tools={
         live ? (
@@ -120,17 +199,44 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
       }
     >
       <div className={classes.filters} ref={top}>
-        <SegmentedControl
-          aria-label="Where it’s from"
-          data={social ? KINDS : KINDS.filter(({ value }) => value !== "social")}
-          onChange={setKind}
+        <div className={classes.views}>
+          <SegmentedControl
+            aria-label="What to show"
+            data={past ? VIEWS : VIEWS.filter(({ value }) => !SOCIAL.has(value))}
+            onChange={(value) =>
+              change(() => {
+                setView(value as View);
+                setFrom(null);
+              })
+            }
+            radius="xl"
+            value={view}
+          />
+        </div>
+        <Select
+          aria-label="One site or platform"
+          clearable
+          data={[
+            ...(past ? [{ group: "Platforms", items: PLATFORMS }] : []),
+            { group: "Sites", items: sites },
+          ]}
+          nothingFoundMessage="No site here by that name."
+          onChange={(value) =>
+            change(() => {
+              setFrom(value as From | null);
+              // One site can be in any view, so this looks through all of them
+              setView("all");
+            })
+          }
+          placeholder="Every site"
           radius="xl"
-          value={kind}
+          searchable
+          value={from}
         />
         <TextInput
           aria-label="Search the feed"
           leftSection={<IconSearch aria-hidden size={16} />}
-          onChange={({ currentTarget }) => setAsked(currentTarget.value)}
+          onChange={({ currentTarget }) => change(() => setAsked(currentTarget.value))}
           placeholder="Search the feed"
           radius="xl"
           type="search"
@@ -138,9 +244,14 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
         />
       </div>
       <div className={classes.waiting} role="status">
-        {waiting ? (
-          <Button onClick={showNew} radius="xl">
-            Show {amount(waiting)} new {waiting === 1 ? "item" : "items"}
+        {waiting.length ? (
+          <Button
+            leftSection={<IconArrowUp aria-hidden size={16} />}
+            onClick={showNew}
+            radius="xl"
+            rightSection={<Faces stories={waiting} />}
+          >
+            Show {amount(waiting.length)} new {waiting.length === 1 ? "item" : "items"}
           </Button>
         ) : words.length ? (
           <span className={classes.quiet}>
@@ -149,107 +260,70 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
         ) : null}
       </div>
       {listed.length ? (
-        <ul className={classes.releases}>
+        <ul className={classes.feed}>
           {listed.map((story) => (
-            <Item key={story.lead.id} now={now} story={story} />
+            <FeedItem key={story.lead.id} now={now} story={story} />
           ))}
         </ul>
       ) : (
         <span className={classes.quiet}>
-          {words.length
-            ? "None of them mention that."
-            : (EMPTY[kind] ?? "Nothing has come out yet.")}
+          {off
+            ? off
+            : words.length
+              ? "None of them mention that."
+              : (EMPTY[view] ?? "Nothing has come out yet.")}
         </span>
       )}
-      {found.length > FIRST ? (
-        <Button
-          onClick={() => setAll(!all)}
-          radius="xl"
-          size="xs"
-          style={{ alignSelf: "flex-start" }}
-          variant="light"
-        >
-          {all ? `Show the first ${FIRST}` : `Show all ${amount(found.length)}`}
-        </Button>
-      ) : null}
+      <div className={classes.end} ref={end}>
+        {hidden ? (
+          <Button onClick={more} radius="xl" size="xs" variant="light">
+            Show more
+          </Button>
+        ) : past?.loading ? (
+          <span className={classes.quiet} role="status">
+            <Loader size={16} /> Getting older posts
+          </span>
+        ) : past?.failed ? (
+          <>
+            <span role="alert">Older posts couldn’t be loaded.</span>
+            <Button onClick={more} radius="xl" size="xs" variant="light">
+              Try again
+            </Button>
+          </>
+        ) : further ? (
+          <Button onClick={more} radius="xl" size="xs" variant="light">
+            {words.length ? "Search further back" : "Show older posts"}
+          </Button>
+        ) : listed.length ? (
+          <span className={classes.quiet}>
+            {past?.full && loadedTo > -Infinity
+              ? "That’s as far back as this page goes."
+              : "That’s everything."}
+          </span>
+        ) : null}
+        {silent ? (
+          <Button
+            onClick={() => openTab(ROUTES.NEWS, "sources")}
+            radius="xl"
+            size="xs"
+            variant="subtle"
+          >
+            {silent === 1 ? "1 account isn’t" : `${amount(silent)} accounts aren’t`} answering
+          </Button>
+        ) : null}
+      </div>
     </Panel>
   );
 }
 
-const storiesOf = (releases: Release[], kind: string) =>
-  storiesIn(kind === "all" ? releases : releases.filter((release) => release.kind === kind));
-
-function Item({ story: { lead: release, others }, now }: { story: Story; now?: number }) {
-  const { by, delay, kind, link, publisher, published, seen, summary, title, topic } = release;
-  const official = kind === "official";
-  const Icon = ICONS[kind];
+/** Who the first few waiting items are from. */
+function Faces({ stories }: { stories: Story[] }) {
+  const leads = new Map(stories.map(({ lead }) => [lead.publisher, lead]));
   return (
-    <li data-kind={kind}>
-      <span className={classes.mark}>
-        <Icon aria-hidden size={20} stroke={1.7} />
-      </span>
-      <div>
-        <div className={classes.from}>
-          <span>
-            <b>{publisher}</b>
-            {topic ?? by}
-          </span>
-          <span>
-            {now && release.at ? howLongAgo(now - release.at, release.day) : weekday(release.day)}
-          </span>
-        </div>
-        <h3>
-          {link ? (
-            <a href={link} rel="noreferrer" target="_blank">
-              {title}
-            </a>
-          ) : (
-            title
-          )}
-        </h3>
-        {summary ? <p>{summary}</p> : null}
-        <div className={classes.when}>
-          {official ? <b>Straight from the source</b> : null}
-          {kind === "social" ? <b>Not confirmed</b> : null}
-          <span>
-            Out {published}
-            {seen ? ", " : ""}
-          </span>
-          {seen ? <span>seen {seen}</span> : null}
-          {delay ? <span>({delay === "at once" ? delay : `${delay} later`})</span> : null}
-        </div>
-        {others.length ? <Others lead={release} others={others} /> : null}
-      </div>
-    </li>
-  );
-}
-
-/** Who else has the story, and who had it first. */
-function Others({ lead, others }: { lead: Release; others: Release[] }) {
-  const [first] = others;
-  const started = lead.at ?? 0;
-  const early = (first.at ?? 0) < started;
-  const rest = others.length - 1;
-  return (
-    <details className={classes.others}>
-      <summary>
-        Also from {first.publisher}
-        {rest ? ` and ${amount(rest)} more` : ""}
-        {early ? `, which had it ${apart(started, first.at ?? 0)}` : ""}
-      </summary>
-      <ul aria-label="The same story elsewhere">
-        {others.map(({ at, id, kind, link, publisher, title }) => (
-          <li key={id}>
-            <a href={link} rel="noreferrer" target="_blank">
-              {title}
-            </a>
-            <span className={classes.quiet}>
-              {publisher}, {apart(started, at ?? 0)}
-              {kind === "social" ? ". Not confirmed" : ""}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <span className={classes.faces}>
+      {[...leads.values()].slice(0, FACES).map((lead) => (
+        <Face key={lead.id} release={lead} />
+      ))}
+    </span>
   );
 }

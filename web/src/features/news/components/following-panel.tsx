@@ -3,24 +3,11 @@
 import { Panel } from "@/components/page/panel";
 import { Button, TextInput } from "@mantine/core";
 import { type FormEvent, useState } from "react";
-import type { Listening } from "../lib/bluesky";
 import { type Account, follow, NotFollowed, unfollow } from "../lib/following";
 import classes from "./news-page.module.css";
 
-const STATES: Record<Listening, string> = {
-  off: "You don’t follow anyone yet.",
-  starting: "Connecting to Bluesky.",
-  on: "Connected to Bluesky. New posts show as they’re written.",
-  trying: "The connection to Bluesky dropped. Trying again.",
-};
-
-interface FollowingPanelProps {
-  accounts: Account[];
-  listening: Listening;
-}
-
 /** Whose posts show in the feed, and a place to add more. */
-export function FollowingPanel({ accounts, listening }: FollowingPanelProps) {
+export function FollowingPanel({ accounts }: { accounts: Account[] }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +46,6 @@ export function FollowingPanel({ accounts, listening }: FollowingPanelProps) {
           Follow
         </Button>
       </form>
-      <p className={classes.state}>{STATES[listening]}</p>
       {accounts.length ? (
         <ul aria-label="Who you follow" className={classes.accounts}>
           {accounts.map(({ did, handle, name }) => (

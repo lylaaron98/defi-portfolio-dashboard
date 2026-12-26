@@ -89,6 +89,13 @@ beforeEach(() => {
   vi.stubEnv("VERCEL", "");
   vi.stubGlobal("fetch", engine);
   vi.stubGlobal("EventSource", FakeStream);
+  // Bluesky never answers here
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   FakeStream.opened = [];
   engine.mockReset();
   refresh.mockReset();
@@ -322,7 +329,7 @@ it("puts news sites in the same feed, marked apart from official news", async ()
   expect(second).toHaveTextContent("Straight from the source");
   fireEvent.click(screen.getByRole("radio", { name: "Official" }));
   expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("radio", { name: "News sites" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Business" }));
   expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
   expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
 });

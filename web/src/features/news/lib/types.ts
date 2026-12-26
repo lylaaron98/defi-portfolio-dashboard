@@ -21,6 +21,22 @@ export interface Release {
   seen?: string;
   /** The whole thing, on the publisher's own site. */
   link?: string;
+  /** What a news outlet writes about, for a post from its own account. */
+  desk?: "business" | "world";
+  /** By someone this person follows. */
+  followed?: boolean;
+  /** Where a post itself is. */
+  post?: string;
+  /**
+   * The page a post links to. It has no title when the post already says the same, and no site when a shortened
+   * link hides it.
+   */
+  story?: { link: string; site?: string; title?: string };
+  /** Addresses of the writer's picture and the post's own. */
+  face?: string;
+  picture?: string;
+  /** The picture is the first moment of a video. */
+  video?: boolean;
   /** How long after, when the app was checking at the time. */
   delay?: string;
 }
