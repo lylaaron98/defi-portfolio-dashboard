@@ -10,7 +10,7 @@ import { z } from "zod";
 import { PUBLIC } from "./following";
 import { asRelease, type Post, postFrom } from "./posts";
 import type { Release } from "./types";
-import { inView, type View, type Writer } from "./views";
+import { type From, inView, isFrom, type View, type Writer } from "./views";
 
 const STREAMS = ["jetstream.us-east.bsky.network", "jetstream.us-west.bsky.network"];
 const RECENT = 30;
@@ -135,11 +135,11 @@ export type Listening = "off" | "starting" | "on" | "trying";
 /** What the feed needs to go further back. */
 export interface Past {
   /**
-   * Everything later than this has been loaded, for what a view shows. Anything older could still have posts
+   * Everything later than this has been loaded, for what a view shows from one place or all of them. Anything older could still have posts
    * missing in between, so it isn't shown yet. Minus infinity when there's nothing more to load.
    */
-  loadedTo: (view: View) => number;
-  older: (view: View) => void;
+  loadedTo: (view: View, from?: From | null) => number;
+  older: (view: View, from?: From | null) => void;
   loading: boolean;
   /** Older posts didn't come, so asking again is up to the person. */
   failed: boolean;
@@ -255,17 +255,20 @@ export function useBluesky(writers: Writer[]) {
   }, [writers, posts, reach]);
 
   const past = useMemo((): Past => {
-    const more = (view: View) =>
+    const more = (view: View, from: From | null) =>
       writers.filter(
-        (writer) => inView(view, { kind: "social", ...writer }) && reach[writer.did]?.cursor,
+        (writer) =>
+          inView(view, { kind: "social", ...writer }) &&
+          isFrom(from, { kind: "social", publisher: writer.name }) &&
+          reach[writer.did]?.cursor,
       );
     const full = posts.length >= MOST_KEPT;
-    const loadedTo = (view: View) =>
-      Math.max(-Infinity, ...more(view).map(({ did }) => reach[did].oldest));
-    const older = async (view: View) => {
+    const loadedTo = (view: View, from: From | null = null) =>
+      Math.max(-Infinity, ...more(view, from).map(({ did }) => reach[did].oldest));
+    const older = async (view: View, from: From | null) => {
       const signal = over.current?.signal;
-      const from = loadedTo(view) - TOGETHER;
-      const asked = more(view).filter(({ did }) => reach[did].oldest > from);
+      const until = loadedTo(view, from) - TOGETHER;
+      const asked = more(view, from).filter(({ did }) => reach[did].oldest > until);
       if (busy.current || !signal || !asked.length || full) return;
       busy.current = true;
       setLoading(true);
@@ -289,7 +292,13 @@ export function useBluesky(writers: Writer[]) {
       });
       setFailed(found.some(({ status }) => status === "rejected"));
     };
-    return { loadedTo, older: (view) => void older(view), loading, failed, full };
+    return {
+      loadedTo,
+      older: (view, from = null) => void older(view, from),
+      loading,
+      failed,
+      full,
+    };
   }, [writers, posts, reach, loading, failed, change]);
 
   return { posts: releases, listening: (names ? open : "off") as Listening, silent, past };

@@ -63,6 +63,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
         : NOBODY,
     [real, off, followed],
   );
+  const names = useMemo(() => writers.map(({ name }) => name), [writers]);
   const { posts, listening, silent, past } = useBluesky(writers);
   const releases = useMemo(
     () => [...posts, ...news.releases].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
@@ -103,6 +104,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
                   live={liveWords(news, stuck)}
                   now={news.now}
                   releases={releases}
+                  names={names}
                   past={real ? past : null}
                   silent={silent.length}
                 />

@@ -15,7 +15,8 @@ long until the next check. This is fast for a person, but professional services 
 have usually moved by the time an alert arrives.
 
 The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
-down, for as long as you like up to 5,000. You can pick only Business, World, Official, or who you follow. Pause holds new items
+down, for as long as you like up to 5,000. You can pick only Business, World, Official, or who you follow. The box next to
+that picks one site, such as Reuters, or one platform. X and Telegram are in it too, and say that they aren't connected. Pause holds new items
 back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
 York's time or your device's. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
 

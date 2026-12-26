@@ -24,8 +24,8 @@
   }
 }
 
-.filters > :last-child {
-  flex: 1 1 200px;
+.filters > :not(.views) {
+  flex: 1 1 130px;
 }
 
 .live > span {
@@ -84,6 +84,7 @@
 
 .feed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -92,7 +93,7 @@
 .feed > li {
   border-top: 1px solid var(--app-border);
   /* A long list stays quick, because what's off the screen isn't drawn */
-  contain-intrinsic-size: auto 520px;
+  contain-intrinsic-height: auto 520px;
   content-visibility: auto;
   display: grid;
   gap: 12px;

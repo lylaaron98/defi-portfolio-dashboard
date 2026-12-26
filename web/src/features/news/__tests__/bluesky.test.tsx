@@ -295,6 +295,35 @@ describe("with a news outlet on", () => {
     expect(titles()).not.toContain("SYNTHETIC writer 2.5");
   });
 
+  it("shows one site, and only goes further back through that one", async () => {
+    following.save([account]);
+    await start();
+    fireEvent.click(screen.getByRole("combobox", { name: "One site or platform" }));
+    fireEvent.click(await screen.findByRole("option", { name: "SYNTHETIC Writer" }));
+    expect(titles()).toEqual(["SYNTHETIC writer 2.5", "SYNTHETIC writer 20"]);
+    pages[`${DID} z`] = { hours: [30] };
+    await nearEnd();
+    expect(titles().at(-1)).toBe("SYNTHETIC writer 30");
+    expect(asked().at(-1)?.get("actor")).toBe(DID);
+    expect(asked()).toHaveLength(3);
+    // A view is about everyone again
+    fireEvent.click(screen.getByRole("radio", { name: "Business" }));
+    expect(titles()).toEqual(["SYNTHETIC outlet 1", "SYNTHETIC outlet 2"]);
+  });
+
+  it.each([
+    ["X (not connected)", /X isn’t connected/],
+    ["Telegram (not connected)", /Telegram isn’t connected/],
+  ])("says that %s has nothing to show, and asks for nothing", async (name, words) => {
+    await start();
+    fireEvent.click(screen.getByRole("combobox", { name: "One site or platform" }));
+    fireEvent.click(await screen.findByRole("option", { name }));
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    expect(screen.getByText(words)).toBeInTheDocument();
+    await nearEnd();
+    expect(asked()).toHaveLength(1);
+  });
+
   it("holds new posts for someone reading, while older ones still join the end", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));

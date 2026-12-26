@@ -4,13 +4,13 @@ import { Panel } from "@/components/page/panel";
 import { openTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { amount } from "@/lib/format";
-import { Button, Loader, SegmentedControl, TextInput } from "@mantine/core";
+import { Button, Loader, SegmentedControl, Select, TextInput } from "@mantine/core";
 import { IconArrowUp, IconPlayerPause, IconPlayerPlay, IconSearch } from "@tabler/icons-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Past } from "../lib/bluesky";
 import { storiesIn, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
-import { inView, type View } from "../lib/views";
+import { type From, inView, isFrom, NOT_CONNECTED, type View } from "../lib/views";
 import { Face, FeedItem } from "./feed-item";
 import classes from "./feed.module.css";
 
@@ -22,6 +22,7 @@ const FACES = 3;
 /** The words that mean new items are on their way. */
 const MOVING = new Set(["Live", "Checking"]);
 const NO_STORIES: Story[] = [];
+const NOBODY: string[] = [];
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "all", label: "All" },
@@ -37,6 +38,12 @@ const EMPTY: Partial<Record<View, string>> = {
   following: "No posts yet. Choose who to follow on Sources.",
 };
 
+const PLATFORMS: { value: From; label: string }[] = [
+  { value: "bluesky", label: "Bluesky" },
+  { value: "x", label: "X (not connected)" },
+  { value: "telegram", label: "Telegram (not connected)" },
+];
+
 interface FeedPanelProps {
   /** Newest first. */
   releases: Release[];
@@ -48,18 +55,28 @@ interface FeedPanelProps {
   past: Past | null;
   /** How many writers didn't answer, so their posts are missing. */
   silent?: number;
+  /** The names of everyone whose posts are read, whether or not one is here yet. */
+  names?: string[];
 }
 
 /** Everything that has come out, in one list that grows at the top, and at the end as someone reads. */
-export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelProps) {
+export function FeedPanel({
+  releases,
+  now,
+  live,
+  past,
+  silent = 0,
+  names = NOBODY,
+}: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("all");
+  const [from, setFrom] = useState<From | null>(null);
   const [asked, setAsked] = useState("");
   const [most, setMost] = useState(STEP);
   const [paused, setPaused] = useState(false);
   const [reading, setReading] = useState(false);
-  const loadedTo = past?.loadedTo(view) ?? -Infinity;
+  const loadedTo = past?.loadedTo(view, from) ?? -Infinity;
   const allTo = past?.loadedTo("all") ?? -Infinity;
   // What was there when someone paused or scrolled down. New items wait, but older ones can still join the end
   const [held, setHeld] = useState({ releases, to: allTo });
@@ -76,9 +93,12 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
   const latest = useMemo(
     () =>
       storiesIn(
-        releases.filter((release) => inView(view, release) && (release.at ?? Infinity) >= loadedTo),
+        releases.filter(
+          (release) =>
+            inView(view, release) && isFrom(from, release) && (release.at ?? Infinity) >= loadedTo,
+        ),
       ),
-    [releases, view, loadedTo],
+    [releases, view, from, loadedTo],
   );
   const stories = useMemo(() => {
     if (!holding || held.releases === releases) return latest;
@@ -87,11 +107,21 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
       releases.filter(
         (release) =>
           inView(view, release) &&
+          isFrom(from, release) &&
           (release.at ?? Infinity) >= loadedTo &&
           (there.has(release.id) || (release.at ?? Infinity) <= held.to),
       ),
     );
-  }, [holding, held, releases, latest, view, loadedTo]);
+  }, [holding, held, releases, latest, view, from, loadedTo]);
+
+  const sites = useMemo(
+    () =>
+      [...new Set([...names, ...releases.map(({ publisher }) => publisher)])]
+        .sort((a, b) => a.localeCompare(b, "en"))
+        .map((name) => ({ value: `site:${name}`, label: name })),
+    [names, releases],
+  );
+  const off = from && NOT_CONNECTED[from];
 
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = ({ lead, others }: Story) =>
@@ -122,7 +152,7 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
   };
   const more = () => {
     if (hidden) setMost(most + STEP);
-    else past?.older(view);
+    else past?.older(view, from);
   };
   // A search that finds little would otherwise go back through everything by itself
   const byItself = hidden || (further && !past?.loading && !past?.failed && !words.length);
@@ -138,7 +168,7 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
     watcher.observe(end.current);
     return () => watcher.disconnect();
     // Watching again after each step asks once more when the end is still in sight
-  }, [byItself, most, loadedTo, view]);
+  }, [byItself, most, loadedTo, view, from]);
 
   return (
     <Panel
@@ -173,11 +203,36 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
           <SegmentedControl
             aria-label="What to show"
             data={past ? VIEWS : VIEWS.filter(({ value }) => !SOCIAL.has(value))}
-            onChange={(value) => change(() => setView(value as View))}
+            onChange={(value) =>
+              change(() => {
+                setView(value as View);
+                setFrom(null);
+              })
+            }
             radius="xl"
             value={view}
           />
         </div>
+        <Select
+          aria-label="One site or platform"
+          clearable
+          data={[
+            ...(past ? [{ group: "Platforms", items: PLATFORMS }] : []),
+            { group: "Sites", items: sites },
+          ]}
+          nothingFoundMessage="No site here by that name."
+          onChange={(value) =>
+            change(() => {
+              setFrom(value as From | null);
+              // One site can be in any view, so this looks through all of them
+              setView("all");
+            })
+          }
+          placeholder="Every site"
+          radius="xl"
+          searchable
+          value={from}
+        />
         <TextInput
           aria-label="Search the feed"
           leftSection={<IconSearch aria-hidden size={16} />}
@@ -212,9 +267,11 @@ export function FeedPanel({ releases, now, live, past, silent = 0 }: FeedPanelPr
         </ul>
       ) : (
         <span className={classes.quiet}>
-          {words.length
-            ? "None of them mention that."
-            : (EMPTY[view] ?? "Nothing has come out yet.")}
+          {off
+            ? off
+            : words.length
+              ? "None of them mention that."
+              : (EMPTY[view] ?? "Nothing has come out yet.")}
         </span>
       )}
       <div className={classes.end} ref={end}>
