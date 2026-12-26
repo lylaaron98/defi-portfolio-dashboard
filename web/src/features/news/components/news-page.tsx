@@ -6,16 +6,20 @@ import { Panel } from "@/components/page/panel";
 import { openTab, SubPages } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { Alert, Button, Grid, SegmentedControl, Stack } from "@mantine/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { type CalendarEvent, type News, TOPICS } from "../lib/types";
+import { useBluesky } from "../lib/bluesky";
+import { type Account, following } from "../lib/following";
 import { useRefresh } from "../lib/use-refresh";
 import { CalendarPanel, dueColumns } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
 import { FeedPanel } from "./feed-panel";
+import { FollowingPanel } from "./following-panel";
 import { CoveragePanel } from "./sources-panel";
 
 const NEXT = 4;
+const NOBODY: Account[] = [];
 
 /** How often to look again. The live site asks each publisher less often than that. */
 const EVERY = 15_000;
@@ -32,6 +36,12 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
   const topics = news.checks ? TOPICS.filter((each) => each !== "Filings") : TOPICS;
   const events = news.calendar.filter((event) => topic === "All" || event.topic === topic);
   const real = source !== null;
+  const followed = following.use();
+  const { posts, listening } = useBluesky(real ? followed : NOBODY);
+  const releases = useMemo(
+    () => [...posts, ...news.releases].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
+    [news.releases, posts],
+  );
   const topicSwitch = (
     <SegmentedControl
       aria-label="Topic"
@@ -48,8 +58,8 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
     <Stack gap="xl">
       <PageHead source={source} title="News">
         {news.checks
-          ? "Official releases and news sites in one feed, newest first, and what’s due next."
-          : "Official releases, company filings and news sites in one feed, newest first, and what’s due next."}
+          ? "Official releases, news sites and Bluesky in one feed, newest first, and what’s due next."
+          : "Official releases, company filings, news sites and Bluesky in one feed, newest first, and what’s due next."}
       </PageHead>
       {news.problem ? (
         <Alert color="red" radius="lg" title="News can’t be shown">
@@ -67,7 +77,8 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
                   live={liveWords(news)}
                   now={news.now}
                   onSite={!!news.checks}
-                  releases={news.releases}
+                  releases={releases}
+                  social={real}
                 />
               </Grid.Col>
               <Grid.Col span={{ base: 12, lg: 5 }}>
@@ -105,9 +116,10 @@ export function NewsPage({ news, source }: { news: News; source: string | null }
           ),
           sources: (
             <>
+              {real ? <FollowingPanel accounts={followed} listening={listening} /> : null}
               {news.collector ? <CollectorPanel collector={news.collector} /> : null}
               {news.checks ? <ChecksPanel checks={news.checks} /> : null}
-              <CoveragePanel releases={news.releases} sitesOff={news.sitesOff} />
+              <CoveragePanel releases={releases} sitesOff={news.sitesOff} />
             </>
           ),
         }}
