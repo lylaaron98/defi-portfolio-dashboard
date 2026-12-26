@@ -13,6 +13,7 @@ import { useState } from "react";
 import { howLongAgo } from "../lib/real-news";
 import { apart, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
+import { ShareTag } from "./share-tags";
 import classes from "./feed.module.css";
 
 /** A message in a chat can be far longer than a post. */
@@ -23,7 +24,7 @@ const ICONS = { official: IconBuildingBank, site: IconNews, social: IconBrandBlu
  * A picture straight from Bluesky's own servers. It isn't resized by this site, which has a free limit, and
  * goes away if it can't be shown.
  */
-function Picture({ address, size }: { address: string; size: [number, number] }) {
+export function Picture({ address, size }: { address: string; size: [number, number] }) {
   const [broken, setBroken] = useState(false);
   return broken ? null : (
     <Image
@@ -55,10 +56,11 @@ export function FeedItem({ story: { lead, others }, now }: { story: Story; now?:
     lead;
   const words = whole || title.length <= LONG ? title : `${title.slice(0, LONG - 100).trimEnd()}…`;
   return (
-    <li>
-      <Face release={lead} />
+    <li data-picture={!!lead.picture || undefined}>
+      <Thumb release={lead} />
       <article>
         <div className={classes.from}>
+          <Face release={lead} />
           <b>{publisher}</b>
           <span>{topic ?? by}</span>
           <span>{now && lead.at ? howLongAgo(now - lead.at, lead.day) : weekday(lead.day)}</span>
@@ -78,11 +80,13 @@ export function FeedItem({ story: { lead, others }, now }: { story: Story; now?:
           </button>
         )}
         {summary ? <p>{summary}</p> : null}
-        <Card release={lead} />
+        <Page release={lead} />
         {why?.length ? (
           <ul aria-label="What it’s about" className={classes.why}>
             {why.map((each) => (
-              <li key={each}>{each}</li>
+              <li key={each}>
+                <ShareTag name={each} />
+              </li>
             ))}
           </ul>
         ) : null}
@@ -107,36 +111,36 @@ export function FeedItem({ story: { lead, others }, now }: { story: Story; now?:
   );
 }
 
-/** The post's picture, and the page it links to. */
-function Card({ release: { link, picture, post, story, video } }: { release: Release }) {
-  if (!picture && !story) return null;
+/** The post's picture, which goes to the story, or to the post when it's a video. */
+function Thumb({ release: { link, picture, post, story, video } }: { release: Release }) {
+  if (!picture) return null;
   return (
     <a
-      className={classes.card}
+      aria-label={
+        video ? "Watch on Bluesky" : story ? "Read the story" : "See the picture on Bluesky"
+      }
+      className={classes.picture}
       href={(video ? post : story?.link) ?? link}
       rel="noreferrer"
       target="_blank"
     >
-      {picture ? (
-        <span className={classes.picture}>
-          <Picture address={picture} size={[1200, 630]} />
-          {video ? (
-            <i>
-              <IconPlayerPlayFilled aria-hidden size={22} />
-            </i>
-          ) : null}
-        </span>
+      <Picture address={picture} size={[1200, 630]} />
+      {video ? (
+        <i>
+          <IconPlayerPlayFilled aria-hidden size={20} />
+        </i>
       ) : null}
-      <span className={classes.page}>
-        {story?.title ? <strong>{story.title}</strong> : null}
-        <small>
-          {video
-            ? "Watch on Bluesky"
-            : story
-              ? (story.site ?? "Read the story")
-              : "See the picture on Bluesky"}
-        </small>
-      </span>
+    </a>
+  );
+}
+
+/** The page a post links to, when its title says more than the post does. */
+function Page({ release: { story } }: { release: Release }) {
+  if (!story?.title) return null;
+  return (
+    <a className={classes.page} href={story.link} rel="noreferrer" target="_blank">
+      <strong>{story.title}</strong>
+      {story.site ? <small>{story.site}</small> : null}
     </a>
   );
 }

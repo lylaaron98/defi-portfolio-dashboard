@@ -15,11 +15,30 @@ The page measures the real wait for each. It adds up two things: how long the pu
 long until the next check. This is fast for a person, but professional services are faster, so prices
 have usually moved by the time an alert arrives.
 
-The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
-down, for as long as you like up to 5,000. You can pick only Business, World, Policy (officials and politicians), Official, or who you follow. The box next to
-that picks one site, such as Reuters, or one platform. X is in it too, and says that it isn't connected. On your computer you can add [your Telegram groups](telegram-groups.md). Pause holds new items
-back, and so does scrolling down, until you press **Show new**. Calendar shows what's coming by month, in New
-York's time or your device's. See below. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
+The page has four tabs. Feed opens on a front page, with everything in order below it. Older posts load as you scroll down, for as long as you
+like up to 5,000. The row at the top picks one kind of news instead, such as **Tech and AI**, **Policy** (officials and politicians), or **My
+watchlist** (the shares you follow on Markets). The box above the list picks one site, such as Reuters, or one platform. X is in it too, and says that it
+isn't connected. On your computer you can add [your Telegram groups](telegram-groups.md). Pause holds new items back, and so does scrolling
+down, until you press **Show new**. Calendar shows what's coming by month, in New York's time or your device's. See below. Watch plays live
+channels. Sources shows when each publisher was last checked and, on your computer, the wait.
+
+## The front page
+
+| Part | What's in it |
+| --- | --- |
+| Top story, and three beside it | The highest marks in the last day, below |
+| What leaders are saying | One post each from central banks, officials and people you follow, up to 10 days old |
+| Sections | Rates and economy, Tech and AI, and Companies. On the crypto side, Coins, and Rules and hacks |
+| 24/7 | Everything as it comes, with what matters most in bold. On a phone it's a choice at the top |
+| Most reported | The stories most outlets have. On a day when no two outlets have the same one, the names and topics that came up most |
+| Coming up | The next six dates, with at most two companies a day once moomoo is connected |
+
+Marks come from counting, with no AI. Each extra outlet with the story adds the most. Then come rate decisions, inflation and jobs, results, trade and
+deals, in the order of [what moves markets](what-moves-markets.md). Official figures and outlets that mostly report news add some. Advice, opinion
+and age take some away. It's often wrong on a quiet day, when outlets post more features than news. It never says that a story moved a price.
+
+The front page is picked again every 5 minutes, and never while you're paused or reading further down. The rest of the page doesn't wait. A share's
+name shows its price move since the last close only once your own moomoo is connected in Settings.
 
 ## Calendar
 
@@ -243,6 +262,8 @@ server remembers it.
   slips in above one that's been read.
 - Official news goes back 45 days on the live site, and 100 items on your computer. Below that, the feed only has posts.
 - Repeats are found in `web/src/features/news/lib/stories.ts`, in the browser. Nothing about them is stored.
+- The front page is picked in `lib/front-page.ts`, and `lib/use-front-page.ts` decides when. What a story is about, for the sections and the choices at
+  the top, comes from `lib/areas.ts`, which only uses the reasons `money.ts` gives. Which share a name trades under is in `TICKERS` in `lib/names.ts`.
 - Channels are in `lib/channels.ts`. Open `https://www.youtube.com/channel/` and the id to check whose it is before adding one.
   YouTube doesn't document the address that plays whatever a channel has live, so it could stop working.
 - YouTube's [rules](https://developers.google.com/youtube/terms/required-minimum-functionality) want the player at least 200 by 200

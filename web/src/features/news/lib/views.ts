@@ -1,4 +1,6 @@
 import type { Side } from "@/features/dashboard/lib/navigation";
+import type { Share } from "@/features/prices/lib/shares";
+import { type Area, AREA_NAMES, AREAS, areasOf, namesOneOf, SECTIONS } from "./areas";
 import type { Account } from "./following";
 import { readPost } from "./money";
 import type { Desk, Outlet } from "./outlets";
@@ -11,7 +13,33 @@ export interface Writer extends Account {
   followed?: boolean;
 }
 
-export type View = "all" | "business" | "world" | "officials" | "official" | "following";
+export type View = Area | "all" | "flash" | "watchlist" | "officials" | "official" | "following";
+
+/** The choices at the top, in order. Posts never show beside samples, so neither do the ones that only hold posts. */
+export function viewsFor(side: Side, posts: boolean): { value: View; label: string }[] {
+  return [
+    { value: "all", label: "Top stories" },
+    { value: "flash", label: "24/7" },
+    ...(posts && side === "stocks" ? [{ value: "watchlist" as const, label: "My watchlist" }] : []),
+    ...SECTIONS[side].map((area) => ({ value: area, label: AREA_NAMES[area] })),
+    ...(posts
+      ? [
+          { value: "world" as const, label: AREA_NAMES.world },
+          { value: "officials" as const, label: "Policy" },
+        ]
+      : []),
+    { value: "official", label: "Official" },
+    ...(posts ? [{ value: "following" as const, label: "Following" }] : []),
+  ];
+}
+
+/** What someone is looking at: a choice at the top, one site or platform, and words to search for. */
+export interface Look {
+  view: View;
+  from: From | null;
+  asked: string;
+}
+export const START: Look = { view: "all", from: null, asked: "" };
 
 /** One site or chat group, everything from one app, or an app that isn't connected. */
 export type From = `site:${string}` | `group:${string}` | "bluesky" | "x" | "telegram";
@@ -73,13 +101,25 @@ export function writersOf(outlets: Outlet[], followed: Account[]): Writer[] {
   return [...all.values()];
 }
 
-/** Whether a view shows this. News sites only send their business headlines. */
-export function inView(
+const isArea = (view: View): view is Area => AREAS.some((area) => area === view);
+
+/** Whether a view shows this. `shares` is the person's own list. */
+export function inView(view: View, release: Release, shares: Share[] = []): boolean {
+  if (view === "all" || view === "flash") return true;
+  if (view === "watchlist") return namesOneOf(shares, release);
+  if (view === "official") return release.kind === "official";
+  if (view === "following") return !!release.followed;
+  if (isArea(view)) return areasOf(release).includes(view);
+  return release.desk === view;
+}
+
+/** Whether someone's posts could be in a view. What a post is about isn't known until it's read. */
+export function mayBeIn(
   view: View,
-  { kind, desk, followed }: Pick<Release, "kind" | "desk" | "followed">,
+  { desk, followed }: Pick<Writer, "desk" | "followed">,
 ): boolean {
-  if (view === "all") return true;
-  if (view === "official") return kind === "official";
+  if (view === "official") return false;
   if (view === "following") return !!followed;
-  return desk === view || (view === "business" && kind === "site");
+  if (view === "world" || view === "officials") return desk === view;
+  return true;
 }

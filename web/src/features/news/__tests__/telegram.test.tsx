@@ -1,6 +1,7 @@
 // SYNTHETIC: every group, person and message here is made up
+import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { NewsPage } from "../components/news-page";
 import { newsSchema, realNews } from "../lib/real-news";
 import { isFrom, telegramOff } from "../lib/views";
@@ -48,7 +49,7 @@ const news = (groups: object = {}, messages: object[] = [message]) =>
     new Date("2028-01-04T19:05:00Z"),
   );
 const show = (...of: Parameters<typeof news>) =>
-  render(
+  renderWithProviders(
     <MantineProvider>
       <NewsPage news={news(...of)} source="SYNTHETIC" />
     </MantineProvider>,
@@ -57,7 +58,13 @@ const choose = async (name: string) => {
   fireEvent.click(screen.getByRole("combobox", { name: "One site or platform" }));
   fireEvent.click(await screen.findByRole("option", { name }));
 };
-const titles = () => screen.queryAllByRole("heading", { level: 3 }).map((each) => each.textContent);
+/** Everything in order, without the front page above it and the column beside it, which have the same news. */
+const feed = () =>
+  within(screen.getByRole("searchbox", { name: "Search the feed" }).closest("section")!);
+const titles = () =>
+  feed()
+    .queryAllByRole("heading", { level: 3 })
+    .map((each) => each.textContent);
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/dashboard/news");
@@ -79,7 +86,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("shows a message with who wrote it, where, and that nobody has checked it", () => {
   show();
-  const [item] = within(screen.getAllByRole("list")[0]).getAllByRole("listitem");
+  const [item] = within(feed().getAllByRole("list")[0]).getAllByRole("listitem");
   expect(item).toHaveTextContent(NAME);
   expect(item).toHaveTextContent("SYNTHETIC Person");
   expect(item).toHaveTextContent("Not confirmed");
@@ -96,14 +103,14 @@ it("shows a message with who wrote it, where, and that nobody has checked it", (
 
 it("doesn't say when one was seen that was there before the app started", () => {
   show({}, [{ ...message, seenAt: null }]);
-  const [item] = within(screen.getAllByRole("list")[0]).getAllByRole("listitem");
+  const [item] = within(feed().getAllByRole("list")[0]).getAllByRole("listitem");
   expect(item).toHaveTextContent("Out 14:00");
   expect(item).not.toHaveTextContent("seen");
 });
 
 it("leaves out a link that isn't safe, and keeps the message and the rest", () => {
   show({}, [{ ...message, link: "javascript:alert(1)", page: "http://example.com" }]);
-  const [item] = within(screen.getAllByRole("list")[0]).getAllByRole("listitem");
+  const [item] = within(feed().getAllByRole("list")[0]).getAllByRole("listitem");
   expect(item).toHaveTextContent("SYNTHETIC first line");
   expect(within(item).queryByRole("link")).not.toBeInTheDocument();
   expect(titles()).toHaveLength(2);

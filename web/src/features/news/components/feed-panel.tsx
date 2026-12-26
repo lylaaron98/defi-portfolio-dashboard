@@ -1,18 +1,26 @@
 "use client";
 
 import { Panel } from "@/components/page/panel";
-import type { Side } from "@/features/dashboard/lib/navigation";
 import { openTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { amount } from "@/lib/format";
-import { Button, Loader, SegmentedControl, Select, Switch, TextInput } from "@mantine/core";
-import { IconArrowUp, IconPlayerPause, IconPlayerPlay, IconSearch } from "@tabler/icons-react";
+import type { Share } from "@/features/prices/lib/shares";
+import { Button, Loader, Select, Switch, TextInput } from "@mantine/core";
+import { IconArrowUp, IconSearch } from "@tabler/icons-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Past } from "../lib/bluesky";
 import { generalNews } from "../lib/outlets";
 import { storiesIn, type Story } from "../lib/stories";
 import type { Groups, Release } from "../lib/types";
-import { type From, inView, isFrom, NOT_CONNECTED, telegramOff, type View } from "../lib/views";
+import {
+  type From,
+  inView,
+  isFrom,
+  type Look,
+  NOT_CONNECTED,
+  telegramOff,
+  type View,
+} from "../lib/views";
 import { Face, FeedItem } from "./feed-item";
 import classes from "./feed.module.css";
 
@@ -21,26 +29,13 @@ const STEP = 30;
 /** How far below the screen the end can be when more is fetched, so it's there before it's needed. */
 const AHEAD = "1200px";
 const FACES = 3;
-/** The words that mean new items are on their way. */
-const MOVING = new Set(["Live", "Checking"]);
 const NO_STORIES: Story[] = [];
 const NOBODY: string[] = [];
-
-const VIEWS: { value: View; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "business", label: "Business" },
-  { value: "world", label: "World" },
-  { value: "officials", label: "Policy" },
-  { value: "official", label: "Official" },
-  { value: "following", label: "Following" },
-];
-/** These only ever hold posts, which never show beside samples. */
-const SOCIAL = new Set<View>(["world", "officials", "following"]);
-
-const TITLES: Record<Side, string> = { crypto: "Crypto", stocks: "Stocks and options" };
+const NO_SHARES: Share[] = [];
 
 const EMPTY: Partial<Record<View, string>> = {
   following: "No posts yet. Choose who to follow on Sources.",
+  watchlist: "Nothing yet about the shares you follow. Add one with the star on Markets.",
 };
 
 const PLATFORMS: { value: From; label: string }[] = [
@@ -55,16 +50,21 @@ interface FeedPanelProps {
   releases: Release[];
   /** When the page was made, in milliseconds since 1970. Samples have none, so they show no age. */
   now?: number;
-  /** What's keeping it up to date, or null when nothing is. */
-  live: string | null;
+  title: string;
+  look: Look;
+  onLook: (look: Look) => void;
+  /** New items wait. */
+  paused?: boolean;
+  /** Told when someone starts or stops reading further down. */
+  onReading?: (reading: boolean) => void;
+  /** The person's own list, for the view of only those. */
+  shares?: Share[];
   /** For going further back through the posts, or null beside samples. */
   past: Past | null;
   /** How many writers didn't answer, so their posts are missing. */
   silent?: number;
   /** Outlets' posts about anything else show too. */
   general?: boolean;
-  /** Which side of the site this is, once that's known. */
-  side?: Side | null;
   /** The owner's Telegram groups, on their computer. */
   groups?: Groups;
   /** The names of everyone whose posts are read, whether or not one is here yet. */
@@ -75,21 +75,27 @@ interface FeedPanelProps {
 export function FeedPanel({
   releases,
   now,
-  live,
+  title,
+  look,
+  onLook,
+  paused = false,
+  onReading,
+  shares = NO_SHARES,
   past,
   silent = 0,
   general = false,
-  side = null,
   groups,
   names = NOBODY,
 }: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>("all");
-  const [from, setFrom] = useState<From | null>(null);
-  const [asked, setAsked] = useState("");
+  const { view, from, asked } = look;
   const [most, setMost] = useState(STEP);
-  const [paused, setPaused] = useState(false);
+  const [looked, setLooked] = useState(look);
+  if (looked !== look) {
+    setLooked(look);
+    setMost(STEP);
+  }
   const [reading, setReading] = useState(false);
   const loadedTo = past?.loadedTo(view, from) ?? -Infinity;
   const allTo = past?.loadedTo("all") ?? -Infinity;
@@ -99,10 +105,16 @@ export function FeedPanel({
   if (!holding && (held.releases !== releases || held.to !== allTo))
     setHeld({ releases, to: allTo });
 
+  const scrolled = useEffectEvent(() => {
+    const further = (top.current?.getBoundingClientRect().top ?? 0) < 0;
+    if (further === reading) return;
+    setReading(further);
+    onReading?.(further);
+  });
   useEffect(() => {
-    const look = () => setReading((top.current?.getBoundingClientRect().top ?? 0) < 0);
-    window.addEventListener("scroll", look, { passive: true });
-    return () => window.removeEventListener("scroll", look);
+    const check = () => scrolled();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
   }, []);
 
   const latest = useMemo(
@@ -110,10 +122,12 @@ export function FeedPanel({
       storiesIn(
         releases.filter(
           (release) =>
-            inView(view, release) && isFrom(from, release) && (release.at ?? Infinity) >= loadedTo,
+            inView(view, release, shares) &&
+            isFrom(from, release) &&
+            (release.at ?? Infinity) >= loadedTo,
         ),
       ),
-    [releases, view, from, loadedTo],
+    [releases, view, from, loadedTo, shares],
   );
   const stories = useMemo(() => {
     if (!holding || held.releases === releases) return latest;
@@ -121,13 +135,13 @@ export function FeedPanel({
     return storiesIn(
       releases.filter(
         (release) =>
-          inView(view, release) &&
+          inView(view, release, shares) &&
           isFrom(from, release) &&
           (release.at ?? Infinity) >= loadedTo &&
           (there.has(release.id) || (release.at ?? Infinity) <= held.to),
       ),
     );
-  }, [holding, held, releases, latest, view, from, loadedTo]);
+  }, [holding, held, releases, latest, view, from, loadedTo, shares]);
 
   const sites = useMemo(
     () =>
@@ -180,10 +194,6 @@ export function FeedPanel({
     setMost(STEP);
     if (reading) top.current?.scrollIntoView({ block: "start" });
   };
-  const change = (how: () => void) => {
-    how();
-    setMost(STEP);
-  };
   const more = () => {
     if (hidden) setMost(most + STEP);
     else past?.older(view, from);
@@ -205,48 +215,8 @@ export function FeedPanel({
   }, [byItself, most, loadedTo, view, from]);
 
   return (
-    <Panel
-      title={side ? TITLES[side] : "Latest"}
-      tools={
-        live ? (
-          <div className={classes.live}>
-            <span data-on={(!paused && MOVING.has(live)) || undefined}>
-              {paused ? "Paused" : live}
-            </span>
-            <Button
-              leftSection={
-                paused ? (
-                  <IconPlayerPlay aria-hidden size={16} />
-                ) : (
-                  <IconPlayerPause aria-hidden size={16} />
-                )
-              }
-              onClick={() => setPaused(!paused)}
-              radius="xl"
-              size="xs"
-              variant="light"
-            >
-              {paused ? "Carry on" : "Pause"}
-            </Button>
-          </div>
-        ) : null
-      }
-    >
+    <Panel title={title}>
       <div className={classes.filters} ref={top}>
-        <div className={classes.views}>
-          <SegmentedControl
-            aria-label="What to show"
-            data={past ? VIEWS : VIEWS.filter(({ value }) => !SOCIAL.has(value))}
-            onChange={(value) =>
-              change(() => {
-                setView(value as View);
-                setFrom(null);
-              })
-            }
-            radius="xl"
-            value={view}
-          />
-        </div>
         <Select
           aria-label="One site or platform"
           clearable
@@ -257,11 +227,8 @@ export function FeedPanel({
           ]}
           nothingFoundMessage="No site here by that name."
           onChange={(value) =>
-            change(() => {
-              setFrom(value as From | null);
-              // One site can be in any view, so this looks through all of them
-              setView("all");
-            })
+            // One site can be in any view, so this looks through all of them
+            onLook({ ...look, view: "all", from: value as From | null })
           }
           placeholder="Every site"
           radius="xl"
@@ -271,7 +238,7 @@ export function FeedPanel({
         <TextInput
           aria-label="Search the feed"
           leftSection={<IconSearch aria-hidden size={16} />}
-          onChange={({ currentTarget }) => change(() => setAsked(currentTarget.value))}
+          onChange={({ currentTarget }) => onLook({ ...look, asked: currentTarget.value })}
           placeholder="Search the feed"
           radius="xl"
           type="search"
@@ -282,7 +249,7 @@ export function FeedPanel({
             checked={!general}
             className={classes.only}
             label="Only financial news"
-            onChange={({ currentTarget }) => change(() => generalNews.save(!currentTarget.checked))}
+            onChange={({ currentTarget }) => generalNews.save(!currentTarget.checked)}
           />
         ) : null}
       </div>
@@ -304,7 +271,7 @@ export function FeedPanel({
       </div>
       {off && listed.length ? <span className={classes.quiet}>{off}</span> : null}
       {listed.length ? (
-        <ul className={classes.feed}>
+        <ul aria-label={title} className={classes.feed}>
           {listed.map((story) => (
             <FeedItem key={story.lead.id} now={now} story={story} />
           ))}

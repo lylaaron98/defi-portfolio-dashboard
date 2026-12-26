@@ -1,23 +1,22 @@
 "use client";
 
-import { DataTable } from "@/components/page/data-table";
 import { PageHead } from "@/components/page/page-head";
-import { Panel } from "@/components/page/panel";
-import { openTab, SubPages } from "@/components/page/sub-pages";
+import { SubPages, useTab } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
 import { useMenuSide } from "@/features/dashboard/lib/menu-side";
 import { Alert, Button, Stack } from "@mantine/core";
-import { useMemo } from "react";
-import type { CalendarEvent, News } from "../lib/types";
+import { IconPlayerPause, IconPlayerPlay } from "@tabler/icons-react";
+import { useMemo, useState } from "react";
+import type { News } from "../lib/types";
 import { useBluesky } from "../lib/bluesky";
 import { following } from "../lib/following";
 import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
 import { useLatestNews } from "../lib/use-latest-news";
 import { onSide, placed, type Writer, writersOf } from "../lib/views";
-import { CalendarPanel, type Connection, dueColumns } from "./calendar-panel";
+import { CalendarPanel, type Connection } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
-import { FeedPanel } from "./feed-panel";
+import { FeedTab } from "./feed-tab";
 import { FollowingPanel } from "./following-panel";
 import { OutletsPanel } from "./outlets-panel";
 import { CoveragePanel } from "./sources-panel";
@@ -25,9 +24,11 @@ import { TelegramPanel } from "./telegram-panel";
 import { WatchPanel } from "./watch-panel";
 import classes from "./news-page.module.css";
 
-const NEXT = 4;
 const NOBODY: Writer[] = [];
 const DECISION = "Interest rate decision";
+
+/** The words that mean new items are on their way. */
+const MOVING = new Set(["Live", "Checking"]);
 
 /** What keeps the feed up to date, or null when nothing does. */
 const liveWords = ({ collector, checks }: News, stuck: boolean) =>
@@ -57,6 +58,9 @@ export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
   const decision = real
     ? news.calendar.find(({ day, title }) => title === DECISION && day >= news.today)
     : undefined;
+  const [paused, setPaused] = useState(false);
+  const live = liveWords(news, stuck);
+  const onFeed = useTab(ROUTES.NEWS) === "latest";
   const off = outletsOff.use();
   const general = generalNews.use();
   const side = useMenuSide(ROUTES.NEWS);
@@ -84,7 +88,34 @@ export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
 
   return (
     <Stack gap="xl">
-      <PageHead source={source} title="News">
+      <PageHead
+        source={source}
+        title="News"
+        tools={
+          live && onFeed ? (
+            <div className={classes.live}>
+              <span data-on={(!paused && MOVING.has(live)) || undefined}>
+                {paused ? "Paused" : live}
+              </span>
+              <Button
+                leftSection={
+                  paused ? (
+                    <IconPlayerPlay aria-hidden size={16} />
+                  ) : (
+                    <IconPlayerPause aria-hidden size={16} />
+                  )
+                }
+                onClick={() => setPaused(!paused)}
+                radius="xl"
+                size="xs"
+                variant="light"
+              >
+                {paused ? "Carry on" : "Pause"}
+              </Button>
+            </div>
+          ) : null
+        }
+      >
         {news.checks
           ? "Official releases and what news outlets post, in one feed that keeps coming. Times are New York’s."
           : "Official releases, company filings and what news outlets post, in one feed that keeps coming. Times are New York’s."}
@@ -99,46 +130,17 @@ export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
         page={ROUTES.NEWS}
         parts={{
           latest: (
-            <div className={classes.columns}>
-              <div>
-                <FeedPanel
-                  live={liveWords(news, stuck)}
-                  now={news.now}
-                  releases={releases}
-                  names={names}
-                  general={general}
-                  side={side}
-                  groups={news.groups}
-                  past={real ? past : null}
-                  silent={silent.length}
-                />
-              </div>
-              <aside className={classes.beside}>
-                <Panel
-                  note="New York time."
-                  order={2}
-                  title="Coming up"
-                  tools={
-                    <Button
-                      onClick={() => openTab(ROUTES.NEWS, "calendar")}
-                      radius="xl"
-                      size="xs"
-                      variant="light"
-                    >
-                      See the calendar
-                    </Button>
-                  }
-                >
-                  <DataTable<CalendarEvent>
-                    columns={dueColumns(news.today, real)}
-                    empty="Nothing due."
-                    id={({ id }) => id}
-                    label="Coming releases"
-                    rows={news.calendar.slice(0, NEXT)}
-                  />
-                </Panel>
-              </aside>
-            </div>
+            <FeedTab
+              connected={!!connection?.since}
+              general={general}
+              names={names}
+              news={news}
+              past={real ? past : null}
+              paused={paused}
+              releases={releases}
+              side={side}
+              silent={silent.length}
+            />
           ),
           calendar: (
             <CalendarPanel

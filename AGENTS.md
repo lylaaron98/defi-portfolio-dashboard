@@ -161,6 +161,9 @@ request goes through the list `READING` in `adapters/telegram/groups.py`: never 
 around it. Messages stay in memory. Never store, log or print one, or a group's name. Never use one in a rule, test, alert or AI, or
 show one on the live site or without "Not confirmed". Only the owner signs in and picks. See `docs/telegram-groups.md`.
 
+The front page is picked by `lib/front-page.ts`, by counting outlets and reasons, without AI. Never pick by a price, or change it under someone
+who's reading or has paused.
+
 Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or
 hide a headline that's in a group. Older posts load as someone scrolls, and none may show until everyone's posts reach back that far. Live video plays only in YouTube's own player, after someone presses play. Never cover, record or
 fetch it another way.

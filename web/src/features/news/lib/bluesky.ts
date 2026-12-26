@@ -10,7 +10,7 @@ import { z } from "zod";
 import { PUBLIC } from "./following";
 import { asRelease, type Post, postFrom } from "./posts";
 import type { Release } from "./types";
-import { type From, inView, isFrom, type View, type Writer } from "./views";
+import { type From, isFrom, mayBeIn, type View, type Writer } from "./views";
 
 const STREAMS = ["jetstream.us-east.bsky.network", "jetstream.us-west.bsky.network"];
 const RECENT = 30;
@@ -258,7 +258,7 @@ export function useBluesky(writers: Writer[]) {
     const more = (view: View, from: From | null) =>
       writers.filter(
         (writer) =>
-          inView(view, { kind: "social", ...writer }) &&
+          mayBeIn(view, writer) &&
           isFrom(from, { kind: "social", publisher: writer.name }) &&
           reach[writer.did]?.cursor,
       );

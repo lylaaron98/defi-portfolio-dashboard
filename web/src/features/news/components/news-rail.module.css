@@ -1,0 +1,225 @@
+.line,
+.ranks,
+.due {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.line a:hover,
+.line a:focus-visible,
+.ranks a:hover,
+.ranks a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.line small,
+.ranks small,
+.due small,
+.quiet {
+  color: var(--app-muted);
+  display: block;
+  font-size: 0.8125rem;
+}
+
+/* ── A line through the day ── */
+.line li {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  padding-bottom: 16px;
+  position: relative;
+}
+
+.line li:last-child {
+  padding-bottom: 0;
+}
+
+.line li::before {
+  background: var(--area, var(--app-muted));
+  border-radius: 50%;
+  content: "";
+  height: 9px;
+  inset: 6px auto auto 51px;
+  position: absolute;
+  width: 9px;
+}
+
+.line li:not(:last-child)::after {
+  background: var(--app-border);
+  content: "";
+  inset: 20px auto -3px 55px;
+  position: absolute;
+  width: 1px;
+}
+
+.line li[data-area="economy"] {
+  --area: var(--app-line-blue);
+}
+
+.line li[data-area="tech"],
+.line li[data-area="rules"] {
+  --area: var(--app-line-violet);
+}
+
+.line li[data-area="companies"],
+.line li[data-area="crypto"] {
+  --area: var(--app-line-amber);
+}
+
+.line li[data-area="world"] {
+  --area: var(--app-usdc);
+}
+
+.line time {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.line time small {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+.line p {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  font-size: 0.875rem;
+  -webkit-line-clamp: 3;
+  line-height: 1.45;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.line li[data-important] p {
+  font-weight: 600;
+}
+
+.line li div > span {
+  margin-top: 6px;
+}
+
+/* ── First to fifth ── */
+.ranks {
+  counter-reset: place;
+}
+
+.ranks li {
+  align-items: baseline;
+  border-top: 1px solid var(--app-border);
+  counter-increment: place;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 20px minmax(0, 1fr);
+  padding-block: 12px;
+}
+
+.ranks li:last-child {
+  padding-bottom: 0;
+}
+
+.ranks li::before {
+  color: var(--app-accent);
+  content: counter(place);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.ranks li div {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ranks small {
+  font-weight: 400;
+}
+
+.ranks button {
+  align-items: baseline;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-weight: 500;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 0;
+  text-align: start;
+}
+
+.ranks button:hover {
+  color: var(--app-accent);
+}
+
+/* ── What's next ── */
+.due li {
+  align-items: center;
+  border-top: 1px solid var(--app-border);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  padding-block: 12px;
+}
+
+.due li:last-child {
+  padding-bottom: 0;
+}
+
+.due b {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.date {
+  background: var(--app-raised);
+  border-radius: 12px;
+  color: var(--app-muted);
+  display: grid;
+  font-size: 0.75rem;
+  justify-items: center;
+  line-height: 1.3;
+  padding-block: 6px;
+}
+
+.date b {
+  color: var(--app-text);
+  font-size: 1.0625rem;
+}
+
+.topic {
+  align-items: center;
+  color: var(--app-muted);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 6px;
+}
+
+.topic::before {
+  background: var(--topic, var(--app-line-violet));
+  border-radius: 3px;
+  content: "";
+  height: 8px;
+  width: 8px;
+}
+
+.due li[data-topic="Fed"] {
+  --topic: var(--app-line-blue);
+}
+
+.due li[data-topic="Economy"] {
+  --topic: var(--app-usdc);
+}
+
+.due li[data-topic="Earnings"] {
+  --topic: var(--app-line-amber);
+}
