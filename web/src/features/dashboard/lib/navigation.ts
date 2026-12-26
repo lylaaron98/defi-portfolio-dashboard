@@ -99,6 +99,9 @@ export const SHARED: NavItem[] = [
   { label: "Accounts", href: ROUTES.ACCOUNTS, icon: IconUsers },
 ];
 
+/** Pages on both sides that show something else on each, so the switch stays on them. */
+export const TWO_SIDED: string[] = [ROUTES.NEWS];
+
 const itemsOf = (side: Side) => SIDES[side].groups.flatMap(({ items }) => items);
 
 export const NAV: NavItem[] = [...SIDE_NAMES.flatMap(itemsOf), ...SHARED];

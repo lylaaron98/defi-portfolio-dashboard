@@ -1,3 +1,5 @@
+import type { Side } from "@/features/dashboard/lib/navigation";
+
 export const TOPICS = ["Fed", "Economy", "Filings"] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -25,6 +27,10 @@ export interface Release {
   desk?: "business" | "world";
   /** An outlet's post that doesn't look like financial news. */
   general?: boolean;
+  /** Which sides of the site it belongs on, or nothing when that isn't clear, so it shows on both. */
+  sides?: Side[];
+  /** The names and topics in its words that got it picked. They don't say it moved a price. */
+  why?: string[];
   /** By someone this person follows. */
   followed?: boolean;
   /** Where a post itself is. */

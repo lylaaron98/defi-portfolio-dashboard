@@ -1,8 +1,8 @@
 // SYNTHETIC: every post here is made up
-import { aboutMoney } from "../lib/money";
+import { readPost } from "../lib/money";
 
 const shows = (text: string, desk: "business" | "world" = "business", more = {}, money = false) =>
-  aboutMoney({ text, ...more }, desk, money);
+  readPost({ text, ...more }, desk, money).money;
 
 it.each([
   "Made-up Bank shares fall after profits miss",
@@ -60,4 +60,47 @@ it("needs only one sign from an outlet that writes about little else", () => {
 
 it("doesn't find a word inside another one", () => {
   expect(shows("Ethics of a goldfish named Bitcoiner", "world")).toBe(false);
+});
+
+const about = (text: string) => readPost({ text });
+
+it.each([
+  ["Acme Widgets shares jump 12% after it raises its forecast", ["Price move"]],
+  ["Little Example Corp (NYSE: LEC) halts trading", ["$LEC"]],
+  ["$ABCD to report results on Thursday", ["$ABCD"]],
+  ["Options traders brace for a volatile week as the VIX climbs", ["Options"]],
+])("finds a share it doesn't know by name: %s", (text, why) => {
+  expect(about(text)).toMatchObject({ money: true, sides: ["stocks"] });
+  expect(about(text).why).toEqual(expect.arrayContaining(why));
+});
+
+it.each([
+  ["Bitcoin falls below a made-up price", ["crypto"]],
+  ["Hackers drain a stablecoin exchange", ["crypto"]],
+  ["$SOL validators vote on an upgrade that investors want", ["crypto"]],
+  ["Apple shares fall after profits miss", ["stocks"]],
+  ["Coinbase shares rise as trading picks up", ["crypto", "stocks"]],
+  ["Bitcoin ETFs see record outflows", ["crypto", "stocks"]],
+  ["The Fed raises interest rates", ["crypto", "stocks"]],
+  ["Inflation slows for a third month as prices ease", ["crypto", "stocks"]],
+])("puts it on the right side: %s", (text, sides) => {
+  expect(about(text).sides).toEqual(sides);
+});
+
+it("says which shares a person's words are about, and that a price moved only when it says so", () => {
+  expect(about("Elon Musk says the factory will hire more workers next quarter").why).toEqual([
+    "Tesla",
+    "SpaceX",
+  ]);
+  expect(about("Nvidia shares fell 4% on export controls").why).toEqual([
+    "Nvidia",
+    "Price move",
+    "Trade rules",
+  ]);
+  expect(about("Bitcoin developers drop a plan for the blockchain").why).toEqual(["Bitcoin"]);
+});
+
+it("gives a broad reason when nothing closer fits, and none for what isn't picked", () => {
+  expect(about("Hedge funds have a quiet week").why).toEqual(["Markets"]);
+  expect(about("A soup recipe for a cold evening")).toEqual({ money: false, why: [] });
 });
