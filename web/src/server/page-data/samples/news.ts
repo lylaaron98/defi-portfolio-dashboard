@@ -74,6 +74,17 @@ export const sampleNews = (): News => ({
   ],
   calendar: [
     {
+      id: "earnings",
+      day: "2026-01-08",
+      time: null,
+      when: "after the US market closes",
+      title: "Example: Sample Company One earnings",
+      about: "Q4 2025",
+      topic: "Earnings",
+      weight: "Medium",
+      previous: null,
+    },
+    {
       id: "jobs",
       day: "2026-01-09",
       time: "08:30",
@@ -107,6 +118,15 @@ export const sampleNews = (): News => ({
       title: "Report on regional economies",
       topic: "Fed",
       weight: "Low",
+      previous: null,
+    },
+    {
+      id: "expiry",
+      day: "2026-01-16",
+      time: null,
+      title: "Monthly options expire",
+      topic: "Markets",
+      weight: "Medium",
       previous: null,
     },
     {

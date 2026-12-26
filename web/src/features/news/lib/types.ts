@@ -3,6 +3,10 @@ import type { Side } from "@/features/dashboard/lib/navigation";
 export const TOPICS = ["Fed", "Economy", "Filings"] as const;
 export type Topic = (typeof TOPICS)[number];
 
+/** What something on the calendar is about. */
+export const DUE_TOPICS = ["Fed", "Economy", "Earnings", "Markets"] as const;
+export type DueTopic = (typeof DUE_TOPICS)[number];
+
 export interface Release {
   id: string;
   /** Straight from whoever it's about, a headline from a news site, or anyone's post. */
@@ -51,10 +55,15 @@ export interface Release {
 
 export interface CalendarEvent {
   id: string;
+  /** New York's day and time. Some things have only a day. */
   day: string;
-  time: string;
+  time: string | null;
+  /** Says when, where there's no exact time. */
+  when?: string;
   title: string;
-  topic: Topic;
+  /** A company's name and the quarter it reports on. */
+  about?: string;
+  topic: DueTopic;
   /** How much prices usually move on it. Real timetables don't say. */
   weight?: "High" | "Medium" | "Low";
   previous?: string | null;

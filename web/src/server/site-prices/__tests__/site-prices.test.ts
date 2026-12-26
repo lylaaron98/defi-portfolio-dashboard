@@ -4,6 +4,7 @@ import type { Role } from "@/features/accounts/lib/access";
 import { POST as signInRoute } from "@/app/api/auth/[...path]/route";
 import { GET as callback } from "@/app/api/price-sign-in/callback/route";
 import { DELETE as remove, POST as connect } from "@/app/api/price-sign-in/route";
+import { GET as getEarnings } from "@/app/api/prices/earnings/route";
 import { GET as getOptions } from "@/app/api/prices/options/route";
 import { GET as getQuotes } from "@/app/api/prices/quotes/route";
 import { GET as getCandles } from "@/app/api/prices/candles/route";
@@ -908,5 +909,77 @@ describe("options", () => {
     const { status, content } = await read(getOptions, "symbol=QQQ");
     expect(status).toBe(503);
     expect(content.problem).toMatch(/can’t see option prices/);
+  });
+});
+
+describe("earnings dates", () => {
+  const listed = (code: string, earnings_date: string, more: object = {}) => ({
+    code,
+    name: `Made-up ${code}`,
+    earnings_date,
+    pub_type: "AFTER",
+    period_text: "2025Q4",
+    ...more,
+  });
+  const open = async (items: unknown[]) => {
+    await connected();
+    vi.setSystemTime(Date.parse("2026-01-08T15:00:30Z"));
+    moomoo.asked = [];
+    moomoo.others = { "earnings-calendar": () => ({ ret_code: 0, data: { items } }) };
+  };
+
+  it("asks for the rest of the month a week at a time, and keeps US companies", async () => {
+    await open([
+      listed("US.QQQ", "2026-01-09"),
+      listed("US.SPY", "2026-01-08", { pub_type: "REGULAR", period_text: null }),
+      listed("HK.00001", "2026-01-08"),
+      { code: 5 },
+    ]);
+    const { status, content } = await read(getEarnings, "month=2026-01");
+    expect(status).toBe(200);
+    const asked = moomoo.asked.map(({ query }) => [query.get("begin_date"), query.get("end_date")]);
+    expect(asked).toEqual([
+      ["2026-01-08", "2026-01-14"],
+      ["2026-01-15", "2026-01-21"],
+      ["2026-01-22", "2026-01-28"],
+      ["2026-01-29", "2026-01-31"],
+    ]);
+    expect(content.source).toBe("moomoo");
+    expect(content.events.slice(0, 2)).toEqual([
+      {
+        id: "earnings-SPY-2026-01-08",
+        title: "SPY earnings",
+        about: "Made-up US.SPY",
+        topic: "Earnings",
+        day: "2026-01-08",
+        time: null,
+      },
+      {
+        id: "earnings-QQQ-2026-01-09",
+        title: "QQQ earnings",
+        about: "Made-up US.QQQ, Q4 2025",
+        topic: "Earnings",
+        day: "2026-01-09",
+        time: null,
+        when: "after the US market closes",
+      },
+    ]);
+  });
+
+  it.each(["", "2026-13", "2025-12", "2026-09"])("refuses a month like %j", async (month) => {
+    await open([]);
+    expect((await read(getEarnings, `month=${month}`)).status).toBe(400);
+    expect(moomoo.asked).toHaveLength(0);
+  });
+
+  it("gives them to nobody but the admin who connected", async () => {
+    await open([]);
+    vi.useRealTimers();
+    moomoo.asked = [];
+    cookie = cookies.second;
+    expect((await read(getEarnings, "month=2026-01")).status).toBe(404);
+    cookie = cookies.viewer;
+    expect((await read(getEarnings, "month=2026-01")).status).toBe(403);
+    expect(moomoo.asked).toHaveLength(0);
   });
 });

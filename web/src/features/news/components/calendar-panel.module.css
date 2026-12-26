@@ -13,7 +13,7 @@
 }
 
 .month td {
-  height: 84px;
+  height: 116px;
   padding: 0;
   vertical-align: top;
 }
@@ -39,6 +39,7 @@
   -webkit-box-orient: vertical;
   display: -webkit-box;
   font-size: 0.6875rem;
+  hyphens: auto;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   line-height: 1.3;

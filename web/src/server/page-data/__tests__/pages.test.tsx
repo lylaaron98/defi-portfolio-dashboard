@@ -224,8 +224,11 @@ it("filters the feed by who it's from, and the calendar by topic", async () => {
   expect(screen.queryByText(/minutes of the last rate meeting/)).not.toBeInTheDocument();
   expect(screen.getByText(/a headline from a news site/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("link", { name: "Calendar" }));
-  await userEvent.click(screen.getByRole("radio", { name: "Filings" }));
-  expect(screen.getByText("Nothing due on this topic.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "Earnings" }));
+  const due = screen.getByRole("table", { name: "Due this month" });
+  expect(within(due).getAllByRole("row")).toHaveLength(2);
+  expect(due).toHaveTextContent("Sample Company One earnings");
+  expect(due).toHaveTextContent("after the US market closes");
 });
 
 it("moves the menu from Settings", async () => {

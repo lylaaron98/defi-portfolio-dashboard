@@ -119,6 +119,8 @@ it("shows real news with its link and how late it was, and drops the sample mark
 });
 
 it("shows what's due in New York time, without columns the timetable can't fill", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2028, 5, 20, 15));
   await show();
   const table = screen.getByRole("table", { name: "Coming releases" });
   expect(table).toHaveTextContent("Fri 7 Jul, 08:30");
