@@ -87,6 +87,8 @@ export class MoomooClient {
         method: body ? "POST" : "GET",
         headers: {
           Authorization: `Bearer ${this.approval.access}`,
+          // Many companies' names come in Chinese. Its documentation doesn't say if this helps
+          "Accept-Language": "en",
           ...(body && { "Content-Type": "application/json" }),
         },
         body: body && JSON.stringify(body),
