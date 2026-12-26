@@ -17,6 +17,7 @@ from trade_engine.adapters.sample import SampleSource
 from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
 from trade_engine.exchanges import ExchangeSource
+from trade_engine.groups import GroupSource
 from trade_engine.headlines import HeadlineSource
 from trade_engine.live import LiveSource
 from trade_engine.news import NewsSource
@@ -87,3 +88,10 @@ def chosen_live_source(env: Mapping[str, str]) -> type[LiveSource]:
 
 def open_live_source(env: Mapping[str, str]) -> LiveSource:
     return chosen_live_source(env).from_settings(env)
+
+
+def group_source() -> type[GroupSource]:
+    """What reads the owner's chat groups. Its library is slow, so it's loaded when needed."""
+    from trade_engine.adapters.telegram.groups import TelegramGroups
+
+    return TelegramGroups

@@ -3,6 +3,7 @@
 import { amount, weekday } from "@/lib/format";
 import {
   IconBrandBluesky,
+  IconMessages,
   IconBuildingBank,
   IconNews,
   IconPlayerPlayFilled,
@@ -14,6 +15,8 @@ import { apart, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
 import classes from "./feed.module.css";
 
+/** A message in a chat can be far longer than a post. */
+const LONG = 600;
 const ICONS = { official: IconBuildingBank, site: IconNews, social: IconBrandBluesky };
 
 /**
@@ -36,8 +39,8 @@ function Picture({ address, size }: { address: string; size: [number, number] })
 }
 
 /** Who wrote it: their own picture, or a sign for what kind of source it is. */
-export function Face({ release: { face, kind } }: { release: Release }) {
-  const Icon = ICONS[kind];
+export function Face({ release: { app, face, kind } }: { release: Release }) {
+  const Icon = app ? IconMessages : ICONS[kind];
   return (
     <span className={classes.face} data-kind={kind}>
       <Icon aria-hidden size={20} stroke={1.7} />
@@ -47,8 +50,10 @@ export function Face({ release: { face, kind } }: { release: Release }) {
 }
 
 export function FeedItem({ story: { lead, others }, now }: { story: Story; now?: number }) {
+  const [whole, setWhole] = useState(false);
   const { by, delay, kind, link, post, publisher, published, seen, summary, title, topic, why } =
     lead;
+  const words = whole || title.length <= LONG ? title : `${title.slice(0, LONG - 100).trimEnd()}…`;
   return (
     <li>
       <Face release={lead} />
@@ -61,12 +66,17 @@ export function FeedItem({ story: { lead, others }, now }: { story: Story; now?:
         <h3>
           {link ? (
             <a href={link} rel="noreferrer" target="_blank">
-              {title}
+              {words}
             </a>
           ) : (
-            title
+            words
           )}
         </h3>
+        {words === title ? null : (
+          <button className={classes.whole} onClick={() => setWhole(true)} type="button">
+            Show all of it
+          </button>
+        )}
         {summary ? <p>{summary}</p> : null}
         <Card release={lead} />
         {why?.length ? (

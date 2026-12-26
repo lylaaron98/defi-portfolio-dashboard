@@ -9,7 +9,6 @@ import base64
 import hashlib
 import http.client
 import json
-import os
 import secrets
 import ssl
 import urllib.error
@@ -25,8 +24,8 @@ from typing import Any
 import certifi
 
 from trade_engine.live import LiveError
-from trade_engine.originals import data_folder
 from trade_engine.settings import SettingsError
+from trade_engine.sign_ins import save_sign_in
 
 BASE = "https://webapi.moomoo.com"
 PRICES_ONLY = "quote:read"
@@ -89,10 +88,6 @@ class SignIn:
             raise LiveError("moomoo's answer to the sign-in can't be read.") from None
 
 
-def sign_in_file(env: Mapping[str, str]) -> Path:
-    return data_folder(env) / "sign-ins" / "moomoo.json"
-
-
 def sign_in(
     file: Path,
     say: Callable[[str], None],
@@ -139,7 +134,7 @@ def sign_in(
     refresh = answer.get("refresh_token")
     if not refresh or not isinstance(refresh, str):
         raise LiveError("moomoo didn't give a sign-in that can be kept. Nothing was saved.")
-    _save(file, {"client_id": client, "refresh_token": refresh})
+    save_sign_in(file, {"client_id": client, "refresh_token": refresh})
     say("Signed in, with permission to read prices only. Now run `make live`.")
 
 
@@ -254,13 +249,3 @@ def _post(address: str, body: bytes, kind: str) -> dict[str, Any]:
     if not isinstance(answer, dict):
         raise LiveError("moomoo's answer to the sign-in can't be read.")
     return answer
-
-
-def _save(file: Path, content: Mapping[str, str]) -> None:
-    file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    partial = file.with_suffix(".partial")
-    partial.unlink(missing_ok=True)
-    # Created so that only this computer's user can read it, before anything is in it.
-    with os.fdopen(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as opened:
-        json.dump(content, opened)
-    partial.replace(file)

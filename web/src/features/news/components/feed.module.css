@@ -220,6 +220,17 @@
   text-underline-offset: 3px;
 }
 
+.whole {
+  background: none;
+  border: 0;
+  color: var(--app-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  min-height: 32px;
+  padding: 0;
+}
+
 .feed p {
   font-size: 0.875rem;
   margin: 4px 0 0;

@@ -16,6 +16,8 @@ export interface Release {
   title: string;
   summary: string;
   publisher: string;
+  /** Where a post is from, when that isn't Bluesky. */
+  app?: "telegram";
   /** The name a post's writer goes by, such as @example.com. */
   by?: string;
   /** When it came out, in milliseconds since 1970. Samples have none. */
@@ -88,6 +90,15 @@ export interface Collector {
   channels: Channel[];
 }
 
+/** How reading the owner's Telegram groups is going. */
+export interface Groups {
+  state: "off" | "starting" | "on" | "problem";
+  problem: string | null;
+  names: string[];
+  /** The ones that no longer let them in. */
+  lost: string[];
+}
+
 /** One publisher the live site asks when the page is open. */
 export interface Check {
   name: string;
@@ -107,6 +118,8 @@ export interface News {
   collector?: Collector;
   /** Only with real news on the live site. */
   checks?: Check[];
+  /** The owner's own chat groups. Only on their computer. */
+  groups?: Groups;
   /** No news site is on, and the one looking can change that. */
   sitesOff?: boolean;
   /** Why real news can't be shown. Samples never stand in for it. */

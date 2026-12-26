@@ -21,6 +21,7 @@ import { FeedPanel } from "./feed-panel";
 import { FollowingPanel } from "./following-panel";
 import { OutletsPanel } from "./outlets-panel";
 import { CoveragePanel } from "./sources-panel";
+import { TelegramPanel } from "./telegram-panel";
 import { WatchPanel } from "./watch-panel";
 import classes from "./news-page.module.css";
 
@@ -107,6 +108,7 @@ export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
                   names={names}
                   general={general}
                   side={side}
+                  groups={news.groups}
                   past={real ? past : null}
                   silent={silent.length}
                 />
@@ -151,6 +153,7 @@ export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
             <>
               {real ? <OutletsPanel listening={listening} off={off} silent={silent} /> : null}
               {real ? <FollowingPanel accounts={followed} /> : null}
+              {news.groups ? <TelegramPanel groups={news.groups} /> : null}
               {news.collector ? <CollectorPanel collector={news.collector} /> : null}
               {news.checks ? <ChecksPanel checks={news.checks} /> : null}
               <CoveragePanel releases={everything} sitesOff={news.sitesOff} />

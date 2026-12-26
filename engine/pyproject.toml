@@ -8,6 +8,8 @@ dependencies = [
     "certifi>=2026.11.20",
     "psycopg[binary]>=3.2",
     "pyarrow>=27",
+    # Pinned, because it holds the sign-in to the owner's account. Read what changed before moving it.
+    "telethon==1.46.0",
     "tzdata>=2025.2; sys_platform == 'win32'",
     "websockets>=17.4",
 ]
@@ -41,6 +43,11 @@ files = ["src", "tests", "private-example"]
 
 [[tool.mypy.overrides]]
 module = "pyarrow.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "telethon.*"
+follow_imports = "skip"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

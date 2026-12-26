@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
+from getpass import getpass
 from pathlib import Path
 
 import psycopg
@@ -24,6 +25,7 @@ from trade_engine.adapters import (
     SOURCES,
     chosen_live_source,
     chosen_source,
+    group_source,
     open_live_source,
     open_source,
 )
@@ -90,6 +92,7 @@ from trade_engine.downloads import (
     stored,
 )
 from trade_engine.final_check import Part, split_dates
+from trade_engine.groups import GroupError
 from trade_engine.headlines import chosen
 from trade_engine.instruments import (
     CryptoPair,
@@ -196,6 +199,8 @@ def main(arguments: Sequence[str] = ()) -> int:
     commands.add_parser("live-sign-in", help="approve reading live prices, in a browser")
     commands.add_parser("news", help="collect official news and send alerts, until stopped")
     commands.add_parser("news-test", help="send a test alert, or say what's left to set up")
+    commands.add_parser("groups", help="sign in to read your chat groups, and pick which to show")
+    commands.add_parser("groups-out", help="end that sign-in and forget it")
     chosen = parser.parse_args(arguments)
     try:
         settings = load_settings(os.environ)
@@ -231,6 +236,12 @@ def main(arguments: Sequence[str] = ()) -> int:
             return _news()
         if chosen.command == "news-test":
             _say(ALERTS.check(os.environ))
+            return 0
+        if chosen.command == "groups":
+            group_source().set_up(os.environ, _ask, getpass, _say)
+            return 0
+        if chosen.command == "groups-out":
+            group_source().sign_out(os.environ, _say)
             return 0
         if chosen.command == "check-prices":
             source_type = _source_for(chosen.source)
@@ -291,6 +302,7 @@ def main(arguments: Sequence[str] = ()) -> int:
         RebuildError,
         DownloadError,
         AlertError,
+        GroupError,
         MarketHoursError,
     ) as error:
         problem = str(error)
@@ -936,6 +948,9 @@ def _ask(question: str) -> str:
 
 
 def _say(line: str) -> None:
+    # A name from elsewhere can hold signs that this terminal has no way to show.
+    shown = sys.stdout.encoding or "utf-8"
+    line = line.encode(shown, "replace").decode(shown)
     sys.stdout.write(f"{line}\n")
 
 

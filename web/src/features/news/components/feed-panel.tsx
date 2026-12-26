@@ -11,8 +11,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Past } from "../lib/bluesky";
 import { generalNews } from "../lib/outlets";
 import { storiesIn, type Story } from "../lib/stories";
-import type { Release } from "../lib/types";
-import { type From, inView, isFrom, NOT_CONNECTED, type View } from "../lib/views";
+import type { Groups, Release } from "../lib/types";
+import { type From, inView, isFrom, NOT_CONNECTED, telegramOff, type View } from "../lib/views";
 import { Face, FeedItem } from "./feed-item";
 import classes from "./feed.module.css";
 
@@ -46,8 +46,9 @@ const EMPTY: Partial<Record<View, string>> = {
 const PLATFORMS: { value: From; label: string }[] = [
   { value: "bluesky", label: "Bluesky" },
   { value: "x", label: "X (not connected)" },
-  { value: "telegram", label: "Telegram (not connected)" },
 ];
+
+const inOrder = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b, "en"));
 
 interface FeedPanelProps {
   /** Newest first. */
@@ -64,6 +65,8 @@ interface FeedPanelProps {
   general?: boolean;
   /** Which side of the site this is, once that's known. */
   side?: Side | null;
+  /** The owner's Telegram groups, on their computer. */
+  groups?: Groups;
   /** The names of everyone whose posts are read, whether or not one is here yet. */
   names?: string[];
 }
@@ -77,6 +80,7 @@ export function FeedPanel({
   silent = 0,
   general = false,
   side = null,
+  groups,
   names = NOBODY,
 }: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
@@ -127,12 +131,29 @@ export function FeedPanel({
 
   const sites = useMemo(
     () =>
-      [...new Set([...names, ...releases.map(({ publisher }) => publisher)])]
-        .sort((a, b) => a.localeCompare(b, "en"))
-        .map((name) => ({ value: `site:${name}`, label: name })),
+      inOrder([
+        ...names,
+        ...releases.filter(({ app }) => !app).map(({ publisher }) => publisher),
+      ]).map((name) => ({ value: `site:${name}`, label: name })),
     [names, releases],
   );
-  const off = from && NOT_CONNECTED[from];
+  const chats = inOrder(groups?.names ?? NOBODY).map((name) => ({
+    value: `group:${name}`,
+    label: name,
+  }));
+  const telegram = {
+    value: "telegram",
+    label: !groups
+      ? "Telegram (on your computer)"
+      : groups.state === "off"
+        ? "Telegram (not connected)"
+        : "Telegram",
+  };
+  const off = from
+    ? from === "telegram" || from.startsWith("group:")
+      ? telegramOff(groups)
+      : NOT_CONNECTED[from]
+    : null;
 
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = ({ lead, others }: Story) =>
@@ -230,7 +251,8 @@ export function FeedPanel({
           aria-label="One site or platform"
           clearable
           data={[
-            ...(past ? [{ group: "Platforms", items: PLATFORMS }] : []),
+            ...(past ? [{ group: "Platforms", items: [...PLATFORMS, telegram] }] : []),
+            ...(chats.length ? [{ group: "Your Telegram groups", items: chats }] : []),
             { group: "Sites", items: sites },
           ]}
           nothingFoundMessage="No site here by that name."
@@ -280,6 +302,7 @@ export function FeedPanel({
           </span>
         ) : null}
       </div>
+      {off && listed.length ? <span className={classes.quiet}>{off}</span> : null}
       {listed.length ? (
         <ul className={classes.feed}>
           {listed.map((story) => (

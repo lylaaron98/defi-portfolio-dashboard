@@ -13,9 +13,10 @@ from typing import Any, ClassVar, Self
 
 from trade_engine.adapters.moomoo.codes import to_code
 from trade_engine.adapters.moomoo.connection import Address, Connection
-from trade_engine.adapters.moomoo.sign_in import SignIn, sign_in, sign_in_file
+from trade_engine.adapters.moomoo.sign_in import SignIn, sign_in
 from trade_engine.instruments import Instrument
 from trade_engine.live import LiveError, LiveSource, Quote
+from trade_engine.sign_ins import sign_in_file
 
 # Trades reported late, or at an average or earlier price, say nothing about the price now.
 _NOT_CURRENT = {"REJECT", "TYPE_14", "TYPE_18", "TYPE_24", "TYPE_27", "TYPE_30"}
@@ -32,11 +33,11 @@ class MoomooLive(LiveSource):
 
     @classmethod
     def from_settings(cls, env: Mapping[str, str]) -> Self:
-        return cls(SignIn.load(sign_in_file(env)))
+        return cls(SignIn.load(sign_in_file(env, cls.name)))
 
     @classmethod
     def sign_in(cls, env: Mapping[str, str], say: Callable[[str], None]) -> None:
-        sign_in(sign_in_file(env), say)
+        sign_in(sign_in_file(env, cls.name), say)
 
     def watch(self, instruments: Sequence[Instrument]) -> Generator[Quote]:
         quotes = {to_code(instrument): Quote(instrument=instrument) for instrument in instruments}

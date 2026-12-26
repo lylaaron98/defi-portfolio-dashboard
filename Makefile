@@ -1,4 +1,4 @@
-.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test delete-source backup restore check-rule simulate simulate-position simulate-swap results result web-check
+.PHONY: setup check check-costs format engine up down migrate download download-options check-prices check-options rebuild live live-sign-in news news-test groups groups-out delete-source backup restore check-rule simulate simulate-position simulate-swap results result web-check
 
 # Settings come from .env where there is one, and from the environment on GitHub.
 RUN = uv run --locked $(if $(wildcard .env),--env-file ../.env)
@@ -57,6 +57,12 @@ news: ## Collect official news and send alerts, until stopped
 
 news-test: ## Send a test alert, or say what's left to set up
 	@cd engine && $(RUN) python -m trade_engine news-test
+
+groups: ## Sign in to read your Telegram groups, and pick which to show
+	@cd engine && $(RUN) python -m trade_engine groups
+
+groups-out: ## End that sign-in and forget it
+	@cd engine && $(RUN) python -m trade_engine groups-out
 
 delete-source: ## Delete everything from one source, after asking: make delete-source SOURCE=name
 	@test -n "$(SOURCE)" || { echo "Name the source: make delete-source SOURCE=name"; exit 1; }

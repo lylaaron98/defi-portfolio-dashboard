@@ -17,7 +17,7 @@ have usually moved by the time an alert arrives.
 
 The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
 down, for as long as you like up to 5,000. You can pick only Business, World, Policy (officials and politicians), Official, or who you follow. The box next to
-that picks one site, such as Reuters, or one platform. X and Telegram are in it too, and say that they aren't connected. Pause holds new items
+that picks one site, such as Reuters, or one platform. X is in it too, and says that it isn't connected. On your computer you can add [your Telegram groups](telegram-groups.md). Pause holds new items
 back, and so does scrolling down, until you press **Show new**. Calendar shows what's coming by month, in New
 York's time or your device's. See below. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
 
@@ -107,7 +107,7 @@ Carl Quintanilla of CNBC, the economist Mohamed El-Erian, and Rory Johnston, who
 Outlets post about everything, so only what's financial shows at first: shares, options, markets, the economy, companies, central banks,
 crypto, and politics or conflicts that move prices. What counts follows
 [what moves markets](what-moves-markets.md). To see the rest too, switch off **Only financial news** above the feed. It's kept
-in that browser. Official releases and people you follow always show, except that the White House publishes about everything, so its releases
+in that browser. Official releases, people you follow and Telegram groups you pick always show, except that the White House publishes about everything, so its releases
 are read by the same rules.
 
 One set of rules reads every source, by the words in a post and the section of the outlet's site, in
@@ -151,7 +151,7 @@ only them. Anyone can write a post, so check what it says. Replies and posts the
   internet address. It sends the pictures too. The site and the engine never learn who you follow.
 - Posts aren't stored. Opening the page brings each account's latest ones, and a post its writer deletes goes from the page too.
 - A picture that comes with a warning isn't shown.
-- Posts don't send alerts, and no trading rule or test uses them. X and Telegram aren't connected.
+- Posts don't send alerts, and no trading rule or test uses them.
 
 ## Set it up
 

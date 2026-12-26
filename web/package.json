@@ -8,6 +8,8 @@
     "local": "node scripts/local.mjs",
     "news": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine news",
     "news:test": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine news-test",
+    "telegram": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine groups",
+    "telegram:out": "uv --directory ../engine run --locked --env-file ../.env python -m trade_engine groups-out",
     "accounts": "node scripts/accounts.mjs",
     "build": "next build",
     "start": "next start",
