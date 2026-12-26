@@ -9,11 +9,13 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
-from news_fakes import seen
+from news_fakes import START, seen
 from test_server import get, running
 
 from trade_engine import server as engine_server
+from trade_engine.adapters import HEADLINE_SOURCES
 from trade_engine.database import connect
+from trade_engine.headlines import Headline, HeadlineStore, SeenHeadline
 from trade_engine.news_status import SourceStatus, Status, write_status
 from trade_engine.news_store import save
 
@@ -42,6 +44,31 @@ def test_it_gives_news_with_both_times(stored: psycopg.Connection) -> None:
         {"source": "made-up", "items": 1, "medianSeconds": 60, "slowestSeconds": 60}
     ]
     assert content["running"] is False
+
+
+def test_headlines_come_with_who_published_them(stored: psycopg.Connection) -> None:
+    def add(source: str) -> SeenHeadline:
+        item = Headline(
+            source=source,
+            id="h",
+            title="SYNTHETIC headline",
+            link="https://example.com/h",
+            published_at=START,
+        )
+        before = START + timedelta(seconds=5)
+        return SeenHeadline(item=item, seen_at=START + timedelta(seconds=20), checked_before=before)
+
+    known = HEADLINE_SOURCES[-1]
+    HeadlineStore(os.environ).save([add(known.name), add("taken-out")], START)
+    with running(os.environ) as server:
+        content = get(server, "/news")[1]
+    [headline] = content["headlines"]
+    assert (headline["publisher"], headline["official"]) == (known.publisher, False)
+    assert headline["publishedAt"] == "2028-01-04T19:00:00+00:00"
+    assert headline["steady"] is True
+    speeds = {speed["source"]: speed["medianSeconds"] for speed in content["speeds"]}
+    assert speeds["made-up"] == 60
+    assert speeds[known.name] == 20
 
 
 def test_the_database_is_only_read_again_when_something_new_is_stored(

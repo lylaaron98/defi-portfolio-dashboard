@@ -9,9 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from trade_engine.adapters import NEWS_SOURCES
+from trade_engine.adapters import HEADLINE_SOURCES, NEWS_SOURCES
 from trade_engine.adapters.edgar import Edgar, read_numbers
 from trade_engine.adapters.federal_reserve import FederalReserve
+from trade_engine.adapters.headline_feeds import NewsSite
 from trade_engine.adapters.labor_statistics import LaborStatistics, read_timetable
 from trade_engine.adapters.public_web import PublicWeb, read_feed
 from trade_engine.news import Kind, NewsError
@@ -243,3 +244,23 @@ def test_a_refusal_is_explained_and_never_followed_elsewhere(code: int) -> None:
 def test_an_unreachable_site_is_explained() -> None:
     with pytest.raises(SourceError, match="connection to A failed"):
         PublicWeb("a", "A").get("http://127.0.0.1:1/")
+
+
+def test_one_odd_story_doesnt_hide_a_news_sites_others() -> None:
+    good = RSS[RSS.index("<item>") : RSS.index("</item>") + 7]
+    odd = [
+        good.replace("Wed, 15 Mar 2028 18:00:00 GMT", "soon"),
+        good.replace("https://www.example.com/a.htm]]></link>", "http://example.com]]></link>"),
+        good.replace("SYNTHETIC statement ", ""),
+    ]
+    site = NewsSite("a", "A", "https://example.com/feed")
+    [found] = site.read(page(site.address, RSS.replace(good, "".join([*odd, good]))))
+    assert (found.source, found.title) == ("a", "SYNTHETIC statement")
+    with pytest.raises(NewsError, match="no headlines"):
+        site.read(page(site.address, RSS.replace(good, "".join(odd))))
+
+
+def test_every_list_of_headlines_has_its_own_name() -> None:
+    names = [source.name for source in NEWS_SOURCES]
+    names += [source.name for source in HEADLINE_SOURCES]
+    assert len(names) == len(set(names))

@@ -56,17 +56,11 @@ class NewsItem:
     published_at: datetime
 
     def __post_init__(self) -> None:
-        for name in ("title", "summary"):
-            object.__setattr__(self, name, _tidy(getattr(self, name)))
-        if self.summary == self.title:
-            object.__setattr__(self, "summary", "")
-        if not (self.id and self.title):
-            raise NewsError("A piece of news has no name or title.")
-        if urlsplit(self.link).scheme != "https":
-            raise NewsError("A piece of news has an unsafe link.")
-        if self.published_at.utcoffset() is None:
-            raise NewsError("A piece of news has no time zone.")
-        object.__setattr__(self, "published_at", self.published_at.astimezone(UTC))
+        title, at = checked(self.id, self.title, self.link, self.published_at)
+        summary = _tidy(self.summary)
+        object.__setattr__(self, "title", title)
+        object.__setattr__(self, "summary", "" if summary == title else summary)
+        object.__setattr__(self, "published_at", at)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -113,6 +107,18 @@ class NewsSource(ABC):
     def events(self) -> Sequence[Event]:
         """What's due, from the publisher's own timetable. Raises SourceError or NewsError."""
         return ()
+
+
+def checked(id_: str, title: str, link: str, published_at: datetime) -> tuple[str, datetime]:
+    """The title as plain text and the time in UTC. Raises NewsError if any part isn't usable."""
+    title = _tidy(title)
+    if not (id_ and title):
+        raise NewsError("A piece of news has no name or title.")
+    if urlsplit(link).scheme != "https":
+        raise NewsError("A piece of news has an unsafe link.")
+    if published_at.utcoffset() is None:
+        raise NewsError("A piece of news has no time zone.")
+    return title, published_at.astimezone(UTC)
 
 
 def _tidy(text: str) -> str:

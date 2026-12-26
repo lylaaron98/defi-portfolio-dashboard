@@ -1,12 +1,13 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers ten addresses, and only the last one can change anything:
+It answers eleven addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
 - `/candles?symbol=QQQ&size=5&before=1767796200` gives a stretch of candles as JSON, or the
   latest stretch without `before`.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
+- `/news/live` stays open and says when there's something new to ask `/news` for.
 - `/pools` gives what each liquidity pool charges and its latest days, as JSON.
 - `/stored` gives what's stored, what's missing from it and what looks odd, as JSON.
 - `/results` lists saved results as JSON, and `/result?number=1` gives one with its trades.
@@ -21,7 +22,9 @@ reach it.
 import json
 import os
 import re
+import sqlite3
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -33,17 +36,25 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 
-from trade_engine.adapters import EXCHANGES, SOURCES, WALLETS, chosen_source, open_live_source
+from trade_engine.adapters import (
+    EXCHANGES,
+    HEADLINE_SOURCES,
+    SOURCES,
+    WALLETS,
+    chosen_source,
+    open_live_source,
+)
 from trade_engine.charts import CANDLES, RANGES, Bar, Candles, Chart, load_candles, load_chart
 from trade_engine.database import connect, connect_for, open_databases, place
 from trade_engine.exchanges import ExchangeSource, exchanges_content
+from trade_engine.headlines import HeadlineStore
 from trade_engine.instruments import Pool, Share
 from trade_engine.live import LiveError, Quote
 from trade_engine.live_feed import LiveFeed
 from trade_engine.market_hours import MarketHoursError
 from trade_engine.news import TOPICS, Kind
 from trade_engine.news_status import Status, read_status
-from trade_engine.news_store import latest, speeds
+from trade_engine.news_store import Speed, latest, speeds
 from trade_engine.pools import StoredPool, load_pools
 from trade_engine.price_source import SourceError
 from trade_engine.result_content import test_content, tests_content
@@ -84,6 +95,8 @@ _LONGEST_CHANGE = 2000
 _STORED_KEPT = 600.0
 
 _NEWS_SHOWN = 100
+_HEADLINES_SHOWN = 200
+_NEWS_LOOK_EVERY = 0.5
 # An open News page asks again and again. The database is only read when the collector has stored
 # something, or after this long, so that a hosted one can sleep.
 _NEWS_KEPT = 3600.0
@@ -128,6 +141,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._live()
         elif address.path == "/news":
             self._news()
+        elif address.path == "/news/live":
+            self._news_live()
         elif address.path == "/pools":
             self._pools()
         elif address.path == "/stored":
@@ -258,14 +273,24 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             status = read_status(env)
             stored = self._stored_news(status.saved_at if status else None)
+            headlines = HeadlineStore(env)
+            sites = _headlines_content(headlines)
         except psycopg.errors.UndefinedTable:
             problem = f"The {place(env)} database has no news table yet. Run `make migrate` first."
         except psycopg.Error:
             problem = f"Can't read from the {place(env)} database. Check that it's running."
+        except sqlite3.Error:
+            problem = "Can't read the headlines in the data folder."
         except SettingsError as error:
             problem = str(error)
         else:
-            self._json(HTTPStatus.OK, {**stored, **_status_content(status, datetime.now(UTC))})
+            content = {
+                **stored,
+                "headlines": sites["headlines"],
+                "speeds": stored["speeds"] + sites["speeds"],
+                **_status_content(status, datetime.now(UTC)),
+            }
+            self._json(HTTPStatus.OK, content)
             return
         self._problem(HTTPStatus.SERVICE_UNAVAILABLE, problem)
 
@@ -378,6 +403,30 @@ class _Handler(BaseHTTPRequestHandler):
             self._last_event("stopped", str(error))
         except OSError:
             pass  # The page was closed.
+
+    def _news_live(self) -> None:
+        """Says when something new is stored. The page then asks for it the usual way."""
+        env = self.server.env
+        headlines = HeadlineStore(env)
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        before, said = None, 0.0
+        try:
+            while True:
+                status = read_status(env)
+                running = status is not None and status.running(datetime.now(UTC))
+                mark = (status and status.saved_at, running, headlines.newest())
+                if before is None or monotonic() - said > QUIET_SECONDS:
+                    self._event("quiet", {})
+                    said = monotonic()
+                if before is not None and mark != before:
+                    self._event("changed", {})
+                before = mark
+                time.sleep(_NEWS_LOOK_EVERY)
+        except (OSError, sqlite3.Error):
+            pass  # The page was closed, or it will ask again by itself.
 
     def _event(self, name: str, content: Mapping[str, Any]) -> None:
         self.wfile.write(f"event: {name}\ndata: {json.dumps(content)}\n\n".encode())
@@ -497,15 +546,41 @@ def _news_content(connection: psycopg.Connection) -> dict[str, Any]:
             }
             for seen in latest(connection, _NEWS_SHOWN)
         ],
-        "speeds": [
+        "speeds": _speeds_content(speeds(connection)),
+    }
+
+
+def _speeds_content(found: Sequence[Speed]) -> list[dict[str, Any]]:
+    return [
+        {
+            "source": speed.source,
+            "items": speed.items,
+            "medianSeconds": speed.median_seconds,
+            "slowestSeconds": speed.slowest_seconds,
+        }
+        for speed in found
+    ]
+
+
+def _headlines_content(store: HeadlineStore) -> dict[str, Any]:
+    known = {source.name: source for source in HEADLINE_SOURCES}
+    return {
+        "headlines": [
             {
-                "source": speed.source,
-                "items": speed.items,
-                "medianSeconds": speed.median_seconds,
-                "slowestSeconds": speed.slowest_seconds,
+                "id": f"{seen.item.source}/{seen.item.id}",
+                "publisher": known[seen.item.source].publisher,
+                "official": known[seen.item.source].official,
+                "title": seen.item.title,
+                "link": seen.item.link,
+                "publishedAt": seen.item.published_at.isoformat(),
+                "seenAt": seen.seen_at.isoformat(),
+                "steady": seen.steady,
             }
-            for speed in speeds(connection)
+            for seen in store.latest(_HEADLINES_SHOWN)
+            # One that has since been taken out of the engine has no name to show.
+            if seen.item.source in known
         ],
+        "speeds": _speeds_content(store.speeds()),
     }
 
 

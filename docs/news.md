@@ -1,22 +1,44 @@
-# Official news and phone alerts
+# News and phone alerts
 
-The News page shows releases straight from the people who publish them, with a link to each one. New
-ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
+The News page shows official releases, straight from the people who publish them, and headlines from
+news sites you choose. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
 
 | From | What you get | How soon |
 | --- | --- | --- |
 | [Federal Reserve](https://www.federalreserve.gov/feeds/) | Rate decisions, minutes, speeches | It doesn't say |
 | [Bureau of Labor Statistics](https://www.bls.gov/feed/) | Consumer and producer prices, jobs, job openings | It doesn't say |
+| [European Central Bank](https://www.ecb.europa.eu/rss) | Press releases, speeches, interviews. No alerts | It doesn't say |
 | [SEC](https://www.sec.gov/os/webmaster-faq) | Filings by companies you choose | "Often" 1 to 3 minutes after it accepts one, and longer when busy |
 
 The page measures the real wait for each. It adds up two things: how long the publisher takes, and how
 long until the next check. This is fast for a person, but professional services are faster, so prices
 have usually moved by the time an alert arrives.
 
-The page has three tabs. Latest shows what's come out, with a search. Calendar shows what's due by month, in New
+The page has three tabs. Feed shows everything in one list, newest first, with a search. You can pick only official news
+or only news sites. Pause holds new items back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
 York's time or your device's. Sources shows when each publisher was last checked and, on your computer, the wait.
 
-It doesn't cover analyst ratings, rumours or most breaking stories, because those aren't official.
+## News sites
+
+These are off until you name them in `NEWS_SITES`, such as `bbc,wsj`, or `all`. A headline and a link show, and the story opens on
+the site itself. Some need a subscription. Read a site's terms before you turn it on, because using its feed means
+accepting them.
+
+| Name | Site | Its terms, as of December 2026 |
+| --- | --- | --- |
+| `marketwatch` | MarketWatch, top stories | [Dow Jones](https://www.dowjones.com/terms-of-use/). Not read by whoever added this, because the page was out of reach |
+| `wsj` | Wall Street Journal, markets | The same |
+| `bbc` | BBC News, business | [BBC, part 15](https://www.bbc.co.uk/usingthebbc/terms-of-use/#15metadataandrssfeeds). Not read either, for the same reason |
+
+These were left out:
+
+- **CNBC** answers programs with error 403.
+- **Bloomberg** tells programs to stay away from its feed.
+- **CoinDesk, Decrypt and PR Newswire** have terms that rule out programs, and don't make an exception for their feeds.
+- **Financial Times and CNA** couldn't be tried from where this was built. CNA's Indonesian site allows personal use of its feed.
+
+Each site is asked every 30 seconds. It can take longer than that for a story to get into a site's own feed, so the page measures
+the real wait. No trading rule or test uses these headlines, and they don't send alerts.
 
 ## Set it up
 
@@ -26,14 +48,15 @@ It doesn't cover analyst ratings, rumours or most breaking stories, because thos
    | --- | --- |
    | `NEWS_CONTACT` | An email address. The SEC and the Bureau of Labor Statistics ask programs for one, so it's sent to those two with every check. Without it, both stay off |
    | `NEWS_COMPANIES` | Up to 40 share symbols, such as `AAPL,MSFT` |
+   | `NEWS_SITES` | News sites to add. See above |
    | `NEWS_ALERTS` | What to send: `rates`, `speeches`, `inflation`, `jobs`, `filings`. Empty means all but speeches |
 
 2. Bring the tables up to date with `make migrate`. On Windows, use the command in
    [app-prices.md](app-prices.md).
 3. In the `web` folder, run `npm run news`. Leave it open. Ctrl and C stops it.
-4. Open the News page with `npm run local`. It looks for new items every 15 seconds.
+4. Open the News page with `npm run local`. A new item shows about a second after it's collected.
 
-With nothing filled in, you still get the Federal Reserve.
+With nothing filled in, you still get the Federal Reserve and the European Central Bank.
 
 ## Alerts on your phone
 
@@ -67,22 +90,24 @@ With nothing filled in, you still get the Federal Reserve.
 
 ## On the live site
 
-The News page there reads the Federal Reserve and the Bureau of Labor Statistics itself, so it works while your
-computer is off. It's free, and everyone who can sign in sees the same.
+The News page there reads the publishers itself, so it works while your computer is off. It's free. Everyone who can
+sign in sees the same official news, and only an admin sees news sites.
 
 | | Live site | Your computer |
 | --- | --- | --- |
 | Federal Reserve | Yes | Yes |
+| European Central Bank | Yes | Yes |
+| News sites | For an admin, once `NEWS_SITES` is set on Vercel | Once it's in `.env` |
 | Bureau of Labor Statistics | Once `NEWS_CONTACT` is set on Vercel | Once it's in `.env` |
 | Company filings | No, because they show which companies you follow | Yes |
 | Phone alerts, and how fast news arrives | No | Yes |
 
-To turn on the Bureau of Labor Statistics, open the project on Vercel, then **Environment Variables**. Add
-`NEWS_CONTACT` for Production with an email address you're happy to share with them, then redeploy. The page never
-shows it.
+To turn on news sites or the Bureau of Labor Statistics, open the project on Vercel, then **Environment Variables**. Add
+`NEWS_SITES`, or `NEWS_CONTACT` with an email address you're happy to share with them, for Production. Then redeploy.
+The page never shows the address.
 
-It only looks while someone has the page open, at most once a minute for the Federal Reserve and every 5 minutes
-for the Bureau of Labor Statistics. If one stops answering, the page says so and keeps its last news for as long as the
+It only looks while someone has the page open, at most every 5 minutes for the Bureau of Labor
+Statistics and every 30 seconds for the rest. The open page looks again every 15 seconds. If one stops answering, the page says so and keeps its last news for as long as the
 server remembers it.
 
 ## For whoever changes this
@@ -90,7 +115,10 @@ server remembers it.
 - `web/src/server/site-news` is the live site's reader. It keeps answers in the server's memory and never in the
   database, which would keep it awake. Vercel's free plan runs scheduled jobs once a day only, so it uses none.
 - The Federal Reserve's dates are in `site-news/publishers.ts` too, and a test checks they match the engine's.
-
+- News sites are in `site-news/news-sites.ts` and in the engine's `adapters/headline_feeds`. A test checks that the two match.
+- Headlines are kept for a week in `headlines.sqlite` in the data folder, and their pages aren't kept. They come all day, so in the
+  main database they'd keep a hosted one awake.
+- `/news/live` on the engine's server tells an open page when something new is stored. The page then asks for everything again.
 - Each page that has changed is stored unchanged in `news-originals` in the data folder before it's
   read. `make rebuild` and `make delete-source` only cover prices.
 - News is stored in `engine.news_item`, in the main database. What the collector is doing goes in

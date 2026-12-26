@@ -16,6 +16,7 @@ import psycopg
 
 from trade_engine.alerts import AlertChannel, AlertError, duration, wanted, words
 from trade_engine.database import connect, place
+from trade_engine.headlines import HeadlineFollower, HeadlineSource, HeadlineStore
 from trade_engine.news import Event, NewsError, NewsItem, NewsSource
 from trade_engine.news_status import SourceStatus, Status, write_status
 from trade_engine.news_store import Seen, known, mark_sent, save, waiting
@@ -30,6 +31,7 @@ _WORTH_AN_ALERT = timedelta(hours=24)
 _EVENTS_EVERY = 12 * 60 * 60
 _LONGEST_PAUSE = 600.0
 _WRITE_EVERY = 5.0
+_NOTICE_EVERY = 0.25
 
 type Say = Callable[[str], None]
 type Clock = Callable[[], datetime]
@@ -256,6 +258,7 @@ def watch(
     channel: AlertChannel | None,
     say: Say,
     stop: threading.Event,
+    sites: Sequence[HeadlineSource] = (),
 ) -> None:
     """Run until `stop` is set."""
     alerts = Alerts(env, channel, {source.name: source.publisher for source in sources})
@@ -272,23 +275,31 @@ def watch(
             say(f"{source.publisher}: on.")
     if not followers:
         raise SettingsError("No news source is set up. See docs/news.md.")
+    headlines = HeadlineStore(env)
+    readers = [HeadlineFollower(site, headlines, say) for site in sites]
+    for site in sites:
+        say(f"{site.publisher}: on.")
     alerts.resume()
     say(f"Alerts are {alerts.state}. Press Ctrl and C to stop.")
-    for run in (alerts.run, *(follower.run for follower in followers)):
+    everyone: list[Follower | HeadlineFollower] = [*followers, *readers]
+    for run in (alerts.run, *(each.run for each in everyone)):
         threading.Thread(target=run, args=(stop,), daemon=True).start()
     told: dict[str, str | None] = {}
     while True:
-        for follower in followers:
-            name, problem = follower.status.publisher, follower.status.problem
+        for each in everyone:
+            name, problem = each.status.publisher, each.status.problem
             if problem != told.get(name):
                 say(f"{name}: {problem or 'working again.'}")
                 told[name] = problem
         if alerts.state != told.get("alerts", alerts.state):
             say(f"Alerts: {alerts.state}")
         told["alerts"] = alerts.state
-        write_status(env, _status([f.status for f in followers] + off, followers, alerts))
-        if stop.wait(_WRITE_EVERY):
-            return
+        write_status(env, _status([each.status for each in everyone] + off, followers, alerts))
+        # Something new is written down at once, because an open page is waiting for it.
+        written, saved = monotonic(), [follower.saved_at for follower in followers]
+        while monotonic() - written < _WRITE_EVERY and saved == [f.saved_at for f in followers]:
+            if stop.wait(min(_NOTICE_EVERY, _WRITE_EVERY)):
+                return
 
 
 def _status(

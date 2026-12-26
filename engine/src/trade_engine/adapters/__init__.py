@@ -7,6 +7,7 @@ from trade_engine.adapters.binance import BinanceSource
 from trade_engine.adapters.crypto_com_app import CryptoComApp
 from trade_engine.adapters.edgar import Edgar
 from trade_engine.adapters.federal_reserve import FederalReserve
+from trade_engine.adapters.headline_feeds import NEWS_SITES
 from trade_engine.adapters.labor_statistics import LaborStatistics
 from trade_engine.adapters.massive import MassiveSource
 from trade_engine.adapters.moomoo import MoomooLive
@@ -16,6 +17,7 @@ from trade_engine.adapters.sample import SampleSource
 from trade_engine.adapters.telegram import Telegram
 from trade_engine.alerts import AlertChannel
 from trade_engine.exchanges import ExchangeSource
+from trade_engine.headlines import HeadlineSource
 from trade_engine.live import LiveSource
 from trade_engine.news import NewsSource
 from trade_engine.price_source import PoolReader, PriceSource, Reader
@@ -40,6 +42,9 @@ LIVE_SOURCES: Mapping[str, type[LiveSource]] = {source.name: source for source i
 
 # Official news. Each one is used if its settings are there.
 NEWS_SOURCES: tuple[type[NewsSource], ...] = (FederalReserve, LaborStatistics, Edgar)
+
+# Lists of headlines, which are shown and never used by a rule or sent as an alert.
+HEADLINE_SOURCES: tuple[HeadlineSource, ...] = NEWS_SITES
 
 ALERTS: type[AlertChannel] = Telegram
 

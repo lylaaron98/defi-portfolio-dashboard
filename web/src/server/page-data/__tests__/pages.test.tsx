@@ -218,10 +218,13 @@ it("shows only the gaps that tests skip a day for", async () => {
   for (const row of rows) expect(row).toHaveTextContent("Skip this day");
 });
 
-it("filters the news and the calendar together", async () => {
+it("filters the feed by who it's from, and the calendar by topic", async () => {
   await show(NewsRoute());
-  await userEvent.click(screen.getByRole("radio", { name: "Filings" }));
+  await userEvent.click(screen.getByRole("radio", { name: "News sites" }));
   expect(screen.queryByText(/minutes of the last rate meeting/)).not.toBeInTheDocument();
+  expect(screen.getByText(/a headline from a news site/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "Calendar" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Filings" }));
   expect(screen.getByText("Nothing due on this topic.")).toBeInTheDocument();
 });
 

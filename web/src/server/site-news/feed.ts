@@ -52,12 +52,15 @@ function tidy(text: string): string {
   return plain.length <= LONGEST ? plain : `${plain.slice(0, LONGEST - 1).trimEnd()}…`;
 }
 
-/** The entries of an RSS or Atom feed. Throws when it isn't one, or an entry can't be read. */
-export function readFeed(text: string): Entry[] {
+/**
+ * The entries of an RSS or Atom feed. Throws when it isn't one, or an entry can't be read. `skipBad` leaves
+ * that entry out instead, and only throws when none can be read.
+ */
+export function readFeed(text: string, skipBad = false): Entry[] {
   const atom = /<feed[\s>]/.test(text);
   if (!atom && !/<rss[\s>]/.test(text)) throw new Error("A page came instead of a feed.");
   const blocks = text.match(atom ? /<entry[\s>][\s\S]*?<\/entry>/g : /<item[\s>][\s\S]*?<\/item>/g);
-  return (blocks ?? []).map((block) => {
+  const entries = (blocks ?? []).map((block) => {
     const link = atom
       ? unescaped(/<link\s[^>]*?href="([^"]*)"/.exec(block)?.[1] ?? "")
       : field(block, "link");
@@ -65,7 +68,7 @@ export function readFeed(text: string): Entry[] {
     const summary = tidy(
       atom ? field(block, "content") || field(block, "summary") : field(block, "description"),
     );
-    return entrySchema.parse({
+    return entrySchema.safeParse({
       id: field(block, atom ? "id" : "guid") || link,
       title,
       summary: summary === title ? "" : summary,
@@ -73,6 +76,11 @@ export function readFeed(text: string): Entry[] {
       at: Date.parse(field(block, atom ? "published" : "pubDate")),
     });
   });
+  const good = entries.flatMap(({ data }) => (data ? [data] : []));
+  if (skipBad ? !good.length : good.length < entries.length) {
+    throw new Error("An entry can’t be read.");
+  }
+  return good;
 }
 
 /** Everything in a calendar file that has a day and time. */

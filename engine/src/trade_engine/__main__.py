@@ -14,6 +14,7 @@ import psycopg
 
 from trade_engine.adapters import (
     ALERTS,
+    HEADLINE_SOURCES,
     MADE_UP_SOURCE,
     NEWS_SOURCES,
     POOL_READERS,
@@ -89,6 +90,7 @@ from trade_engine.downloads import (
     stored,
 )
 from trade_engine.final_check import Part, split_dates
+from trade_engine.headlines import chosen
 from trade_engine.instruments import (
     CryptoPair,
     Instrument,
@@ -759,7 +761,8 @@ def _live(wanted: Sequence[Instrument]) -> int:
 def _news() -> int:
     stop = threading.Event()
     try:
-        watch(os.environ, NEWS_SOURCES, ALERTS.from_settings(os.environ), _say, stop)
+        sites = chosen(os.environ, HEADLINE_SOURCES)
+        watch(os.environ, NEWS_SOURCES, ALERTS.from_settings(os.environ), _say, stop, sites)
     except KeyboardInterrupt:
         _say("")
     finally:

@@ -2,10 +2,12 @@
 import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { monthsFrom, weeksOf } from "../lib/calendar";
 import { inNewYork, momentOf } from "../lib/new-york";
-import { howLong } from "../lib/real-news";
+import { NewsPage } from "../components/news-page";
+import { howLong, howLongAgo, newsSchema, realNews } from "../lib/real-news";
+import type { News } from "../lib/types";
 
 const refresh = vi.fn();
 const router = { refresh };
@@ -29,6 +31,7 @@ const item = {
 };
 const answer = {
   items: [item],
+  headlines: [] as object[],
   speeds: [{ source: "made-up", items: 3, medianSeconds: 12, slowestSeconds: 240 }],
   running: true,
   sources: [
@@ -46,6 +49,30 @@ const answer = {
   ],
 };
 
+const headline = {
+  id: "site/h",
+  publisher: "Made-up Site",
+  official: false,
+  title: "SYNTHETIC headline",
+  link: "https://example.com/h",
+  publishedAt: "2028-01-04T19:02:00+00:00",
+  seenAt: "2028-01-04T19:02:30+00:00",
+  steady: true,
+};
+
+/** What the page listens to, so that a test can say something new came. */
+class FakeStream extends EventTarget {
+  static opened: FakeStream[] = [];
+  closed = false;
+  constructor(readonly address: string) {
+    super();
+    FakeStream.opened.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+}
+
 const engine = vi.fn();
 const show = async (content: object = answer, status = 200) => {
   engine.mockResolvedValue(Response.json(content, { status }));
@@ -60,6 +87,8 @@ beforeEach(() => {
   vi.stubEnv("REAL_PRICES", "on");
   vi.stubEnv("VERCEL", "");
   vi.stubGlobal("fetch", engine);
+  vi.stubGlobal("EventSource", FakeStream);
+  FakeStream.opened = [];
   engine.mockReset();
   refresh.mockReset();
 });
@@ -129,12 +158,12 @@ it.each([
   expect(screen.getByText("Sample data")).toBeInTheDocument();
 });
 
-it("searches every release, and says how many it found", async () => {
+it("searches the whole feed, and says how many it found", async () => {
   const other = { ...item, id: "made-up/b", title: "SYNTHETIC speech", summary: "On housing" };
   await show({ ...answer, items: [item, other] });
-  const search = screen.getByRole("searchbox", { name: "Search these releases" });
+  const search = screen.getByRole("searchbox", { name: "Search the feed" });
   fireEvent.change(search, { target: { value: "HOUSING synthetic" } });
-  expect(screen.getByRole("status")).toHaveTextContent("1 of 2 releases");
+  expect(screen.getByRole("status")).toHaveTextContent("1 of 2 items");
   expect(screen.getByText("SYNTHETIC speech")).toBeInTheDocument();
   expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
   fireEvent.change(search, { target: { value: "nothing like it" } });
@@ -195,6 +224,90 @@ it("looks again while it's open, whichever tab it's on", async () => {
   unmount();
   vi.advanceTimersByTime(60_000);
   expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it("puts news sites in the same feed, marked apart from official news", async () => {
+  await show({ ...answer, headlines: [headline] });
+  const [first, second] = within(screen.getByRole("list")).getAllByRole("listitem");
+  expect(first).toHaveTextContent("Made-up Site");
+  expect(first).toHaveTextContent("(30 seconds later)");
+  expect(first).not.toHaveTextContent("Straight from the source");
+  expect(second).toHaveTextContent("Straight from the source");
+  fireEvent.click(screen.getByRole("radio", { name: "Official" }));
+  expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "News sites" }));
+  expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+  expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
+});
+
+it("says how to turn news sites on while none is", async () => {
+  await show();
+  tab("Sources");
+  expect(screen.getByText(/NEWS_SITES/)).toBeInTheDocument();
+});
+
+it("asks at once when the engine has something new", async () => {
+  const { unmount } = await show();
+  const [stream] = FakeStream.opened;
+  expect(stream.address).toBe("/api/news/live");
+  act(() => void stream.dispatchEvent(new Event("changed")));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  unmount();
+  expect(stream.closed).toBe(true);
+});
+
+describe("while new items keep coming", () => {
+  const before = realNews(newsSchema.parse(answer), new Date());
+  const after = realNews(newsSchema.parse({ ...answer, headlines: [headline] }), new Date());
+  const page = (news: News) => (
+    <MantineProvider>
+      <NewsPage news={news} source="SYNTHETIC" />
+    </MantineProvider>
+  );
+  const scrolledTo = (top: number) => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+    fireEvent.scroll(window);
+  };
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows one straight away", () => {
+    const { rerender } = render(page(before));
+    rerender(page(after));
+    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+  });
+
+  it("holds them while it's paused, and says how many", () => {
+    const { rerender } = render(page(before));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    rerender(page(after));
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 new item" }));
+    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+  });
+
+  it("doesn't move the page under someone reading further down", () => {
+    const { rerender } = render(page(before));
+    scrolledTo(-500);
+    rerender(page(after));
+    expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show 1 new item" })).toBeInTheDocument();
+    scrolledTo(200);
+    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+  });
+});
+
+it.each([
+  [30_000, "Just now"],
+  [4 * 60_000, "4 min ago"],
+  [3 * 3_600_000, "3 h ago"],
+  [30 * 3_600_000, "Tue 4 Jan"],
+])("writes an age of %s as %s", (gone, text) => {
+  expect(howLongAgo(gone, "2028-01-04")).toBe(text);
 });
 
 it.each([
