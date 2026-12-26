@@ -35,6 +35,7 @@ const answer = {
   items: [item],
   headlines: [] as object[],
   speeds: [{ source: "made-up", items: 3, medianSeconds: 12, slowestSeconds: 240 }],
+  groups: { state: "off", problem: "SYNTHETIC: not set up", names: [], lost: [], messages: [] },
   running: true,
   sources: [
     {
@@ -434,6 +435,7 @@ describe("where a release or a site's headline belongs", () => {
     ["official", "Fed", "SYNTHETIC statement", ["crypto", "stocks"], undefined],
     ["official", "Filings", "SYNTHETIC 8-K", ["stocks"], undefined],
     ["official", "Filings", "SYNTHETIC bitcoin purchase", ["crypto", "stocks"], undefined],
+    ["social", undefined, "SYNTHETIC bitcoin slips", ["crypto"], undefined],
   ] as const)("%s, %s: %s", (kind, topic, title, sides, general) => {
     const read = placed({ ...one, kind, topic, title });
     expect(read.sides).toEqual(sides);

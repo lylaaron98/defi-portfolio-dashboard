@@ -16,7 +16,7 @@ interface Covered {
 export function CoveragePanel({ releases, sitesOff }: { releases: Release[]; sitesOff?: boolean }) {
   const covered = new Map<string, Covered>();
   for (const release of releases) {
-    const { publisher: name } = release;
+    const name = release.app ? `${release.publisher} (Telegram)` : release.publisher;
     const before = covered.get(name);
     if (before) before.items += 1;
     else covered.set(name, { name, items: 1, newest: release });

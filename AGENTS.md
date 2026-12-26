@@ -156,6 +156,11 @@ Every source is read by `lib/money.ts` in `web/src/features/news`. It decides wh
 it goes on, and what it's about: never decide those anywhere else, or say that a post moved a price.
 It uses no AI. What counts follows `docs/what-moves-markets.md`, and a name alone never gets a post in. After changing its words, read a few hundred real posts it shows and hides, and update the figures in `docs/news.md`.
 
+Telegram groups follow `GroupSource` in `engine/src/trade_engine/groups.py`, signed in as the owner, on their computer only. Every
+request goes through the list `READING` in `adapters/telegram/groups.py`: never add one that sends, joins or marks as read, or a way
+around it. Messages stay in memory. Never store, log or print one, or a group's name. Never use one in a rule, test, alert or AI, or
+show one on the live site or without "Not confirmed". Only the owner signs in and picks. See `docs/telegram-groups.md`.
+
 Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or
 hide a headline that's in a group. Older posts load as someone scrolls, and none may show until everyone's posts reach back that far. Live video plays only in YouTube's own player, after someone presses play. Never cover, record or
 fetch it another way.
@@ -258,6 +263,7 @@ never read the accounts tables. See `docs/sign-in.md`.
 | `make live-sign-in` | Approves reading live prices, in a browser. Only the owner does this |
 | `make news` | Collects official news and sends alerts until stopped. `npm run news` in `web/` does the same |
 | `make news-test` | Sends a test alert, or says what's left to set up |
+| `make groups`, `make groups-out` | Signs in to show the owner's Telegram groups, or ends that. `npm run telegram` and `npm run telegram:out` in `web/` do the same. Only the owner runs them |
 | `make delete-source SOURCE=name` | Deletes everything from one source. It asks first, and only the owner answers |
 | `make backup` | Backs up the databases, originals and private folder, and keeps the last seven |
 | `make restore` | Puts a backup into an empty setup. It asks first, and only the owner answers |

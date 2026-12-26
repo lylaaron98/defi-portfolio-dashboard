@@ -372,7 +372,7 @@ describe("with a news outlet on", () => {
 
   it.each([
     ["X (not connected)", /X isn’t connected/],
-    ["Telegram (not connected)", /Telegram isn’t connected/],
+    ["Telegram (on your computer)", /only show in the app on your own computer/],
   ])("says that %s has nothing to show, and asks for nothing", async (name, words) => {
     await start();
     fireEvent.click(screen.getByRole("combobox", { name: "One site or platform" }));
