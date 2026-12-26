@@ -69,15 +69,5 @@ NEWS_SITES: tuple[HeadlineSource, ...] = (
         official=True,
         seconds=300,
     ),
-    NewsSite(
-        "marketwatch",
-        "MarketWatch",
-        "https://feeds.content.dowjones.io/public/rss/mw_topstories",
-    ),
-    NewsSite(
-        "wsj",
-        "Wall Street Journal",
-        "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
-    ),
     NewsSite("bbc", "BBC News", "https://feeds.bbci.co.uk/news/business/rss.xml"),
 )

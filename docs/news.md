@@ -64,18 +64,20 @@ player. It's free and needs no account.
 
 ## News sites
 
-These are off until you name them in `NEWS_SITES`, such as `bbc,wsj`, or `all`. A headline and a link show, and the story opens on
+These are off until you name them in `NEWS_SITES`, such as `bbc`, or `all`. A headline and a link show, and the story opens on
 the site itself. Some need a subscription. Read a site's terms before you turn it on, because using its feed means
 accepting them.
 
 | Name | Site | Its terms, as of December 2026 |
 | --- | --- | --- |
-| `marketwatch` | MarketWatch, top stories | [Dow Jones](https://www.dowjones.com/terms-of-use/). Not read by whoever added this, because the page was out of reach |
-| `wsj` | Wall Street Journal, markets | The same |
-| `bbc` | BBC News, business | [BBC, part 15](https://www.bbc.co.uk/usingthebbc/terms-of-use/#15metadataandrssfeeds). Not read either, for the same reason |
+| `bbc` | BBC News, business | A person can add the feed to their own site if it isn't changed and the BBC is credited with a link. Picking out parts of it needs permission. [Parts 8 and 15](https://www.bbc.co.uk/usingthebbc/terms-of-use/#15metadataandrssfeeds), read 27 December 2026 |
+
+**Leave the BBC off for now.** This feed picks out financial stories and groups repeats, and its terms don't clearly allow that.
 
 These were left out:
 
+- **MarketWatch and the Wall Street Journal** share [terms](https://www.dowjones.com/terms-of-use/) that rule out any program without written
+  permission, their free feeds included (part 9.4.1, dated 4 November 2026). What they post on Bluesky still shows.
 - **CNBC** answers programs with error 403.
 - **Bloomberg** tells programs to stay away from its feed.
 - **CoinDesk, Decrypt and PR Newswire** have terms that rule out programs, and don't make an exception for their feeds.

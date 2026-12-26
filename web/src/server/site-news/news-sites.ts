@@ -6,16 +6,6 @@
 import type { Publisher } from "./publishers";
 
 const SITES: { id: string; name: string; address: string }[] = [
-  {
-    id: "marketwatch",
-    name: "MarketWatch",
-    address: "https://feeds.content.dowjones.io/public/rss/mw_topstories",
-  },
-  {
-    id: "wsj",
-    name: "Wall Street Journal",
-    address: "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
-  },
   { id: "bbc", name: "BBC News", address: "https://feeds.bbci.co.uk/news/business/rss.xml" },
 ];
 
