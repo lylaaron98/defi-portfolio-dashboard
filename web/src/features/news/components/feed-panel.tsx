@@ -11,8 +11,9 @@ import {
   IconPlayerPlay,
   IconSearch,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { howLongAgo } from "../lib/real-news";
+import { apart, storiesIn, type Story } from "../lib/stories";
 import type { Release } from "../lib/types";
 import classes from "./news-page.module.css";
 
@@ -68,16 +69,18 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
     return () => window.removeEventListener("scroll", look);
   }, []);
 
+  const stories = useMemo(() => storiesOf(shown, kind), [shown, kind]);
+  const latest = useMemo(() => storiesOf(releases, kind), [releases, kind]);
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
-  const wanted = (release: Release) => {
-    if (kind !== "all" && release.kind !== kind) return false;
-    const { by = "", title, summary, publisher, topic = "" } = release;
-    const text = `${title} ${summary} ${publisher} ${by} ${topic}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  };
-  const before = new Set(shown.map(({ id }) => id));
-  const waiting = releases.filter((release) => !before.has(release.id) && wanted(release)).length;
-  const found = shown.filter(wanted);
+  const wanted = ({ lead, others }: Story) =>
+    [lead, ...others].some(({ by = "", title, summary, publisher, topic = "" }) => {
+      const text = `${title} ${summary} ${publisher} ${by} ${topic}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  // A repeat of something already here isn't new
+  const before = new Set(stories.map(({ lead }) => lead.id));
+  const waiting = latest.filter((story) => !before.has(story.lead.id) && wanted(story)).length;
+  const found = stories.filter(wanted);
   const listed = all ? found : found.slice(0, FIRST);
 
   const showNew = () => {
@@ -137,14 +140,14 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
           </Button>
         ) : words.length ? (
           <span className={classes.quiet}>
-            {amount(found.length)} of {amount(shown.length)} items
+            {amount(found.length)} of {amount(stories.length)} items
           </span>
         ) : null}
       </div>
       {listed.length ? (
         <ul className={classes.releases}>
-          {listed.map((release) => (
-            <Item key={release.id} now={now} release={release} />
+          {listed.map((story) => (
+            <Item key={story.lead.id} now={now} story={story} />
           ))}
         </ul>
       ) : (
@@ -169,7 +172,10 @@ export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProp
   );
 }
 
-function Item({ release, now }: { release: Release; now?: number }) {
+const storiesOf = (releases: Release[], kind: string) =>
+  storiesIn(kind === "all" ? releases : releases.filter((release) => release.kind === kind));
+
+function Item({ story: { lead: release, others }, now }: { story: Story; now?: number }) {
   const { by, delay, kind, link, publisher, published, seen, summary, title, topic } = release;
   const official = kind === "official";
   const Icon = ICONS[kind];
@@ -208,7 +214,38 @@ function Item({ release, now }: { release: Release; now?: number }) {
           {seen ? <span>seen {seen}</span> : null}
           {delay ? <span>({delay === "at once" ? delay : `${delay} later`})</span> : null}
         </div>
+        {others.length ? <Others lead={release} others={others} /> : null}
       </div>
     </li>
+  );
+}
+
+/** Who else has the story, and who had it first. */
+function Others({ lead, others }: { lead: Release; others: Release[] }) {
+  const [first] = others;
+  const started = lead.at ?? 0;
+  const early = (first.at ?? 0) < started;
+  const rest = others.length - 1;
+  return (
+    <details className={classes.others}>
+      <summary>
+        Also from {first.publisher}
+        {rest ? ` and ${amount(rest)} more` : ""}
+        {early ? `, which had it ${apart(started, first.at ?? 0)}` : ""}
+      </summary>
+      <ul aria-label="The same story elsewhere">
+        {others.map(({ at, id, kind, link, publisher, title }) => (
+          <li key={id}>
+            <a href={link} rel="noreferrer" target="_blank">
+              {title}
+            </a>
+            <span className={classes.quiet}>
+              {publisher}, {apart(started, at ?? 0)}
+              {kind === "social" ? ". Not confirmed" : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

@@ -145,6 +145,10 @@ Bluesky posts go straight from Bluesky to the browser, through `web/src/features
 in their browser: never send it to the site or the engine. Never store a post, use one in a rule, test or alert, or show one
 without "Not confirmed". See `docs/news.md`.
 
+Repeats are grouped by `web/src/features/news/lib/stories.ts`, without AI. Never let a post lead a story a publisher has too, or
+hide a headline that's in a group. Live video plays only in YouTube's own player, after someone presses play. Never cover, record or
+fetch it another way.
+
 ## Real prices in the app
 
 Stored prices only show when the app runs on the owner's computer, with `npm run local`. On the live site
