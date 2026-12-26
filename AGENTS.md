@@ -136,6 +136,9 @@ address only goes to publishers that ask for one. See `docs/news.md`.
 The live site reads news itself, in `web/src/server/site-news`, only while someone has the page open. It stores
 nothing and never shows which companies the owner follows. No rule or test may use it.
 
+The calendar's dates are in `web/src/server/calendar/known-dates.ts`, each from the official page beside it: never add a guessed one. Earnings
+dates come from an admin's own source, so only that admin sees them and they're never stored.
+
 An open page that looks again by itself asks a route for what changed, as `useLatestNews` does. Never call `router.refresh()` on a timer:
 the menu then fetches every other page again too, and Vercel's free plan can run out.
 

@@ -5,13 +5,13 @@
  */
 import type { CalendarEvent, Check, News, Release } from "@/features/news/lib/types";
 import { inNewYork, momentOf } from "@/features/news/lib/new-york";
+import { comingUp } from "@/server/calendar/known-dates";
 import { readFeed } from "./feed";
 import { newsSites } from "./news-sites";
 import { type Feed, type Publisher, PUBLISHERS } from "./publishers";
 
 const DAY = 86_400_000;
 const RECENT = 45 * DAY;
-const DUE_SOON = 100 * DAY;
 const LONGEST_WAIT = 8_000;
 const TRY_AGAIN = 60_000;
 const AGENT = "personal-news-reader";
@@ -152,21 +152,18 @@ export async function siteNews(admin: boolean): Promise<News> {
   const sites = admin ? newsSites() : [];
   const told = await Promise.all([...PUBLISHERS, ...sites].map(askPublisher));
   const now = Date.now();
-  const today = inNewYork(now);
-  const last = inNewYork(now + DUE_SOON).day;
-  const moment = ({ day, time }: { day: string; time: string }) => `${day} ${time}`;
   return {
-    today: today.day,
+    today: inNewYork(now).day,
     now,
     sitesOff: admin && !sites.length,
     releases: told
       .flatMap(({ releases }) => releases)
       .filter(({ at }) => at > now - RECENT)
       .sort((a, b) => b.at - a.at),
-    calendar: told
-      .flatMap(({ due }) => due)
-      .filter((event) => moment(event) > moment(today) && event.day <= last)
-      .sort((a, b) => moment(a).localeCompare(moment(b))),
+    calendar: comingUp(
+      told.flatMap(({ due }) => due),
+      now,
+    ),
     checks: told.map(({ check }) => check),
   };
 }

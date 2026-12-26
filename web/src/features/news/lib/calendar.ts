@@ -1,3 +1,5 @@
+import type { CalendarEvent } from "./types";
+
 const DAY = 86_400_000;
 
 /** Every month from one date to another, such as 2026-01. */
@@ -28,4 +30,11 @@ export function weeksOf(month: string): (string | null)[][] {
 export function inDays(from: string, to: string) {
   const days = Math.round((Date.parse(to) - Date.parse(from)) / DAY);
   return days === 0 ? "today" : days === 1 ? "tomorrow" : days < 0 ? "just now" : `in ${days} days`;
+}
+
+/** Soonest first. In a day, what lasts all day leads, and companies come after everything else. */
+export function byDay(a: CalendarEvent, b: CalendarEvent) {
+  const place = ({ day, time, topic }: CalendarEvent) =>
+    `${day} ${topic === "Earnings" ? 1 : 0} ${time ?? "00:00"}`;
+  return place(a).localeCompare(place(b));
 }

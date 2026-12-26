@@ -17,8 +17,27 @@ have usually moved by the time an alert arrives.
 The page has four tabs. Feed shows everything in one list, newest first, with a search. Older posts load as you scroll
 down, for as long as you like up to 5,000. You can pick only Business, World, Official, or who you follow. The box next to
 that picks one site, such as Reuters, or one platform. X and Telegram are in it too, and say that they aren't connected. Pause holds new items
-back, and so does scrolling down, until you press **Show new**. Calendar shows what's due by month, in New
-York's time or your device's. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
+back, and so does scrolling down, until you press **Show new**. Calendar shows what's coming by month, in New
+York's time or your device's. See below. Watch plays live channels. Sources shows when each publisher was last checked and, on your computer, the wait.
+
+## Calendar
+
+| Topic | What's on it | Where the dates are from |
+| --- | --- | --- |
+| Fed | Rate decisions, and the minutes three weeks later | [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) |
+| Economy | Consumer and producer prices, jobs, job openings, pay costs | [Bureau of Labor Statistics](https://www.bls.gov/schedule/2027/home.htm) |
+| | Economic growth, and income with PCE prices | [Bureau of Economic Analysis](https://www.bea.gov/news/schedule/next-year) |
+| | Retail sales | [Census Bureau](https://www.census.gov/retail/release_schedule.html) |
+| | Rate decisions in Europe, the UK and Japan | [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html), [Bank of England](https://www.bankofengland.co.uk/news/2026/september/monetary-policy-committee-dates-for-2027), [Bank of Japan](https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm) |
+| Earnings | The 20 largest US companies reporting each day | moomoo, on the live site only |
+| Markets | US holidays, the early close, and monthly options expiry | The engine's `market_hours.py`, and the third Friday of each month |
+
+- It covers the next 100 days. All but earnings are typed in for 2027, so they need adding to before 2028. A date that's moved later only
+  corrects itself where the publisher's own timetable is on, which is the Bureau of Labor Statistics once `NEWS_CONTACT` is set.
+- Earnings need moomoo connected in Settings, with the same permission to read prices only. Only the admin who connected it sees
+  them, and they aren't stored. moomoo says before or after the market, and no exact time.
+- Something without an exact time stays on New York's day when you pick **My time**. A company that reports after the US close does so
+  the next morning in Asia.
 
 ## Repeats
 
@@ -151,7 +170,7 @@ With nothing filled in, you still get the Federal Reserve and the European Centr
 - **Your computer's clock** has to be right, because the wait is measured with it.
 - **Which filings:** the types that are news, such as results, major agreements and new directors.
   Insiders' trades are left out.
-- **Coming up** covers the next 100 days. It uses the Bureau of Labor Statistics' timetable, which it extends once a year, and the
+- **Coming up** covers the next 100 days, without earnings. On top of the dates under Calendar, it uses the Bureau of Labor Statistics' timetable, which it extends once a year, and the
   Federal Reserve's tentative dates to January 2028. Those dates are in
   `adapters/federal_reserve/__init__.py` and need adding to by hand.
 
@@ -182,6 +201,8 @@ server remembers it.
 
 - `web/src/server/site-news` is the live site's reader. It keeps answers in the server's memory and never in the
   database, which would keep it awake. Vercel's free plan runs scheduled jobs once a day only, so it uses none.
+- The calendar's typed-in dates are in `web/src/server/calendar/known-dates.ts`, each beside its official page. Add a year at a time, and
+  `CLOSED` has to match the engine's `market_hours.py`, which a test checks. Earnings are read by `site-prices/moomoo-earnings.ts`.
 - The Federal Reserve's dates are in `site-news/publishers.ts` too, and a test checks they match the engine's.
 - News sites are in `site-news/news-sites.ts` and in the engine's `adapters/headline_feeds`. A test checks that the two match.
 - Bluesky is all in `web/src/features/news/lib`: `outlets.ts` has the outlets, `following.ts` keeps who someone follows,

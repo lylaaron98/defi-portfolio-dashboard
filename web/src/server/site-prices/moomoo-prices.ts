@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import type { News, SitePrices } from ".";
 import { type MoomooClient, readable } from "./moomoo-client";
+import { earnings } from "./moomoo-earnings";
 import { search, watchlist, watchlists } from "./moomoo-lists";
 import { options, patchOf } from "./moomoo-options";
 import { pushed } from "./moomoo-push";
@@ -169,6 +170,7 @@ export class Moomoo implements SitePrices {
   watchlist = (name: string) => watchlist(this.client, name);
   search = (text: string) => search(this.client, text);
   options = (symbol: string, date?: string) => options(this.client, symbol, date);
+  earnings = (month: string) => earnings(this.client, month);
 
   /**
    * Bars going back from `end`, oldest first, until `until` or the start of the last bar's day. `early`

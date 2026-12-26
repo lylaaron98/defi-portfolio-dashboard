@@ -2,7 +2,7 @@
 import { shortDay, weekday } from "@/lib/format";
 import { z } from "zod";
 import { inNewYork } from "./new-york";
-import { type News, TOPICS } from "./types";
+import { DUE_TOPICS, type News, TOPICS } from "./types";
 
 const moment = z.iso.datetime({ offset: true });
 
@@ -52,7 +52,7 @@ export const newsSchema = z.object({
   ),
   alerts: z.string(),
   events: z.array(
-    z.object({ id: z.string(), title: z.string(), topic: z.enum(TOPICS), at: moment }),
+    z.object({ id: z.string(), title: z.string(), topic: z.enum(DUE_TOPICS), at: moment }),
   ),
 });
 

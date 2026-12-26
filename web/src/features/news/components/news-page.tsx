@@ -5,15 +5,15 @@ import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
 import { openTab, SubPages } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
-import { Alert, Button, SegmentedControl, Stack } from "@mantine/core";
-import { useMemo, useState } from "react";
-import { type CalendarEvent, type News, TOPICS } from "../lib/types";
+import { Alert, Button, Stack } from "@mantine/core";
+import { useMemo } from "react";
+import type { CalendarEvent, News } from "../lib/types";
 import { useBluesky } from "../lib/bluesky";
 import { following } from "../lib/following";
 import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
 import { useLatestNews } from "../lib/use-latest-news";
 import { type Writer, writersOf } from "../lib/views";
-import { CalendarPanel, dueColumns } from "./calendar-panel";
+import { CalendarPanel, type Connection, dueColumns } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
 import { FeedPanel } from "./feed-panel";
@@ -39,13 +39,16 @@ const liveWords = ({ collector, checks }: News, stuck: boolean) =>
         ? "Checking"
         : null;
 
-export function NewsPage(opened: { news: News; source: string | null }) {
-  const [topic, setTopic] = useState("All");
+interface NewsPageProps {
+  news: News;
+  source: string | null;
+  /** Where this admin's own prices come from, which has earnings dates too. */
+  connection?: Connection | null;
+}
+
+export function NewsPage({ connection = null, ...opened }: NewsPageProps) {
   // Here and not on Sources, so every tab stays up to date
   const { news, source, stuck } = useLatestNews(opened.news, opened.source);
-  // The live site has no filings
-  const topics = news.checks ? TOPICS.filter((each) => each !== "Filings") : TOPICS;
-  const events = news.calendar.filter((event) => topic === "All" || event.topic === topic);
   const real = source !== null;
   const followed = following.use();
   // The samples' dates are made up, and these channels are real
@@ -72,17 +75,6 @@ export function NewsPage(opened: { news: News; source: string | null }) {
         (a, b) => (b.at ?? 0) - (a.at ?? 0),
       ),
     [news.releases, posts, general],
-  );
-  const topicSwitch = (
-    <SegmentedControl
-      aria-label="Topic"
-      className="arrive"
-      data={["All", ...topics]}
-      onChange={setTopic}
-      radius="xl"
-      style={{ alignSelf: "flex-start" }}
-      value={topic}
-    />
   );
 
   return (
@@ -142,10 +134,12 @@ export function NewsPage(opened: { news: News; source: string | null }) {
             </div>
           ),
           calendar: (
-            <>
-              {topicSwitch}
-              <CalendarPanel events={events} real={real} today={news.today} />
-            </>
+            <CalendarPanel
+              connection={connection}
+              events={news.calendar}
+              real={real}
+              today={news.today}
+            />
           ),
           watch: <WatchPanel decision={decision?.day} />,
           sources: (

@@ -4,6 +4,7 @@ import { newsSchema, realNews } from "@/features/news/lib/real-news";
 import type { News } from "@/features/news/lib/types";
 import { refusal, visitor } from "@/server/accounts";
 import { askEngine, realPricesAllowed } from "@/server/real-prices";
+import { comingUp } from "@/server/calendar/known-dates";
 import { siteNews, siteNewsAllowed } from "@/server/site-news";
 import { headers } from "next/headers";
 import type { Sourced } from ".";
@@ -40,7 +41,11 @@ export async function news(): Promise<Sourced<News>> {
     const answer = await askEngine("/news", AbortSignal.timeout(LONGEST_WAIT));
     const content: unknown = await answer.json();
     if (!answer.ok) return failed(problemSchema.parse(content).problem);
-    return { source: SOURCE, data: realNews(newsSchema.parse(content), now) };
+    const data = realNews(newsSchema.parse(content), now);
+    return {
+      source: SOURCE,
+      data: { ...data, calendar: comingUp(data.calendar, now.getTime()) },
+    };
   } catch {
     return failed(
       "The engine isn’t answering. Stop the app, then start it again with `npm run local`.",

@@ -4,6 +4,7 @@
  * anything missing means sample prices. Another source can take over by returning it from here.
  */
 import type { LiveChain } from "@/features/options/lib/types";
+import type { CalendarEvent } from "@/features/news/lib/types";
 import type { News } from "@/features/prices/lib/price-news";
 import type { Base, Stretch } from "@/features/prices/lib/candles";
 import type { ChartData, Quote, Range } from "@/features/prices/lib/chart-data";
@@ -30,6 +31,8 @@ export interface SitePrices {
   search(text: string): Promise<Share[]>;
   /** One expiry's calls and puts. Without a date, it's the next one after today. */
   options(symbol: string, date?: string): Promise<LiveChain>;
+  /** When the largest companies report in a month, or null for one that can't be asked about. */
+  earnings(month: string): Promise<CalendarEvent[] | null>;
 }
 
 export interface PriceConnection {
