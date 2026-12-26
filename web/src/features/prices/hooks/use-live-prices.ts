@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Point, problemSchema, type Quote, quoteSchema } from "../lib/chart-data";
 import { isCoin } from "../lib/coins";
+import { newest } from "../lib/price-news";
 
 /** The engine says something at least every 5 seconds, even when no price changes. */
 const SILENCE = 16_000;
@@ -30,7 +31,10 @@ const isMoving = (prices: Prices) =>
 
 /** What the page shows once these quotes arrive. */
 export function withQuotes(prices: Prices, quotes: Quote[]): LivePrices {
-  const next = quotes.reduce(addQuote, prices);
+  const next = quotes.reduce(
+    (all, each) => addQuote(all, newest(all[each.symbol]?.quote, each)),
+    prices,
+  );
   return { status: "live", prices: next, moving: isMoving(next) };
 }
 

@@ -223,6 +223,23 @@ describe("coins", () => {
     expect(["BTC-USD", "BTC", "BRK.B"].map(codeOf)).toEqual(["CC.BTCUSD", "US.BTC", "US.BRK.B"]);
   });
 
+  it("only use the close that's pushed, because the other can be another day's", async () => {
+    answer = () => [share("CC.BTCUSD", 101)];
+    const next = follow(["CC.BTCUSD"]);
+    const close = async (news: ReturnType<typeof next>) =>
+      quoteOf("BTC-USD", (await news)!["CC.BTCUSD"]).before;
+    expect(await close(next())).toBeNull();
+    const coming = next();
+    await pass(0);
+    sockets[0].signsIn();
+    sockets[0].says(price("CC.BTCUSD", 102, NOW + 50, { prev_close_price: 90 }));
+    expect(await close(coming)).toBe(90);
+    const later = next();
+    answer = () => [share("CC.BTCUSD", 103, NOW + 3000)];
+    await pass(3.2);
+    expect(await close(later)).toBe(90);
+  });
+
   it("use one price all day and night", () => {
     // Midnight in New York, when a share would use its overnight price
     const found = { ...share("CC.BTCUSD", 90_000, Date.UTC(2026, 0, 10, 5)), overnight_price: 1 };

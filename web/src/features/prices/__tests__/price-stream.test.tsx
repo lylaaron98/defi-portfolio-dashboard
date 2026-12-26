@@ -9,6 +9,7 @@ const NOW = Date.UTC(2026, 0, 8, 15);
 let streams: FakeStream[];
 let asked: number;
 let last: number;
+let traded: { last: number; lastAt: number };
 let hidden: boolean;
 
 class FakeStream extends EventTarget {
@@ -64,6 +65,7 @@ beforeEach(() => {
   streams = [];
   asked = 0;
   last = 100;
+  traded = { last, lastAt: 1 };
   hidden = false;
   // Each test starts long after the last one, so nothing one of them lost matters to the next
   clock += 3_600_000;
@@ -73,7 +75,9 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (address: string) => {
     asked++;
     const names = new URL(address, "http://localhost").searchParams.get("symbols")!.split(",");
-    return Response.json({ quotes: names.map((name) => ({ ...quote(name, last), lastAt: 1 })) });
+    // A price keeps its time until it changes
+    if (last !== traded.last) traded = { last, lastAt: Date.now() / 1000 };
+    return Response.json({ quotes: names.map((name) => ({ ...quote(name, last), ...traded })) });
   });
   fireEvent.pointerDown(document.body);
 });
@@ -141,6 +145,28 @@ it("moves to a new connection before the old one ends", async () => {
   expect(open()).toEqual([streams[1]]);
   expect(result.current.live.status).toBe("live");
   expect(asked).toBe(0);
+  unmount();
+});
+
+it("never goes back to an older price, from a new connection or from asking", async () => {
+  const { result, unmount } = follow("BTC-USD");
+  const coin = () => result.current.live.prices["BTC-USD"]?.quote;
+  const sends = (stream: FakeStream, more: object) =>
+    stream.says("news", { quotes: [{ ...quote("BTC-USD", 100), ...more }], contracts: [] });
+  await pass(0.1);
+  sends(streams[0], { last: 101, before: 90 });
+  streams[0].says("renew");
+  sends(streams[1], { last: 95, lastAt: Date.now() / 1000 - 200, before: null });
+  expect(open()).toEqual([streams[1]]);
+  expect(coin()).toMatchObject({ last: 101, before: 90 });
+  await pass(1);
+  // The close isn't pushed yet, so the one it has stays
+  sends(streams[1], { last: 102, before: null });
+  expect(coin()).toMatchObject({ last: 102, before: 90 });
+  streams[1].says("error");
+  await pass(0.1);
+  expect(asked).toBe(1);
+  expect(coin()).toMatchObject({ last: 102, before: 90 });
   unmount();
 });
 

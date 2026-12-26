@@ -1,6 +1,6 @@
 import { type ContractPrice } from "@/features/options/lib/types";
 import { problemSchema, type Quote } from "./chart-data";
-import { type News, newsSchema } from "./price-news";
+import { newest, type News, newsSchema } from "./price-news";
 import { MOST_CONTRACTS, MOST_FOLLOWED } from "./shares";
 
 /*
@@ -175,8 +175,12 @@ function open() {
   heard();
 
   stream.addEventListener("news", (event: MessageEvent<string>) => {
-    const { data: news } = newsSchema.safeParse(JSON.parse(event.data));
-    if (!news) return lost();
+    const { data: sent } = newsSchema.safeParse(JSON.parse(event.data));
+    if (!sent) return lost();
+    const news = {
+      ...sent,
+      quotes: sent.quotes.map((each) => newest(quotes.get(each.symbol), each)),
+    };
     heard();
     if (next === self) {
       // It starts with everything, so nothing is missed between the two
