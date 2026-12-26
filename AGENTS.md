@@ -137,7 +137,11 @@ nothing and never shows which companies the owner follows. No rule or test may u
 News sites follow `HeadlineSource` in `engine/src/trade_engine/headlines.py`. They're off until the owner names them in
 `NEWS_SITES`, and on the live site only a signed-in admin sees them. Keep a title and a link and nothing more, for a week, in
 a file in the data folder: never in the database, which would never sleep. No rule, test or alert may use them. Never
-get past a site that refuses programs. See `docs/news.md`.
+get past a site that refuses programs.
+
+Bluesky posts go straight from Bluesky to the browser, through `web/src/features/news/lib/bluesky.ts`. Who someone follows stays
+in their browser: never send it to the site or the engine. Never store a post, use one in a rule, test or alert, or show one
+without "Not confirmed". See `docs/news.md`.
 
 ## Real prices in the app
 

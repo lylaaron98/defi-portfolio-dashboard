@@ -3,13 +3,15 @@ export type Topic = (typeof TOPICS)[number];
 
 export interface Release {
   id: string;
-  /** Straight from whoever it's about, or a headline from a news site. */
-  kind: "official" | "site";
+  /** Straight from whoever it's about, a headline from a news site, or anyone's post. */
+  kind: "official" | "site" | "social";
   /** Official releases have one. A site's headlines can be about anything. */
   topic?: Topic;
   title: string;
   summary: string;
   publisher: string;
+  /** The name a post's writer goes by, such as @example.com. */
+  by?: string;
   /** When it came out, in milliseconds since 1970. Samples have none. */
   at?: number;
   day: string;

@@ -1,7 +1,7 @@
 # News and phone alerts
 
-The News page shows official releases, straight from the people who publish them, and headlines from
-news sites you choose. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
+The News page shows official releases, straight from the people who publish them, headlines from news
+sites you choose, and posts from Bluesky accounts you follow. Each one has a link. New official ones can go to your phone through your own Telegram bot. All of it is free, and there's no AI in it.
 
 | From | What you get | How soon |
 | --- | --- | --- |
@@ -39,6 +39,19 @@ These were left out:
 
 Each site is asked every 30 seconds. It can take longer than that for a story to get into a site's own feed, so the page measures
 the real wait. No trading rule or test uses these headlines, and they don't send alerts.
+
+## Bluesky
+
+On Sources, paste a link to someone's Bluesky page and press **Follow**. Their posts then show in the feed about a second after
+they're written, marked "Not confirmed", because anyone can write one. Replies and posts they pass on are left out.
+
+- It's free and needs no key or Bluesky account. It works on the live site too, for anyone who can sign in.
+- Your browser asks Bluesky itself, so Bluesky can see which accounts are asked for and from which internet address. The site
+  and the engine never learn who you follow.
+- The list stays in that browser. Add the accounts again on another device. You can follow up to 100.
+- Posts aren't stored. Opening the page brings each account's latest ones, and a post its writer deletes goes from the page too.
+- Someone who only shows posts to people signed in to Bluesky can't be followed here.
+- Posts don't send alerts, and no trading rule or test uses them. X and Telegram aren't connected.
 
 ## Set it up
 
@@ -116,6 +129,8 @@ server remembers it.
   database, which would keep it awake. Vercel's free plan runs scheduled jobs once a day only, so it uses none.
 - The Federal Reserve's dates are in `site-news/publishers.ts` too, and a test checks they match the engine's.
 - News sites are in `site-news/news-sites.ts` and in the engine's `adapters/headline_feeds`. A test checks that the two match.
+- Bluesky is all in `web/src/features/news/lib`: `following.ts` keeps the list and `bluesky.ts` listens to its
+  [Jetstream](https://bsky.network/docs/jetstream/).
 - Headlines are kept for a week in `headlines.sqlite` in the data folder, and their pages aren't kept. They come all day, so in the
   main database they'd keep a hosted one awake.
 - `/news/live` on the engine's server tells an open page when something new is stored. The page then asks for everything again.
