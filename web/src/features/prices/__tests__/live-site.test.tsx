@@ -8,7 +8,10 @@ import { LiveOptions } from "@/features/options/components/live-options";
 import { ConnectPanel } from "../components/connect-panel";
 import { PricesPage } from "../components/prices-page";
 import type { Range } from "../lib/chart-data";
-import { samplePrices } from "../lib/sample-prices";
+import type { Base } from "../lib/candles";
+import { sampleCandles, samplePrices } from "../lib/sample-prices";
+
+vi.mock("lightweight-charts", async () => (await import("@/test/chart-library")).library);
 
 const show = (page: ReactNode) => renderWithProviders(<MantineProvider>{page}</MantineProvider>);
 let source: string | null;
@@ -61,6 +64,10 @@ beforeEach(() => {
       return quotes();
     }
     const query = new URL(url, "http://localhost").searchParams;
+    if (url.startsWith("/api/prices/candles")) {
+      const found = sampleCandles("QQQ", query.get("size") as Base);
+      return Response.json({ ...found, source, asked: source !== null });
+    }
     const chart = samplePrices("QQQ", query.get("range") as Range);
     return Response.json({ ...chart, source, asked: source !== null });
   });

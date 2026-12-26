@@ -1,4 +1,4 @@
-import { day, month, newYorkDate, type Point, type Range, time } from "./chart-data";
+import type { Point } from "./chart-data";
 
 export interface Scale {
   low: number;
@@ -37,30 +37,4 @@ export function pathThrough(points: Point[], scale: Scale, first = 0, count = po
         `${index ? "L" : "M"}${across(first + index, count).toFixed(3)} ${down(scale, price).toFixed(3)}`,
     )
     .join("");
-}
-
-const DATES: Record<Range, { changes: (at: number) => string; label: (at: number) => string }> = {
-  // Every third hour: 06:00, 09:00 and so on
-  "1d": {
-    changes: (at) => `${newYorkDate(at)} ${Math.floor(Number(time(at).slice(0, 2)) / 3)}`,
-    label: time,
-  },
-  "1w": { changes: newYorkDate, label: day },
-  "1m": { changes: newYorkDate, label: day },
-  "6m": { changes: (at) => newYorkDate(at).slice(0, 7), label: month },
-  "1y": { changes: (at) => newYorkDate(at).slice(0, 7), label: month },
-  "2y": { changes: (at) => newYorkDate(at).slice(0, 7), label: month },
-};
-
-/** At most eight dates or times, each where a new hour, day or month begins. */
-export function dateLabels(points: Point[], range: Range) {
-  const { changes, label } = DATES[range];
-  const starts = points.flatMap(({ at }, index) =>
-    index > 0 && changes(at) !== changes(points[index - 1].at) ? [index] : [],
-  );
-  const every = Math.ceil(starts.length / 8);
-  return starts
-    .filter((_, position) => position % every === 0)
-    .map((index) => ({ left: across(index, points.length), text: label(points[index].at) }))
-    .filter(({ left }) => left > 3 && left < 96);
 }

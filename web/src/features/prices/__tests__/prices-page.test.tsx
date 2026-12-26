@@ -1,11 +1,15 @@
 // SYNTHETIC: every price here is made up
+import { drawing } from "@/test/chart-library";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PricesPage } from "../components/prices-page";
 import { type PriceSymbol, type Range } from "../lib/chart-data";
-import { samplePrices } from "../lib/sample-prices";
+import type { Base } from "../lib/candles";
+import { sampleCandles, samplePrices } from "../lib/sample-prices";
+
+vi.mock("lightweight-charts", async () => (await import("@/test/chart-library")).library);
 
 class FakeEventSource extends EventTarget {
   static opened: FakeEventSource[] = [];
@@ -26,15 +30,24 @@ class FakeEventSource extends EventTarget {
 
 let source: string | null;
 let problem: string | null;
+let candlesAsked: string[];
 
 beforeEach(() => {
   source = null;
   problem = null;
+  candlesAsked = [];
   FakeEventSource.opened = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("fetch", async (url: string) => {
     if (problem) return Response.json({ problem }, { status: 503 });
     const asked = new URL(url, "http://localhost").searchParams;
+    if (url.startsWith("/api/prices/candles")) {
+      candlesAsked.push(url.split("?")[1]);
+      const symbol = asked.get("symbol") as PriceSymbol;
+      const before = asked.get("before");
+      const found = sampleCandles(symbol, asked.get("size") as Base, before ? +before : undefined);
+      return Response.json({ ...found, source });
+    }
     const chart = samplePrices(asked.get("symbol") as PriceSymbol, asked.get("range") as Range);
     return Response.json({ ...chart, source });
   });
@@ -130,11 +143,74 @@ it("changes the share and the range, and reads prices from the keyboard", async 
   await open();
   await userEvent.click(card("SPY"));
   const chart = await screen.findByRole("slider", { name: "SPY price" });
-  await userEvent.click(screen.getByRole("radio", { name: "1Y" }));
-  await waitFor(() => expect(chart).toHaveAttribute("aria-valuemax", "251"));
+  await userEvent.click(screen.getByRole("radio", { name: "6M" }));
+  await waitFor(() => expect(chart).toHaveAttribute("aria-valuemax", "503"));
   act(() => chart.focus());
   await userEvent.keyboard("{ArrowLeft}");
   expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("6 Jan 2026, $"));
   await userEvent.keyboard("{End}");
   expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("7 Jan 2026, $"));
+});
+
+it("draws the candle length that's picked, and marks no time range then", async () => {
+  await open();
+  const range = () => screen.getByRole("radio", { name: "1D", checked: true });
+  expect(range()).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "2m" }));
+  await waitFor(() => expect(screen.getByText(/Each candle covers 2 minutes/)).toBeInTheDocument());
+  await waitFor(() => expect(drawing.prices[1].time - drawing.prices[0].time).toBe(120));
+  for (const each of within(screen.getByRole("radiogroup", { name: "Time range" })).getAllByRole(
+    "radio",
+  )) {
+    expect(each).not.toBeChecked();
+  }
+});
+
+it("zooms with the buttons and the keyboard, keeping the latest candle in place", async () => {
+  await open();
+  await waitFor(() => expect(drawing.prices.length).toBeGreaterThan(0));
+  await userEvent.click(screen.getByRole("radio", { name: "15m" }));
+  await waitFor(() =>
+    expect(screen.getByText(/Each candle covers 15 minutes/)).toBeInTheDocument(),
+  );
+  const width = () => drawing.shown.to - drawing.shown.from;
+  drawing.shown = { from: 200, to: 261 };
+  await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  expect(drawing.shown.to).toBe(261);
+  expect(width()).toBeCloseTo(61 / 1.5);
+  act(() => screen.getByRole("slider", { name: "QQQ price" }).focus());
+  await userEvent.keyboard("-");
+  expect(width()).toBeCloseTo(61);
+});
+
+it("loads older prices when the chart nears its start, once at a time", async () => {
+  await open();
+  await waitFor(() => expect(drawing.prices.length).toBeGreaterThan(0));
+  const chart = screen.getByRole("slider", { name: "QQQ price" });
+  const count = Number(chart.getAttribute("aria-valuemax"));
+  const [first] = sampleCandles("QQQ", "5").bars[0];
+  act(() => {
+    drawing.moved({ from: 5, to: 60 });
+    drawing.moved({ from: 4, to: 59 });
+  });
+  await waitFor(() => expect(Number(chart.getAttribute("aria-valuemax"))).toBeGreaterThan(count));
+  expect(candlesAsked.filter((each) => each.includes("before"))).toEqual([
+    `symbol=QQQ&size=5&before=${first}`,
+  ]);
+});
+
+it("fills the screen and leaves it again with Escape", async () => {
+  await open();
+  await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  expect(screen.getByRole("dialog", { name: "QQQ chart, full screen" })).toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("credits the chart library, as its licence asks", async () => {
+  await open();
+  expect(screen.getByRole("link", { name: "TradingView" })).toHaveAttribute(
+    "href",
+    "https://www.tradingview.com/",
+  );
 });

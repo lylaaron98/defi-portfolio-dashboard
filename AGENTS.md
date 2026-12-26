@@ -141,6 +141,9 @@ an admin who has connected a source sees its prices on Markets, Options and the 
 `web/src/server/real-prices.ts` and `web/src/server/site-prices` decide, and a missing setting always
 means samples. Every route that gives out real prices must ask one of them first. See `docs/app-prices.md`.
 
+The candle chart is `candle-chart.tsx` in `web/src/features/prices/components`, drawn with TradingView's Lightweight Charts.
+Use it for any chart that needs candles or zooming, and keep the credit and link under it, which its licence asks for.
+
 ## Figures on the other pages
 
 Every page except Wallet and Markets gets its figures through `PageData` in

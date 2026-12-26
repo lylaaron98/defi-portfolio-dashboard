@@ -26,6 +26,15 @@ def test_a_chart_reaches_the_app(sample_prices: None) -> None:
             assert content["minutes"] == 1
             assert len(content["bars"][0]) == 5
             assert [close["day"] for close in content["closes"]] == ["2026-01-07", "2026-01-06"]
+            status, latest, _ = get(server, "/candles?symbol=SPY&size=1")
+            assert (status, latest["source"], latest["minutes"]) == (200, "sample", 1)
+            first = latest["bars"][0][0]
+            status, older, _ = get(server, f"/candles?symbol=SPY&size=1&before={first}")
+            assert status == 200
+            assert latest["more"] == bool(older["bars"])
+            assert all(bar[0] < first for bar in older["bars"])
+            status, content, _ = get(server, "/candles?symbol=QQQ&size=1")
+            assert status == 503
             status, content, _ = get(server, "/chart?symbol=QQQ&range=1d")
             assert status == 503
             assert "No QQQ prices from sample" in content["problem"]

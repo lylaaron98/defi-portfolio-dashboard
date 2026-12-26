@@ -1,0 +1,140 @@
+/* Clear of the bar at the top when a pick scrolls to it */
+.panel {
+  scroll-margin-top: 96px;
+}
+
+.head {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-areas:
+    "title ranges fill"
+    "sizes drawn drawn";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.title {
+  grid-area: title;
+}
+
+.ranges {
+  grid-area: ranges;
+}
+
+.fill {
+  grid-area: fill;
+}
+
+.drawn {
+  grid-area: drawn;
+  justify-self: end;
+}
+
+/* Every length stays one tap away, and the row slides when they don't all fit */
+.sizes {
+  grid-area: sizes;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.prices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  min-height: 0;
+}
+
+.wait {
+  height: calc(clamp(280px, 46vh, 460px) + 120px);
+  margin-top: 16px;
+}
+
+.note a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.turn {
+  display: none;
+}
+
+/* ── Full screen ── */
+.panel[data-full] {
+  background: var(--app-bg);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  inset: 0;
+  margin: 0;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  position: fixed;
+  width: 100%;
+  z-index: 100;
+}
+
+.panel[data-full] .prices {
+  flex: 1;
+  margin-top: 8px;
+}
+
+.panel[data-full] .note {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .head {
+    grid-template-areas:
+      "title fill"
+      "ranges ranges"
+      "sizes sizes"
+      "drawn drawn";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ranges {
+    width: 100%;
+  }
+
+  .drawn {
+    justify-self: start;
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 48rem) {
+  .panel[data-full] .turn {
+    display: block;
+    text-align: center;
+  }
+}
+
+/* A phone held sideways has little height, so everything but the prices shares one row */
+@media (max-height: 500px) {
+  .panel[data-full] .head {
+    display: flex;
+    gap: 8px;
+  }
+
+  .panel[data-full] .title {
+    flex-shrink: 0;
+  }
+
+  .panel[data-full] .title :is(button, span),
+  .panel[data-full] .ranges,
+  .panel[data-full] .now {
+    display: none;
+  }
+
+  .panel[data-full] .sizes {
+    flex: 1;
+  }
+}

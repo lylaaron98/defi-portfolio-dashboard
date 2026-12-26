@@ -1,3 +1,4 @@
+import { type Base, MINUTES, type Stretch } from "./candles";
 import type { Bar, ChartData, PriceSymbol, Range } from "./chart-data";
 
 /*
@@ -47,31 +48,56 @@ export function sampleSessions(count: number) {
   return found;
 }
 
+/** One session's bars. `index` counts back from the last session, which is -1. */
+function sessionBars(symbol: PriceSymbol, opens: number, index: number, minutes: number) {
+  return Array.from({ length: SESSION / minutes }, (_, bar): Bar => {
+    const first = index * SESSION + bar * minutes;
+    const step = Math.max(minutes / 30, 1);
+    const inside = [samplePrice(symbol, first), samplePrice(symbol, first + minutes)];
+    for (let at = first + step; at < first + minutes; at += step)
+      inside.push(samplePrice(symbol, at));
+    return [
+      opens + bar * minutes * 60,
+      inside[0],
+      Math.max(...inside),
+      Math.min(...inside),
+      inside[1],
+    ];
+  });
+}
+
 export function samplePrices(symbol: PriceSymbol, range: Range): ChartData {
   const { days, minutes } = LENGTHS[range];
-  const bars = sampleSessions(days).flatMap((opens, index) =>
-    Array.from({ length: SESSION / minutes }, (_, bar): Bar => {
-      const first = (index - days) * SESSION + bar * minutes;
-      const step = Math.max(minutes / 30, 1);
-      const inside = [samplePrice(symbol, first), samplePrice(symbol, first + minutes)];
-      for (let at = first + step; at < first + minutes; at += step)
-        inside.push(samplePrice(symbol, at));
-      return [
-        opens + bar * minutes * 60,
-        inside[0],
-        Math.max(...inside),
-        Math.min(...inside),
-        inside[1],
-      ];
-    }),
-  );
   return {
     source: null,
     minutes: minutes === SESSION ? null : minutes,
-    bars,
+    bars: sampleSessions(days).flatMap((opens, index) =>
+      sessionBars(symbol, opens, index - days, minutes),
+    ),
     closes: [
       { day: "2026-01-07", price: samplePrice(symbol, 0) },
       { day: "2026-01-06", price: samplePrice(symbol, -SESSION) },
     ],
+  };
+}
+
+/** How many sessions one stretch of candles covers. */
+const STRETCH: Record<Base, number> = { 1: 3, 5: 10, 30: 45, day: 504 };
+const MOST_SESSIONS = 504;
+
+/** The latest stretch of made-up candles that starts before a time. */
+export function sampleCandles(symbol: PriceSymbol, base: Base, before = Infinity): Stretch {
+  const sessions = sampleSessions(MOST_SESSIONS)
+    .map((opens, index) => ({ opens, index: index - MOST_SESSIONS }))
+    .filter(({ opens }) => opens < before);
+  const shown = sessions.slice(-STRETCH[base]);
+  const minutes = MINUTES[base];
+  return {
+    source: null,
+    minutes,
+    bars: shown
+      .flatMap(({ opens, index }) => sessionBars(symbol, opens, index, minutes ?? SESSION))
+      .filter(([at]) => at < before),
+    more: sessions.length > shown.length,
   };
 }

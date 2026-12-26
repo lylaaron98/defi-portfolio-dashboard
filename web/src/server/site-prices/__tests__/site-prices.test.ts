@@ -6,6 +6,7 @@ import { GET as callback } from "@/app/api/price-sign-in/callback/route";
 import { DELETE as remove, POST as connect } from "@/app/api/price-sign-in/route";
 import { GET as getOptions } from "@/app/api/prices/options/route";
 import { GET as getQuotes } from "@/app/api/prices/quotes/route";
+import { GET as getCandles } from "@/app/api/prices/candles/route";
 import { GET as getChart } from "@/app/api/prices/route";
 import { GET as getSearch } from "@/app/api/prices/search/route";
 import { GET as getWatchlists } from "@/app/api/prices/watchlists/route";
@@ -237,6 +238,8 @@ describe("who sees real prices on the live site", () => {
     ] as const) {
       cookie = cookies[name];
       expect((await chart()).content.source, name).toBeNull();
+      const drawn = await getCandles(ask("/api/prices/candles?symbol=QQQ&size=1"));
+      expect((await drawn.json()).source, name).toBeNull();
       expect((await quotes()).status, name).toBe(expected);
       for (const route of [getWatchlists, getSearch, getOptions]) {
         expect((await read(route, "symbol=QQQ&text=a")).status, name).toBe(expected);
@@ -495,6 +498,53 @@ describe("prices", () => {
     expect(moomoo.asked[0].query.get("end")).toBe("2026-01-08");
     expect(moomoo.asked[0].query.get("extended_time")).toBe("0");
     expect(moomoo.asked[1].query.get("next_time")).toBe(String(NOW - day - 370 * day));
+  });
+
+  const candles = async (query: string) => {
+    const answer = await getCandles(ask(`/api/prices/candles?symbol=QQQ&${query}`));
+    return { status: answer.status, content: await answer.json() };
+  };
+
+  it("gives candles before a time, and says when there are none left", async () => {
+    await open();
+    moomoo.history = () =>
+      bars([bar("2026-01-07T14:30:00Z", 100), bar("2026-01-07T14:35:00Z", 101)]);
+    const before = at("2026-01-07T14:35:00Z");
+    const { content } = await candles(`size=5&before=${before}`);
+    expect(content).toEqual({
+      source: "moomoo",
+      asked: true,
+      minutes: 5,
+      bars: [[at("2026-01-07T14:30:00Z"), 99, 102, 98, 100]],
+      more: true,
+    });
+    expect(Object.fromEntries(moomoo.asked[0].query)).toMatchObject({
+      ktype: "6",
+      extended_time: "1",
+      end: "2026-01-07T14:35:00Z",
+    });
+    moomoo.history = () => bars([]);
+    expect((await candles("size=day&before=1000000000")).content).toMatchObject({
+      bars: [],
+      more: false,
+    });
+    expect((await candles("size=day")).status).toBe(503);
+  });
+
+  it("moves bars named after their end back to their start", async () => {
+    await open();
+    moomoo.history = () =>
+      bars([
+        bar("2026-01-07T15:00:00Z", 100),
+        bar("2026-01-07T21:00:00Z", 101),
+        bar("2026-01-08T15:00:00Z", 102),
+        // This one hasn't ended
+        bar("2026-01-08T15:30:00Z", 103),
+      ]);
+    const { content } = await candles("size=30");
+    expect(content.bars.map(([starts]: number[]) => starts)).toEqual(
+      ["2026-01-07T14:30:00Z", "2026-01-07T20:30:00Z", "2026-01-08T14:30:00Z"].map(at),
+    );
   });
 
   it.each([

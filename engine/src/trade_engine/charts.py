@@ -37,6 +37,17 @@ RANGES: Mapping[str, Range] = {
 }
 
 
+# The app joins these into every other length, such as 2 minutes or a week. The time is how far back
+# one answer goes, and the app asks again for what's older. Candles shorter than 30 minutes include
+# early and late trading.
+CANDLES: Mapping[str, Range] = {
+    "1": Range("5 days", 1, "04:00", "20:00"),
+    "5": Range("21 days", 5, "04:00", "20:00"),
+    "30": Range("4 months", 30),
+    "day": Range("2 years", None),
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Bar:
     starts_at: datetime
@@ -62,6 +73,14 @@ class Chart:
     """The last two days' closes, newest first, to compare a price with."""
 
 
+@dataclass(frozen=True, slots=True)
+class Candles:
+    minutes: int | None
+    bars: tuple[Bar, ...]
+    more: bool
+    """True when older prices are stored."""
+
+
 # Times are stored in UTC. New York's clock decides which day and session a minute belongs to.
 _MINUTES = """
     SELECT starts_at, open, high, low, close, (starts_at AT TIME ZONE 'America/New_York') AS local
@@ -73,6 +92,7 @@ _MINUTES = """
 _LAST_DAY = f"""
     SELECT local::date FROM ({_MINUTES}) AS minute
     WHERE local::time >= '09:30' AND local::time < '16:00'
+        AND starts_at < COALESCE(%(before)s::timestamptz, 'infinity')
     ORDER BY starts_at DESC LIMIT 1
 """  # noqa: S608
 
@@ -96,23 +116,60 @@ def load_chart(
     connection: psycopg.Connection, instrument: Instrument, source: str, shown: Range
 ) -> Chart | None:
     """The bars up to the last stored day, or None if nothing is stored."""
-    names = {"name": instrument.id, "source": source}
-    row = connection.execute(_LAST_DAY, names).fetchone()
-    if row is None:
+    last = _last_day(connection, instrument, source)
+    if last is None:
         return None
-    last: date = row[0]
 
-    def bars(range_: Range) -> list[Bar]:
-        wanted: dict[str, Any] = {
-            **names,
-            "last": last,
-            "back": range_.back,
-            "minutes": range_.minutes,
-            "opens": range_.opens,
-            "closes": range_.closes,
-        }
-        return [Bar(*found) for found in connection.execute(_BARS, wanted)]
+    def bars(range_: Range) -> tuple[Bar, ...]:
+        return _bars(connection, instrument, source, last, range_)
 
     # Ten days always hold two trading days, whatever the holidays.
     closes = [DayClose(bar.starts_at.date(), bar.close) for bar in bars(Range("10 days", None))]
-    return Chart(shown.minutes, tuple(bars(shown)), tuple(reversed(closes[-2:])))
+    return Chart(shown.minutes, bars(shown), tuple(reversed(closes[-2:])))
+
+
+def load_candles(
+    connection: psycopg.Connection,
+    instrument: Instrument,
+    source: str,
+    shown: Range,
+    before: datetime | None = None,
+) -> Candles | None:
+    """The latest bars that start before a time, or None if there are none."""
+    last = _last_day(connection, instrument, source, before)
+    if last is None:
+        return None
+    bars = tuple(
+        bar
+        for bar in _bars(connection, instrument, source, last, shown)
+        if before is None or bar.starts_at < before
+    )
+    older = _last_day(connection, instrument, source, bars[0].starts_at) if bars else None
+    return Candles(shown.minutes, bars, older is not None)
+
+
+def _last_day(
+    connection: psycopg.Connection,
+    instrument: Instrument,
+    source: str,
+    before: datetime | None = None,
+) -> date | None:
+    """The latest stored day with a main session, counting only what starts before a time."""
+    names = {"name": instrument.id, "source": source, "before": before}
+    row = connection.execute(_LAST_DAY, names).fetchone()
+    return row[0] if row else None
+
+
+def _bars(
+    connection: psycopg.Connection, instrument: Instrument, source: str, last: date, range_: Range
+) -> tuple[Bar, ...]:
+    wanted: dict[str, Any] = {
+        "name": instrument.id,
+        "source": source,
+        "last": last,
+        "back": range_.back,
+        "minutes": range_.minutes,
+        "opens": range_.opens,
+        "closes": range_.closes,
+    }
+    return tuple(Bar(*found) for found in connection.execute(_BARS, wanted))

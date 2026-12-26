@@ -1,0 +1,98 @@
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  transition: opacity 180ms ease;
+}
+
+.chart[data-loading] {
+  opacity: 0.45;
+}
+
+.chart[data-full] {
+  flex: 1;
+}
+
+.plot {
+  height: clamp(280px, 46vh, 460px);
+  position: relative;
+  /* Holding a finger down reads a candle, so it mustn't select anything */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chart[data-full] .plot {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.plot:focus {
+  outline: none;
+}
+
+.plot[data-focused="keys"] {
+  border-radius: 8px;
+  outline: 2px solid var(--app-accent);
+  outline-offset: 4px;
+}
+
+.readout {
+  color: var(--mantine-color-dimmed);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  gap: 2px 10px;
+}
+
+.readout b {
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+.readout b[data-tone="gain"] {
+  color: var(--app-gain);
+}
+
+.readout b[data-tone="loss"] {
+  color: var(--app-loss);
+}
+
+/* The two averages are told apart by their colour and by one being dashed */
+.legend {
+  color: var(--app-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  gap: 4px 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend li {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.legend li::before {
+  border-top: 2px solid var(--app-sol);
+  content: "";
+  width: 18px;
+}
+
+.legend li + li::before {
+  border-top: 2px dashed var(--app-btc);
+}
+
+.tools {
+  min-height: 34px;
+}
+
+.visible {
+  font-variant-numeric: tabular-nums;
+}

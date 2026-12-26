@@ -7,7 +7,7 @@ export const RANGES = ["1d", "1w", "1m", "6m", "1y", "2y"] as const;
 export type Range = (typeof RANGES)[number];
 
 /** When it starts, in seconds since 1970, then its open, high, low and close. */
-const barSchema = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]);
+export const barSchema = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]);
 export type Bar = z.infer<typeof barSchema>;
 
 export const chartSchema = z.object({

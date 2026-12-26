@@ -1,5 +1,4 @@
 // SYNTHETIC: every price here is made up
-import { averages, candles } from "../lib/candles";
 import type { Bar } from "../lib/chart-data";
 import {
   dayPrices,
@@ -11,7 +10,6 @@ import {
   together,
   usualMove,
 } from "../lib/past";
-import { samplePrices } from "../lib/sample-prices";
 
 const days = (prices: Record<string, number>) =>
   Object.entries(prices).map(([day, price]) => ({ day, price }));
@@ -75,24 +73,4 @@ it("compares two shares only on days both have", () => {
   expect(found.changes[0].map(Math.round)).toEqual([0, 21, -40]);
   expect(found.changes[1].map(Math.round)).toEqual([0, 10, 32]);
   expect(found.sameWay).toBe(50);
-});
-
-it("joins bars into few enough candles without losing a price", () => {
-  for (const range of ["1d", "1w", "1m", "6m", "1y", "2y"] as const) {
-    const { bars, minutes } = samplePrices("QQQ", range);
-    const joined = candles(bars, minutes).bars;
-    expect(joined.length).toBeLessThanOrEqual(150);
-    expect(joined[0][1]).toBe(bars[0][1]);
-    expect(joined[joined.length - 1][4]).toBe(bars[bars.length - 1][4]);
-    const highest = (all: Bar[]) => Math.max(...all.map((bar) => bar[2]));
-    const lowest = (all: Bar[]) => Math.min(...all.map((bar) => bar[3]));
-    expect([highest(joined), lowest(joined)]).toEqual([highest(bars), lowest(bars)]);
-  }
-  expect(candles(samplePrices("QQQ", "2y").bars, null).covers).toBe("a week");
-  expect(candles(samplePrices("QQQ", "1w").bars, 5).covers).toBe("15 minutes");
-});
-
-it("averages only once there are enough prices", () => {
-  const bars = [1, 2, 3, 7].map((close, at): Bar => [at, close, close, close, close]);
-  expect(averages(bars, 3)).toEqual([null, null, 2, 4]);
 });
