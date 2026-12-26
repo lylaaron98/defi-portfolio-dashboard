@@ -4,6 +4,7 @@ import NewsRoute from "@/app/dashboard/news/page";
 import { renderWithProviders } from "@/test/test-utils";
 import { MantineProvider } from "@mantine/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { onSide, placed } from "../lib/views";
 import { monthsFrom, weeksOf } from "../lib/calendar";
 import { inNewYork, momentOf } from "../lib/new-york";
 import { NewsPage } from "../components/news-page";
@@ -54,7 +55,7 @@ const headline = {
   id: "site/h",
   publisher: "Made-up Site",
   official: false,
-  title: "SYNTHETIC headline",
+  title: "SYNTHETIC stocks headline",
   link: "https://example.com/h",
   publishedAt: "2028-01-04T19:02:00+00:00",
   seenAt: "2028-01-04T19:02:30+00:00",
@@ -247,7 +248,7 @@ describe("while it's open", () => {
     // Refreshing the page would have the menu fetch every other page again
     expect(refresh).not.toHaveBeenCalled();
     tab("Feed");
-    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
     unmount();
     await pass(60);
     expect(site).toHaveBeenCalledTimes(2);
@@ -275,7 +276,7 @@ describe("while it's open", () => {
     site.mockResolvedValue(Response.json({ source: "SYNTHETIC", data: latest }));
     await pass(15);
     expect(screen.queryByText("Not updating")).not.toBeInTheDocument();
-    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 
   it("has the page itself deal with someone who's signed out", async () => {
@@ -322,15 +323,17 @@ it("gives an open page the same news as the page itself", async () => {
 
 it("puts news sites in the same feed, marked apart from official news", async () => {
   await show({ ...answer, headlines: [headline] });
-  const [first, second] = within(screen.getByRole("list")).getAllByRole("listitem");
+  const [first, second] = screen
+    .getAllByRole("article")
+    .map((article) => article.closest<HTMLElement>("li"));
   expect(first).toHaveTextContent("Made-up Site");
   expect(first).toHaveTextContent("(30 seconds later)");
   expect(first).not.toHaveTextContent("Straight from the source");
   expect(second).toHaveTextContent("Straight from the source");
   fireEvent.click(screen.getByRole("radio", { name: "Official" }));
-  expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+  expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("radio", { name: "Business" }));
-  expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+  expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   expect(screen.queryByText("SYNTHETIC decision")).not.toBeInTheDocument();
 });
 
@@ -360,7 +363,7 @@ describe("while new items keep coming", () => {
   it("shows one straight away", () => {
     const { rerender } = render(page(before));
     rerender(page(after));
-    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 
   it("holds them while it's paused, and says how many", () => {
@@ -368,9 +371,9 @@ describe("while new items keep coming", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     rerender(page(after));
     expect(screen.getByText("Paused")).toBeInTheDocument();
-    expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+    expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 new item" }));
-    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
     expect(screen.getByText("Paused")).toBeInTheDocument();
   });
 
@@ -378,10 +381,10 @@ describe("while new items keep coming", () => {
     const { rerender } = render(page(before));
     scrolledTo(-500);
     rerender(page(after));
-    expect(screen.queryByText("SYNTHETIC headline")).not.toBeInTheDocument();
+    expect(screen.queryByText("SYNTHETIC stocks headline")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show 1 new item" })).toBeInTheDocument();
     scrolledTo(200);
-    expect(screen.getByText("SYNTHETIC headline")).toBeInTheDocument();
+    expect(screen.getByText("SYNTHETIC stocks headline")).toBeInTheDocument();
   });
 });
 
@@ -401,4 +404,21 @@ it.each([
   [7200, "2 hours"],
 ])("writes %s seconds as %s", (seconds, text) => {
   expect(howLong(seconds)).toBe(text);
+});
+
+describe("where a release or a site's headline belongs", () => {
+  const one = { id: "1", summary: "", publisher: "Made-up Site", day: "2028-01-04", published: "" };
+  it.each([
+    ["site", undefined, "SYNTHETIC cake recipe for the holidays", ["stocks"], true],
+    ["site", undefined, "SYNTHETIC bitcoin slips", ["crypto"], false],
+    ["official", "Fed", "SYNTHETIC statement", ["crypto", "stocks"], undefined],
+    ["official", "Filings", "SYNTHETIC 8-K", ["stocks"], undefined],
+    ["official", "Filings", "SYNTHETIC bitcoin purchase", ["crypto", "stocks"], undefined],
+  ] as const)("%s, %s: %s", (kind, topic, title, sides, general) => {
+    const read = placed({ ...one, kind, topic, title });
+    expect(read.sides).toEqual(sides);
+    expect(read.general).toBe(general);
+    expect(onSide("crypto", read)).toBe((sides as readonly string[]).includes("crypto"));
+    expect(onSide(null, read)).toBe(true);
+  });
 });

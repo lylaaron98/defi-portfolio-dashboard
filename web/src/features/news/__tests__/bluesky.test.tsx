@@ -1,6 +1,7 @@
 // SYNTHETIC: every account, post and time here is made up
 import { MantineProvider } from "@mantine/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { chooseSide } from "@/features/dashboard/lib/menu-side";
 import { NewsPage } from "../components/news-page";
 import { follow, following, nameIn } from "../lib/following";
 import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
@@ -291,6 +292,36 @@ describe("with a news outlet on", () => {
     expect(titles()).toContain("SYNTHETIC soup recipe for a cold evening");
     expect(generalNews.current()).toBe(true);
     expect(online.mock.calls).toHaveLength(looked);
+  });
+
+  it("follows the site's crypto and stocks switch", async () => {
+    generalNews.save(false);
+    online.mockImplementation(async () =>
+      Response.json({
+        feed: [
+          post("a", "SYNTHETIC Apple shares fall after profits miss", did),
+          post("b", "SYNTHETIC bitcoin slips as miners sell", did),
+          post("c", "SYNTHETIC the Fed raises interest rates", did),
+        ],
+      }),
+    );
+    await start();
+    const [apple, bitcoin, rates] = [/Apple/, /bitcoin/, /interest rates/];
+    const shown = () => titles().join("\n");
+    expect(shown()).toMatch(apple);
+    expect(shown()).toMatch(rates);
+    expect(shown()).not.toMatch(bitcoin);
+    expect(
+      within(screen.getAllByRole("list", { name: "What it’s about" })[0]).getByText("Apple"),
+    ).toBeInTheDocument();
+    act(() => chooseSide("crypto"));
+    expect(screen.getByRole("heading", { name: "Crypto" })).toBeInTheDocument();
+    expect(shown()).toMatch(bitcoin);
+    expect(shown()).toMatch(rates);
+    // Official figures are on both
+    expect(shown()).toMatch(/SYNTHETIC decision/);
+    expect(shown()).not.toMatch(apple);
+    act(() => chooseSide("stocks"));
   });
 
   it("loads older posts each time the end is near, until there are none", async () => {

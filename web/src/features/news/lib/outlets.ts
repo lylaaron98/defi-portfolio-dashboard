@@ -21,7 +21,7 @@ const outlet = (desk: Desk, name: string, handle: string, id: string, money = fa
 });
 
 /**
- * News outlets' own Bluesky accounts, each under the outlet's own web address. They're known by the lasting
+ * News outlets' own Bluesky accounts, nearly all under the outlet's own web address. They're known by the lasting
  * name, so nobody else can take one over by taking its address.
  */
 export const OUTLETS: Outlet[] = [
@@ -39,6 +39,11 @@ export const OUTLETS: Outlet[] = [
   outlet("business", "The Information", "theinformation.com", "2zrav4rcsqjxswz6yxo45uiw", true),
   outlet("business", "TechCrunch", "techcrunch.com", "vtpyqvwce4x6gpa5dcizqecy"),
   outlet("business", "Decrypt", "decrypt.co", "iqoyar2mdkpg6mskhmri3nr6", true),
+  outlet("business", "Protos", "protos.com", "ve55o6p6n6zmc4i4dik3yo77", true),
+  // Passes on stories from CoinDesk, Cointelegraph and others, about one an hour
+  outlet("business", "Crypto News", "crypto.at.thenote.app", "ef3pb4ayru3qffqsovyl3kb5", true),
+  outlet("business", "Unusual Whales", "unusualwhales.bsky.social", "7l75ck5g4b5k6gxqaq5rejit"),
+  outlet("business", "Nick Timiraos", "nicktimiraos.bsky.social", "wntfmdnhjbogre6y5tuhm3et"),
   outlet("world", "Associated Press", "apnews.com", "a67zdrt4nl2tv2qojpngogbq"),
   outlet("world", "New York Times", "nytimes.com", "eclio37ymobqex2ncko63h4r"),
   outlet("world", "Washington Post", "washingtonpost.com", "k5nskatzhyxersjilvtnz4lh"),

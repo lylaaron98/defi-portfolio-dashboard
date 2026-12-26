@@ -5,6 +5,7 @@ import { PageHead } from "@/components/page/page-head";
 import { Panel } from "@/components/page/panel";
 import { openTab, SubPages } from "@/components/page/sub-pages";
 import { ROUTES } from "@/lib/constants/routes";
+import { useMenuSide } from "@/features/dashboard/lib/menu-side";
 import { Alert, Button, SegmentedControl, Stack } from "@mantine/core";
 import { useMemo, useState } from "react";
 import { type CalendarEvent, type News, TOPICS } from "../lib/types";
@@ -12,7 +13,7 @@ import { useBluesky } from "../lib/bluesky";
 import { following } from "../lib/following";
 import { generalNews, OUTLETS, outletsOff } from "../lib/outlets";
 import { useLatestNews } from "../lib/use-latest-news";
-import { type Writer, writersOf } from "../lib/views";
+import { onSide, placed, type Writer, writersOf } from "../lib/views";
 import { CalendarPanel, dueColumns } from "./calendar-panel";
 import { ChecksPanel } from "./checks-panel";
 import { CollectorPanel } from "./collector-panel";
@@ -54,6 +55,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
     : undefined;
   const off = outletsOff.use();
   const general = generalNews.use();
+  const side = useMenuSide(ROUTES.NEWS);
   const writers = useMemo(
     () =>
       real
@@ -66,12 +68,14 @@ export function NewsPage(opened: { news: News; source: string | null }) {
   );
   const names = useMemo(() => writers.map(({ name }) => name), [writers]);
   const { posts, listening, silent, past } = useBluesky(writers);
+  const others = useMemo(() => news.releases.map(placed), [news.releases]);
+  const everything = useMemo(
+    () => [...posts, ...others].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
+    [posts, others],
+  );
   const releases = useMemo(
-    () =>
-      [...posts.filter((post) => general || !post.general), ...news.releases].sort(
-        (a, b) => (b.at ?? 0) - (a.at ?? 0),
-      ),
-    [news.releases, posts, general],
+    () => everything.filter((each) => (general || !real || !each.general) && onSide(side, each)),
+    [everything, general, real, side],
   );
   const topicSwitch = (
     <SegmentedControl
@@ -110,6 +114,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
                   releases={releases}
                   names={names}
                   general={general}
+                  side={side}
                   past={real ? past : null}
                   silent={silent.length}
                 />
@@ -154,7 +159,7 @@ export function NewsPage(opened: { news: News; source: string | null }) {
               {real ? <FollowingPanel accounts={followed} /> : null}
               {news.collector ? <CollectorPanel collector={news.collector} /> : null}
               {news.checks ? <ChecksPanel checks={news.checks} /> : null}
-              <CoveragePanel releases={releases} sitesOff={news.sitesOff} />
+              <CoveragePanel releases={everything} sitesOff={news.sitesOff} />
             </>
           ),
         }}

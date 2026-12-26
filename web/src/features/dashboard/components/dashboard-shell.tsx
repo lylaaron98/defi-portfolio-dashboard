@@ -6,7 +6,7 @@ import type { Account } from "@/features/accounts/lib/access";
 import { AccountSwitch } from "@/features/demo/components/account-switch";
 import type { AccountInUse } from "@/features/demo/lib/account";
 import { setMenuPlace, useMenuPlace } from "@/features/dashboard/lib/menu-place";
-import { useMenuSide } from "@/features/dashboard/lib/menu-side";
+import { chooseSide, useMenuSide } from "@/features/dashboard/lib/menu-side";
 import {
   type Menu,
   type NavItem,
@@ -14,6 +14,7 @@ import {
   type Side,
   dockItems,
   menuFor,
+  TWO_SIDED,
   sideOf,
 } from "@/features/dashboard/lib/navigation";
 import { PriceTicker } from "@/features/prices/components/price-ticker";
@@ -45,7 +46,7 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef, useState, useEffect } from "react";
 import classes from "./dashboard-shell.module.css";
 
 /** The dashboard's front page shows the wallet too, so it counts as the Wallet page. */
@@ -108,7 +109,9 @@ function SideSwitch({
   side: Side | null;
   rail?: boolean;
 }) {
+  const page = useCurrentPage();
   if (menu.sides.length < 2) return null;
+  const stays = TWO_SIDED.includes(page);
   return (
     <div aria-label="Crypto or stocks" className={classes.sides} data-side={side} role="group">
       {menu.sides.map((name) => {
@@ -119,7 +122,13 @@ function SideSwitch({
               aria-current={side === name || undefined}
               aria-label={covers}
               className={classes.side}
-              href={menu.groups(name)[0].items[0].href}
+              href={stays ? page : menu.groups(name)[0].items[0].href}
+              onClick={(event) => {
+                if (!stays) return;
+                // Its other parts and what's been loaded stay as they are
+                event.preventDefault();
+                chooseSide(name);
+              }}
               prefetch
             >
               <Icon aria-hidden size={18} stroke={1.5} />
@@ -351,6 +360,10 @@ export function DashboardShell({
   const last = useMenuSide(useCurrentPage());
   // The side saved in this browser may be one this account can't open
   const side = last && !menu.sides.includes(last) ? menu.sides[0] : last;
+  useEffect(() => {
+    // So what a page shows matches its menu
+    if (side && side !== last) chooseSide(side);
+  }, [side, last]);
   return (
     // It sits around every page, so monitors are checked on all of them
     <SignalsProvider watching={connected && inUse === "real"}>
