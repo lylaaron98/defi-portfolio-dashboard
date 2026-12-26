@@ -1,8 +1,10 @@
 """Gives the app stored and live prices, on this computer only.
 
-It answers nine addresses, and only the last one can change anything:
+It answers ten addresses, and only the last one can change anything:
 
 - `/chart?symbol=QQQ&range=1d` gives stored prices as JSON.
+- `/candles?symbol=QQQ&size=5&before=1767796200` gives a stretch of candles as JSON, or the
+  latest stretch without `before`.
 - `/live` stays open and sends each live price as it changes.
 - `/news` gives stored news, what's due and how the collector is doing, as JSON.
 - `/pools` gives what each liquidity pool charges and its latest days, as JSON.
@@ -32,7 +34,7 @@ from urllib.parse import parse_qs, urlsplit
 import psycopg
 
 from trade_engine.adapters import EXCHANGES, SOURCES, WALLETS, chosen_source, open_live_source
-from trade_engine.charts import RANGES, Chart, load_chart
+from trade_engine.charts import CANDLES, RANGES, Bar, Candles, Chart, load_candles, load_chart
 from trade_engine.database import connect, connect_for, open_databases, place
 from trade_engine.exchanges import ExchangeSource, exchanges_content
 from trade_engine.instruments import Pool, Share
@@ -71,6 +73,8 @@ SHOWN = {share.symbol: share for share in (Share("QQQ"), Share("SPY"))}
 QUIET_SECONDS = 5.0
 
 _NUMBER = re.compile(r"[1-9]\d{0,8}", re.ASCII)
+# Seconds since 1970, up to the year 2286.
+_MOMENT = re.compile(r"[1-9]\d{0,9}", re.ASCII)
 
 _POOL_DAYS = 30
 _LONGEST_CHANGE = 2000
@@ -113,6 +117,13 @@ class _Handler(BaseHTTPRequestHandler):
         if address.path == "/chart":
             asked = parse_qs(address.query)
             self._chart(asked.get("symbol", [""])[0], asked.get("range", [""])[0])
+        elif address.path == "/candles":
+            asked = parse_qs(address.query)
+            self._candles(
+                asked.get("symbol", [""])[0],
+                asked.get("size", [""])[0],
+                asked.get("before", [""])[0],
+            )
         elif address.path == "/live":
             self._live()
         elif address.path == "/news":
@@ -194,11 +205,37 @@ class _Handler(BaseHTTPRequestHandler):
         if symbol not in SHOWN or range_ not in RANGES:
             self._problem(HTTPStatus.BAD_REQUEST, "That chart doesn't exist.")
             return
+
+        def read(connection: psycopg.Connection, source: str) -> dict[str, Any] | None:
+            chart = load_chart(connection, SHOWN[symbol], source, RANGES[range_])
+            return _chart_content(chart) if chart else None
+
+        self._from_prices(symbol, read)
+
+    def _candles(self, symbol: str, size: str, before: str) -> None:
+        known = symbol in SHOWN and size in CANDLES
+        if not known or (before and not _MOMENT.fullmatch(before)):
+            self._problem(HTTPStatus.BAD_REQUEST, "That chart doesn't exist.")
+            return
+
+        def read(connection: psycopg.Connection, source: str) -> dict[str, Any] | None:
+            until = datetime.fromtimestamp(int(before), UTC) if before else None
+            candles = load_candles(connection, SHOWN[symbol], source, CANDLES[size], until)
+            if candles is None and before:
+                # Nothing older is stored, which is how going back ends.
+                candles = Candles(CANDLES[size].minutes, (), more=False)
+            return _candles_content(candles) if candles else None
+
+        self._from_prices(symbol, read)
+
+    def _from_prices(
+        self, symbol: str, read: Callable[[psycopg.Connection, str], dict[str, Any] | None]
+    ) -> None:
         env = self.server.env
         try:
             source = chosen_source(env).name
             with connect(env) as connection:
-                chart = load_chart(connection, SHOWN[symbol], source, RANGES[range_])
+                content = read(connection, source)
         except psycopg.errors.UndefinedTable:
             problem = f"The {place(env)} database has no tables yet. Run `make migrate` first."
         except psycopg.Error:
@@ -207,8 +244,8 @@ class _Handler(BaseHTTPRequestHandler):
         except SettingsError as error:
             problem = str(error)
         else:
-            if chart:
-                self._json(HTTPStatus.OK, {"source": source, **_chart_content(chart)})
+            if content:
+                self._json(HTTPStatus.OK, {"source": source, **content})
                 return
             problem = (
                 f"No {symbol} prices from {source} are stored in the {place(env)} database yet."
@@ -368,17 +405,29 @@ class _Handler(BaseHTTPRequestHandler):
         """Nothing is logged, or every chart would add a line to the terminal."""
 
 
-def _chart_content(chart: Chart) -> dict[str, Any]:
+def _bars_content(bars: Sequence[Bar]) -> list[list[float]]:
     # Rounding to a binary number is fine here, because these are only drawn.
+    return [
+        [
+            int(bar.starts_at.timestamp()),
+            *(float(price) for price in (bar.open, bar.high, bar.low, bar.close)),
+        ]
+        for bar in bars
+    ]
+
+
+def _candles_content(candles: Candles) -> dict[str, Any]:
+    return {
+        "minutes": candles.minutes,
+        "bars": _bars_content(candles.bars),
+        "more": candles.more,
+    }
+
+
+def _chart_content(chart: Chart) -> dict[str, Any]:
     return {
         "minutes": chart.minutes,
-        "bars": [
-            [
-                int(bar.starts_at.timestamp()),
-                *(float(price) for price in (bar.open, bar.high, bar.low, bar.close)),
-            ]
-            for bar in chart.bars
-        ],
+        "bars": _bars_content(chart.bars),
         "closes": [
             {"day": close.day.isoformat(), "price": float(close.price)} for close in chart.closes
         ],

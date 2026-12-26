@@ -9,7 +9,7 @@ import {
   RANGES,
 } from "../lib/chart-data";
 import { samplePrices } from "../lib/sample-prices";
-import { dateLabels, scaleFor } from "../lib/scale";
+import { scaleFor } from "../lib/scale";
 
 const at = (text: string) => Date.parse(text) / 1000;
 
@@ -74,11 +74,8 @@ it.each(RANGES)("has sample prices for %s that look like the engine's", (range) 
   expect(sample.bars[sample.bars.length - 1][4]).toBe(sample.closes[0].price);
 });
 
-it.each(RANGES)("labels the %s chart without crowding it", (range) => {
+it.each(RANGES)("marks a few round prices on the %s chart", (range) => {
   const points = pointsToDraw(samplePrices("QQQ", range), range, []);
-  const labels = dateLabels(points, range);
-  expect(labels.length).toBeGreaterThanOrEqual(1);
-  expect(labels.length).toBeLessThanOrEqual(8);
   const { low, high, ticks } = scaleFor(points.map(({ price }) => price));
   expect(ticks.length).toBeGreaterThanOrEqual(2);
   expect(ticks.length).toBeLessThanOrEqual(6);

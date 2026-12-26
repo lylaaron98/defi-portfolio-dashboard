@@ -4,6 +4,7 @@
  * anything missing means sample prices. Another source can take over by returning it from here.
  */
 import type { LiveChain } from "@/features/options/lib/types";
+import type { Base, Stretch } from "@/features/prices/lib/candles";
 import type { ChartData, Quote, Range } from "@/features/prices/lib/chart-data";
 import type { Share, Watchlist } from "@/features/prices/lib/shares";
 import { reaches } from "@/features/accounts/lib/access";
@@ -15,6 +16,8 @@ import { forget } from "./store";
 
 export interface SitePrices {
   chart(symbol: string, range: Range): Promise<ChartData>;
+  /** The latest stretch of candles that starts before a time. */
+  candles(symbol: string, size: Base, before?: number): Promise<Stretch>;
   quotes(symbols: string[]): Promise<Quote[]>;
   /** The names of the lists kept at the source. */
   watchlists(): Promise<string[]>;

@@ -387,3 +387,40 @@ for (const width of [390, 1440]) {
     expect(moved).toBeLessThan(0.01);
   });
 }
+
+test.describe("the candle chart on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("zooms with two fingers, and fills the screen when turned sideways", async ({ page }) => {
+    test.skip(test.info().project.name !== "chromium", "Only Chromium can pretend to be touched");
+    await page.goto("/dashboard/markets");
+    const chart = page.getByRole("slider", { name: "QQQ price" });
+    await expect(chart.locator("canvas").first()).toBeVisible();
+    const inView = page.getByText(/^In view/);
+    const before = await inView.textContent();
+    await chart.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await chart.boundingBox())!;
+    const [x, y] = [box.x + 140, box.y + 120];
+    const touch = await page.context().newCDPSession(page);
+    const fingers = (type: "touchStart" | "touchMove", apart: number) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [
+          { x: x - apart, y, id: 0 },
+          { x: x + apart, y, id: 1 },
+        ],
+      });
+    await fingers("touchStart", 20);
+    for (let apart = 30; apart <= 90; apart += 10) await fingers("touchMove", apart);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(inView).not.toHaveText(before!);
+
+    const full = page.getByRole("dialog", { name: "QQQ chart, full screen" });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(full).toBeVisible();
+    expect(await full.boundingBox()).toMatchObject({ x: 0, y: 0, width: 844, height: 390 });
+    expect((await chart.boundingBox())!.height).toBeGreaterThan(200);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(full).toBeHidden();
+  });
+});

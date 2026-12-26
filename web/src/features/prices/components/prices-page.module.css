@@ -44,15 +44,6 @@
   height: 151px;
 }
 
-.chartWait {
-  height: calc(clamp(240px, 42vh, 420px) + 139px);
-}
-
-/* Clear of the bar at the top when a pick scrolls to it */
-.chart {
-  scroll-margin-top: 96px;
-}
-
 /* A small light that breathes. Only see-through layers change, so it costs nothing to draw */
 .live {
   border: 1px solid color-mix(in srgb, var(--app-gain) 45%, transparent);
@@ -115,10 +106,6 @@
   }
 }
 
-.ranges {
-  background: rgb(var(--app-ink) / 0.05);
-}
-
 @media (max-width: 40rem) {
   .name span {
     display: block;
@@ -132,19 +119,11 @@
     height: 162px;
   }
 
-  .chartWait {
-    height: calc(clamp(240px, 42vh, 420px) + 189px);
-  }
-
   .card {
     padding: 14px;
   }
 
   .price {
     font-size: 1.4rem;
-  }
-
-  .ranges {
-    width: 100%;
   }
 }

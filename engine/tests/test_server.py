@@ -118,7 +118,7 @@ def test_it_only_listens_on_this_computer() -> None:
 @pytest.mark.parametrize("host", ["prices.example.com", "192.168.1.5:8765", ""])
 def test_a_page_using_another_name_gets_nothing(host: str) -> None:
     with running({}) as server:
-        for path in ("/chart?symbol=QQQ&range=1d", "/live"):
+        for path in ("/chart?symbol=QQQ&range=1d", "/candles?symbol=QQQ&size=1", "/live"):
             assert get(server, path, host)[0] == 403
 
 
@@ -133,6 +133,14 @@ def test_other_websites_are_not_given_permission_to_read_it() -> None:
 def test_an_unknown_chart_is_refused(asked: str) -> None:
     with running({}) as server:
         assert get(server, f"/chart?{asked}")[0] == 400
+
+
+@pytest.mark.parametrize(
+    "asked", ["symbol=QQQ", "symbol=QQQ&size=7", "symbol=X&size=1", "symbol=QQQ&size=1&before=soon"]
+)
+def test_unknown_candles_are_refused(asked: str) -> None:
+    with running({}) as server:
+        assert get(server, f"/candles?{asked}")[0] == 400
 
 
 def test_a_database_problem_is_explained_without_its_address() -> None:

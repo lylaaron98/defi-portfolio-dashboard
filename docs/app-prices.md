@@ -43,13 +43,14 @@ the `engine` folder instead:
 - **When live prices stop,** the page says why, removes them and goes back to the last stored price,
   with its date. It doesn't reconnect until you press Try again, so it can't take live prices back
   from your phone.
-- **One day** covers 04:00 to 20:00 in New York. Longer ranges cover the main session, 09:30 to 16:00.
+- **Early and late trading,** 04:00 to 20:00 in New York, is in candles of up to 15 minutes. Longer ones cover
+  the main session, 09:30 to 16:00.
 - Prices aren't adjusted for splits.
 
 ## The tabs on Markets
 
-- **Chart** draws a line or candles. Candles join short bars until there are 150 or fewer, and never include
-  a live price. Average lines cover the last 20 and 50 bars of the range you picked.
+- **Chart** draws candles or a line, and can be zoomed and moved. See [the chart](#the-chart). Average lines
+  cover the last 20 and 50 candles.
 - **Compare** starts two shares at zero on the first day both have a price.
 - **History** uses two years of daily prices. Gains count from the last price on or before the date.
 - **My list** holds shares you add yourself, and **Watchlist** your moomoo lists. Both show once moomoo is
@@ -57,6 +58,27 @@ the `engine` folder instead:
 
 Splits aren't adjusted for. If a price falls 45% or rises 80% in one day, Compare and History warn that it was
 probably a split. Dividends aren't counted either.
+
+## The chart
+
+Pick how long each candle covers: 1, 2, 3, 5, 10, 15 or 30 minutes, 1 or 4 hours, a day or a week. The time ranges,
+from 1D to 2Y, pick a length that's easy to read.
+
+- **Zoom** by pinching, or with the plus and minus buttons. With a mouse, click the chart first, then scroll.
+- **Go back** by dragging. Older prices load as you get near the start, and **Latest** brings you back.
+- **Read a candle** by pointing at it, or by holding a finger on it. The arrow keys work too.
+- **Turn your phone sideways** and the chart fills the screen while it's in sight. The button in its corner does the
+  same without turning. An iPhone doesn't let a page turn the screen, so its rotation lock has to be off.
+
+A live price is a line across the chart and never part of a candle. With moomoo connected, new candles are read every
+minute while the market moves. The last candle can still be growing.
+
+It's drawn with TradingView's Lightweight Charts, which is free under the Apache 2.0 licence. The licence asks for
+its notice and a link to TradingView on the page, so keep both under the chart.
+
+**For whoever changes this:** the source gives bars of 1, 5 and 30 minutes and a day, through
+`/api/prices/candles`, and `candles.ts` in `web/src/features/prices/lib` joins them into the other lengths. The chart
+library only knows UTC, so `newYorkClock` there writes New York's clock as if it were UTC.
 
 ## The bar at the top of every page
 

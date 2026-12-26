@@ -7,7 +7,16 @@ from zoneinfo import ZoneInfo
 import psycopg
 import pytest
 
-from trade_engine.charts import RANGES, Bar, Chart, DayClose, load_chart
+from trade_engine.charts import (
+    CANDLES,
+    RANGES,
+    Bar,
+    Candles,
+    Chart,
+    DayClose,
+    load_candles,
+    load_chart,
+)
 from trade_engine.instruments import Share
 from trade_engine.price_store import save_prices
 from trade_engine.prices import Price, PriceKind
@@ -118,3 +127,42 @@ def test_only_the_chosen_source_and_share_are_used(database: psycopg.Connection)
     )
     assert [bar.close for bar in chart(database, "1d").bars] == [100]
     assert load_chart(database, Share("IWM"), "sample", RANGES["1d"]) is None
+
+
+def candles(database: psycopg.Connection, size: str, before: datetime | None = None) -> Candles:
+    found = load_candles(database, QQQ, "sample", CANDLES[size], before)
+    assert found is not None
+    return found
+
+
+def test_going_back_gives_every_candle_once(database: psycopg.Connection) -> None:
+    days = ("2027-11-01", "2027-12-06", "2028-01-03", "2028-01-04")
+    save_prices(
+        database, [minute(f"{day} {at}", 100) for day in days for at in ("04:00", "10:00", "19:59")]
+    )
+    seen: list[Bar] = []
+    before, more = None, True
+    while more:
+        found = candles(database, "1", before)
+        seen = [*found.bars, *seen]
+        before, more = found.bars[0].starts_at, found.more
+    assert len(seen) == 12
+    assert seen == sorted(set(seen), key=lambda bar: bar.starts_at)
+    assert load_candles(database, QQQ, "sample", CANDLES["1"], before) is None
+
+
+def test_candles_stop_before_the_time_asked_for(two_days: psycopg.Connection) -> None:
+    found = candles(two_days, "1", datetime(2028, 1, 4, 9, 30, tzinfo=NEW_YORK))
+    assert [f"{bar.starts_at.astimezone(NEW_YORK):%d %H:%M}" for bar in found.bars] == [
+        "03 09:30",
+        "03 09:34",
+        "03 09:35",
+        "03 15:59",
+        "03 16:00",
+    ]
+    assert not found.more
+
+
+def test_only_short_candles_include_early_and_late_trading(two_days: psycopg.Connection) -> None:
+    counts = {size: len(candles(two_days, size).bars) for size in CANDLES}
+    assert counts == {"1": 9, "5": 8, "30": 4, "day": 2}

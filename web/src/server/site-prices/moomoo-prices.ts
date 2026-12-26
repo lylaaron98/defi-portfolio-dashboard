@@ -2,6 +2,7 @@
  * Reads prices from moomoo's online service. It only knows addresses that read, and nothing here is
  * stored. See https://open.moomoo.com/api/overview
  */
+import { type Base, MINUTES, newYorkClock, type Stretch } from "@/features/prices/lib/candles";
 import {
   type Bar,
   type ChartData,
@@ -33,6 +34,14 @@ const RANGE: Record<Range, { type: number; minutes: number | null; days: number;
 const DAILY = 2;
 const DAY = 86_400;
 
+/** The same for one stretch of candles. "day" is back to the start of the last bar's day. */
+const STRETCH: Record<Base, { type: number; days: number | "day"; early: boolean }> = {
+  1: { type: 1, days: "day", early: true },
+  5: { type: 6, days: 8, early: true },
+  30: { type: 8, days: 35, early: false },
+  day: { type: DAILY, days: 731, early: false },
+};
+
 const historySchema = z.object({
   data: z.object({
     kline_list: z.array(
@@ -51,6 +60,14 @@ const historySchema = z.object({
 });
 type Found = z.infer<typeof historySchema>["data"]["kline_list"][number];
 
+interface Going {
+  /** How many bars to ask for at a time. */
+  count: number;
+  until: number | "day";
+  end: number;
+  early?: boolean;
+}
+
 export class Moomoo implements SitePrices {
   constructor(private readonly client: MoomooClient) {}
 
@@ -59,8 +76,13 @@ export class Moomoo implements SitePrices {
     const { type, minutes, days, bars: wanted } = RANGE[range];
     const daily = minutes === null;
     const [found, latestDays] = await Promise.all([
-      this.history(symbol, type, wanted, range === "1d" ? "day" : now - days * DAY, now),
-      daily ? null : this.history(symbol, DAILY, 10, 0, now),
+      this.history(symbol, type, {
+        count: wanted,
+        until: range === "1d" ? "day" : now - days * DAY,
+        end: now,
+        early: range === "1d",
+      }),
+      daily ? null : this.history(symbol, DAILY, { count: 10, until: 0, end: now }),
     ]);
     // A day or a minute that hasn't ended is left out, because the live price stands for it
     const ended = daily ? endedDays(found, now) : found.filter((bar) => at(bar) <= now - 60);
@@ -85,6 +107,34 @@ export class Moomoo implements SitePrices {
     };
   }
 
+  /** Bars that have ended, going back from `before`, or from now. */
+  async candles(symbol: string, size: Base, before?: number): Promise<Stretch> {
+    const now = Date.now() / 1000;
+    const { type, days, early } = STRETCH[size];
+    const minutes = MINUTES[size];
+    const daily = minutes === null;
+    const end = before ?? now;
+    const found = await this.history(symbol, type, {
+      count: PAGE,
+      until: days === "day" ? days : end - days * DAY,
+      end,
+      early,
+    });
+    const length = (minutes ?? 0) * 60;
+    const late = !daily && namedByEnd(found, early) ? length : 0;
+    const bars = (daily ? endedDays(found, now) : found)
+      .map((bar): Bar => {
+        const starts = daily ? lateMorning(bar.date) : at(bar) - late;
+        return [starts, bar.open, bar.high, bar.low, bar.close];
+      })
+      .filter(([starts]) => starts < end && (daily || starts + length <= now));
+    // Going back ends with an empty answer. With nothing at all, there's no chart to show
+    if (!bars.length && before === undefined) {
+      throw new PriceProblem(`moomoo has no ${symbol} prices to show.`);
+    }
+    return { source: "moomoo", asked: true, minutes, bars, more: bars.length > 0 };
+  }
+
   /** One for each share asked for. moomoo leaves out any it has no price for, so those are empty. */
   async quotes(symbols: string[]): Promise<Quote[]> {
     const found = await snapshots(
@@ -100,22 +150,23 @@ export class Moomoo implements SitePrices {
   search = (text: string) => search(this.client, text);
   options = (symbol: string, date?: string) => options(this.client, symbol, date);
 
-  /** Bars going back from now, oldest first, until `until` or the start of the last bar's day. */
+  /**
+   * Bars going back from `end`, oldest first, until `until` or the start of the last bar's day. `early`
+   * adds trading before and after the main session.
+   */
   private async history(
     symbol: string,
     type: number,
-    count: number,
-    until: number | "day",
-    now: number,
+    { count, until, end, early }: Going,
   ): Promise<Found[]> {
     const asked = {
       ktype: String(type),
       num: String(count),
       // As they were on the day, like the engine's own
       autype: "0",
-      extended_time: until === "day" ? "1" : "0",
+      extended_time: early ? "1" : "0",
       end:
-        type === DAILY ? newYorkDate(now) : new Date(now * 1000).toISOString().replace(/\.\d+/, ""),
+        type === DAILY ? newYorkDate(end) : new Date(end * 1000).toISOString().replace(/\.\d+/, ""),
     };
     let found: Found[] = [];
     let next: Record<string, string> = {};
@@ -140,6 +191,15 @@ export class Moomoo implements SitePrices {
 
 /** The time on a bar. moomoo doesn't say if that's its start or its end, which is a minute apart. */
 const at = (bar: Found) => bar.time_key / 1000;
+
+/**
+ * True when bars are named after the minute they end. Nothing starts at the close, so a bar with that
+ * time gives it away.
+ */
+const namedByEnd = (bars: Found[], early: boolean) => {
+  const closes = (early ? 20 : 16) * 3600;
+  return bars.some((bar) => newYorkClock(at(bar)) % DAY === closes);
+};
 
 /** 20260107 as 2026-01-07. */
 const dashed = (date: number) => String(date).replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3");

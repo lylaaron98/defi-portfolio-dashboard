@@ -1,5 +1,6 @@
 // SYNTHETIC: every price here is made up
 import { GET as getLive } from "@/app/api/prices/live/route";
+import { GET as getCandles } from "@/app/api/prices/candles/route";
 import { GET as getChart } from "@/app/api/prices/route";
 
 const REAL = {
@@ -80,4 +81,33 @@ it("keeps every price out of caches", async () => {
   expect((await getLive(ask())).headers.get("cache-control")).toBe("no-store, no-transform");
   vi.stubEnv("REAL_PRICES", undefined);
   expect((await getChart(ask())).headers.get("cache-control")).toBe("no-store");
+});
+
+describe("candles", () => {
+  const candles = (query: string, host?: string) => getCandles(ask(host, query));
+  const FOUND = { source: "massive", minutes: 1, bars: REAL.bars, more: true };
+
+  it("come from the engine on the owner's computer, from before the time asked for", async () => {
+    engine.mockImplementation(async () => Response.json(FOUND));
+    const answer = await candles("symbol=QQQ&size=1&before=1798016400");
+    expect(await answer.json()).toEqual(FOUND);
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+    expect(engine.mock.calls[0][0]).toBe(
+      "http://127.0.0.1:8765/candles?symbol=QQQ&size=1&before=1798016400",
+    );
+  });
+
+  it("are made up everywhere else", async () => {
+    const answer = await candles("symbol=QQQ&size=5", "192.168.1.5:3000");
+    expect(await answer.json()).toMatchObject({ source: null, minutes: 5, more: true });
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it.each(["symbol=ABC&size=1", "symbol=QQQ&size=2", "symbol=QQQ&size=1&before=soon"])(
+    "are refused for %s",
+    async (query) => {
+      expect((await candles(query)).status).toBe(400);
+      expect(engine).not.toHaveBeenCalled();
+    },
+  );
 });
