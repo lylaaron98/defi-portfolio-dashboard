@@ -4,6 +4,7 @@ import { Panel } from "@/components/page/panel";
 import { amount, weekday } from "@/lib/format";
 import { Button, SegmentedControl, TextInput } from "@mantine/core";
 import {
+  IconBrandBluesky,
   IconBuildingBank,
   IconNews,
   IconPlayerPause,
@@ -26,7 +27,15 @@ const KINDS = [
   { value: "all", label: "All" },
   { value: "official", label: "Official" },
   { value: "site", label: "News sites" },
+  { value: "social", label: "Bluesky" },
 ];
+
+const EMPTY: Record<string, string> = {
+  site: "No headlines from news sites here.",
+  social: "No posts yet. Choose who to follow on Sources.",
+};
+
+const ICONS = { official: IconBuildingBank, site: IconNews, social: IconBrandBluesky };
 
 interface FeedPanelProps {
   /** Newest first. */
@@ -37,10 +46,12 @@ interface FeedPanelProps {
   live: string | null;
   /** The live site doesn't keep track of when it saw each one. */
   onSite: boolean;
+  /** Posts are genuine, so they never show beside samples. */
+  social: boolean;
 }
 
 /** Everything that has come out, in one list that grows at the top. */
-export function FeedPanel({ releases, now, live, onSite }: FeedPanelProps) {
+export function FeedPanel({ releases, now, live, onSite, social }: FeedPanelProps) {
   const top = useRef<HTMLDivElement>(null);
   const [kind, setKind] = useState("all");
   const [asked, setAsked] = useState("");
@@ -60,8 +71,8 @@ export function FeedPanel({ releases, now, live, onSite }: FeedPanelProps) {
   const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = (release: Release) => {
     if (kind !== "all" && release.kind !== kind) return false;
-    const { title, summary, publisher, topic = "" } = release;
-    const text = `${title} ${summary} ${publisher} ${topic}`.toLowerCase();
+    const { by = "", title, summary, publisher, topic = "" } = release;
+    const text = `${title} ${summary} ${publisher} ${by} ${topic}`.toLowerCase();
     return words.every((word) => text.includes(word));
   };
   const before = new Set(shown.map(({ id }) => id));
@@ -104,7 +115,7 @@ export function FeedPanel({ releases, now, live, onSite }: FeedPanelProps) {
       <div className={classes.filters} ref={top}>
         <SegmentedControl
           aria-label="Where it’s from"
-          data={KINDS}
+          data={social ? KINDS : KINDS.filter(({ value }) => value !== "social")}
           onChange={setKind}
           radius="xl"
           value={kind}
@@ -140,9 +151,7 @@ export function FeedPanel({ releases, now, live, onSite }: FeedPanelProps) {
         <span className={classes.quiet}>
           {words.length
             ? "None of them mention that."
-            : kind === "site"
-              ? "No headlines from news sites here."
-              : "Nothing has come out yet."}
+            : (EMPTY[kind] ?? "Nothing has come out yet.")}
         </span>
       )}
       {found.length > FIRST ? (
@@ -161,11 +170,11 @@ export function FeedPanel({ releases, now, live, onSite }: FeedPanelProps) {
 }
 
 function Item({ release, now }: { release: Release; now?: number }) {
-  const { delay, kind, link, publisher, published, seen, summary, title, topic } = release;
+  const { by, delay, kind, link, publisher, published, seen, summary, title, topic } = release;
   const official = kind === "official";
-  const Icon = official ? IconBuildingBank : IconNews;
+  const Icon = ICONS[kind];
   return (
-    <li data-official={official || undefined}>
+    <li data-kind={kind}>
       <span className={classes.mark}>
         <Icon aria-hidden size={20} stroke={1.7} />
       </span>
@@ -173,7 +182,7 @@ function Item({ release, now }: { release: Release; now?: number }) {
         <div className={classes.from}>
           <span>
             <b>{publisher}</b>
-            {topic}
+            {topic ?? by}
           </span>
           <span>
             {now && release.at ? howLongAgo(now - release.at, release.day) : weekday(release.day)}
@@ -191,6 +200,7 @@ function Item({ release, now }: { release: Release; now?: number }) {
         {summary ? <p>{summary}</p> : null}
         <div className={classes.when}>
           {official ? <b>Straight from the source</b> : null}
+          {kind === "social" ? <b>Not confirmed</b> : null}
           <span>
             Out {published}
             {seen ? ", " : ""}
