@@ -23,6 +23,7 @@
   --app-accent-line: rgb(227 196 168 / 0.42);
   --app-gain: #7fcfa8;
   --app-loss: #f0958c;
+  --app-warn: #e7a35c;
   --app-btc: #e7a35c;
   --app-eth: #97a6f0;
   --app-sol: #76bfdd;
@@ -57,6 +58,7 @@
   --app-accent-line: rgb(124 90 64 / 0.38);
   --app-gain: #17654a;
   --app-loss: #a3352c;
+  --app-warn: #8a4c0e;
   --app-btc: #b0651a;
   --app-eth: #4d5fb8;
   --app-sol: #22779b;

@@ -17,6 +17,9 @@ import {
   sideOf,
 } from "@/features/dashboard/lib/navigation";
 import { PriceTicker } from "@/features/prices/components/price-ticker";
+import { AlertBanner } from "@/features/signals/components/alert-banner";
+import { AlertBell } from "@/features/signals/components/alert-bell";
+import { SignalsProvider } from "@/features/signals/components/signals-provider";
 import { ThemeSwitch } from "@/features/theme/components/theme-switch";
 import { ROUTES } from "@/lib/constants/routes";
 import { tabsToFind } from "@/lib/constants/tabs";
@@ -349,24 +352,29 @@ export function DashboardShell({
   // The side saved in this browser may be one this account can't open
   const side = last && !menu.sides.includes(last) ? menu.sides[0] : last;
   return (
-    <div className={classes.shell}>
-      <a className={classes.skip} href="#content">
-        Skip to content
-      </a>
-      <header className={`${classes.header} glass-shell-header`}>
-        <PageSearch menu={menu} />
-        <PriceTicker connected={connected} />
-        <AccountSwitch account={inUse} className={classes.inUse} />
-        <Group className={classes.tools} gap="sm" wrap="nowrap">
-          <ThemeSwitch />
-          {account ? <AccountMenu account={account} /> : <Guest />}
-        </Group>
-      </header>
-      <Sidebar menu={menu} place={place} side={side} />
-      <main className={classes.main} id="content">
-        {children}
-      </main>
-      <Dock menu={menu} side={side} />
-    </div>
+    // It sits around every page, so monitors are checked on all of them
+    <SignalsProvider watching={connected && inUse === "real"}>
+      <div className={classes.shell}>
+        <a className={classes.skip} href="#content">
+          Skip to content
+        </a>
+        <header className={`${classes.header} glass-shell-header`}>
+          <PageSearch menu={menu} />
+          <PriceTicker connected={connected} />
+          <AccountSwitch account={inUse} className={classes.inUse} />
+          <Group className={classes.tools} gap="sm" wrap="nowrap">
+            <ThemeSwitch />
+            {menu.shared.some(({ href }) => href === ROUTES.SIGNALS) ? <AlertBell /> : null}
+            {account ? <AccountMenu account={account} /> : <Guest />}
+          </Group>
+        </header>
+        <AlertBanner />
+        <Sidebar menu={menu} place={place} side={side} />
+        <main className={classes.main} id="content">
+          {children}
+        </main>
+        <Dock menu={menu} side={side} />
+      </div>
+    </SignalsProvider>
   );
 }

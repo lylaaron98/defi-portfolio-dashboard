@@ -1,24 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { z } from "zod";
-import { problemSchema, quoteSchema } from "../lib/chart-data";
+import { follow, sharedQuotes } from "../lib/shared-quotes";
 import { STARTING, withQuotes } from "./use-live-prices";
 
-const answerSchema = z.object({ quotes: z.array(quoteSchema) });
 /** How long to wait between asking. */
 const SOON = 3_000;
 /** When nothing has changed for a while, such as at night, asking often is a waste. */
 const LATER = 30_000;
 const SETTLED = 5 * 60_000;
-const NO_ANSWER = 12_000;
-
-async function ask(symbols: string): Promise<z.infer<typeof answerSchema>["quotes"]> {
-  const answer = await fetch(`/api/prices/quotes?symbols=${symbols}`, {
-    signal: AbortSignal.timeout(NO_ANSWER),
-  });
-  const content: unknown = await answer.json();
-  if (!answer.ok) throw new Error(problemSchema.parse(content).problem);
-  return answerSchema.parse(content).quotes;
-}
 
 /**
  * Asks for the latest prices of `symbols`, written with commas between, every few seconds while `wanted`, and only while the page can be seen.
@@ -31,6 +19,8 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
 
   useEffect(() => {
     if (!wanted) return;
+    const asked = symbols.split(",");
+    const leave = follow(asked);
     let over = false;
     let asking = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -43,7 +33,7 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
       asking = true;
       clearTimeout(timer);
       try {
-        const quotes = await ask(symbols);
+        const quotes = await sharedQuotes(asked);
         if (over) return;
         failures = 0;
         if (JSON.stringify(quotes) !== last) {
@@ -91,6 +81,7 @@ export function useAskedPrices(wanted: boolean, symbols: string) {
     void next();
     return () => {
       over = true;
+      leave();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", seen);
     };

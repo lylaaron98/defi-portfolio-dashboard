@@ -582,3 +582,15 @@
     padding-inline: 0;
   }
 }
+
+/* The narrowest phones, where the search box would have no room to type in */
+@media (max-width: 359px) {
+  .header {
+    column-gap: 6px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .header .tools {
+    gap: 4px;
+  }
+}

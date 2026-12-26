@@ -82,6 +82,7 @@ copy an address from one page to the other.
   screens at least 992 pixels wide. It pauses under the pointer. The tag at its left says what the prices are, and
   pressing it stops the bar and its requests until you press it again. It says **Latest** once nothing has traded
   for two minutes.
+- **Monitors** on the Signals page use the same prices on every page. See [signals.md](signals.md).
 - **They're asked for every 3 seconds** while the page is open and in view, and every 30 seconds once
   nothing has changed for 5 minutes. Charts come from moomoo as well. No price is stored.
 - **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes
@@ -89,8 +90,8 @@ copy an address from one page to the other.
   To end it at moomoo too, remove it in moomoo's own settings.
 - **moomoo asks again after about 14 days.** The page says so when it happens.
 - **Your moomoo app** may lose its best prices while the site is using them. moomoo doesn't say if its
-  online service does this. The bar of prices asks on every page, so press the tag at its left and close Markets to
-  stop asking.
+  online service does this. The bar of prices asks on every page, so press the tag at its left, close Markets and
+  turn off your monitors to stop asking.
 - **On days the market closes early,** prices between the close and 16:00 stay at the closing price.
 
 ## Add another source

@@ -7,7 +7,12 @@ import {
 import { type Base, type Stretch, stretchSchema, withNewest } from "../lib/candles";
 import { problemSchema } from "../lib/chart-data";
 
-async function getStretch(symbol: string, base: Base, before: number | null, signal: AbortSignal) {
+export async function getStretch(
+  symbol: string,
+  base: Base,
+  before: number | null,
+  signal: AbortSignal,
+) {
   const until = before === null ? "" : `&before=${before}`;
   const answer = await fetch(`/api/prices/candles?symbol=${symbol}&size=${base}${until}`, {
     signal,

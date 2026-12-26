@@ -119,8 +119,8 @@ describe("DashboardShell", () => {
   });
 
   it.each([
-    ["/dashboard/wallet", 4],
-    ["/dashboard/markets", 5],
+    ["/dashboard/wallet", 5],
+    ["/dashboard/markets", 6],
   ])("reaches its side's pages from the dock at %s", async (path, behindMore) => {
     pathname = path;
     renderShell();

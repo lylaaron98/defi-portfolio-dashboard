@@ -1,4 +1,5 @@
 import { refusal } from "@/server/accounts";
+import { fromOwnPage } from "@/server/own-page";
 import { disconnect, finishSignIn, startSignIn } from "@/server/site-prices";
 import { PriceProblem } from "@/server/site-prices/price-problem";
 import { z } from "zod";
@@ -11,12 +12,6 @@ const askedSchema = z.discriminatedUnion("step", [
 const answer = (content: object, status = 200) =>
   Response.json(content, { status, headers: { "Cache-Control": "no-store" } });
 const NOT_HERE = "Prices can only be connected on the live site, by an admin.";
-
-/** Another site's page can't connect or disconnect anything. */
-const ours = (request: Request) => {
-  const from = request.headers.get("origin");
-  return from !== null && URL.canParse(from) && new URL(from).host === request.headers.get("host");
-};
 
 async function answered(work: () => Promise<object | null>) {
   try {
@@ -32,7 +27,7 @@ async function answered(work: () => Promise<object | null>) {
 export async function POST(request: Request) {
   const refused = await refusal("owner");
   if (refused) return refused;
-  if (!ours(request)) return answer({ problem: NOT_HERE }, 403);
+  if (!fromOwnPage(request)) return answer({ problem: NOT_HERE }, 403);
   const asked = askedSchema.safeParse(await request.json().catch(() => null));
   if (!asked.success) return answer({ problem: "That can’t be read." }, 400);
   const { data } = asked;
@@ -55,6 +50,6 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const refused = await refusal("owner");
   if (refused) return refused;
-  if (!ours(request)) return answer({ problem: NOT_HERE }, 403);
+  if (!fromOwnPage(request)) return answer({ problem: NOT_HERE }, 403);
   return answered(async () => ((await disconnect(request)) ? { done: true } : null));
 }

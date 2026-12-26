@@ -2,9 +2,10 @@
 
 /*
  * What the demo account holds, apart from the owner's own figures and under other names. Holdings and
- * tests are two books, so that changing one leaves the other at its start.
+ * tests are two books, so that changing one leaves the other at its start. Its monitors are apart too.
  */
 import { bookAt, type Figures } from "@/features/own-figures/lib/figures";
+import { demoMonitors } from "@/features/signals/lib/demo";
 import { useSyncExternalStore } from "react";
 
 const HOLDINGS = "demo-holdings";
@@ -17,8 +18,14 @@ export const demoTests = bookAt(TESTS);
 const books = [bookAt(HOLDINGS), demoTests];
 
 /** Puts the demo back to how it started. It only knows the demo's own books. */
-export const resetDemo = () => books.map((book) => book.removeAll()).every(Boolean);
+export const resetDemo = () =>
+  [...books.map((book) => book.removeAll()), demoMonitors.forget()].every(Boolean);
 
-const changed = () => books.some((book) => book.savedText() !== null);
+const changed = () => books.some((book) => book.savedText() !== null) || demoMonitors.changed();
 
-export const useDemoChanged = () => useSyncExternalStore(books[0].listen, changed, () => false);
+const listen = (listener: () => void) => {
+  const leave = [books[0].listen(listener), demoMonitors.listen(listener)];
+  return () => leave.forEach((each) => each());
+};
+
+export const useDemoChanged = () => useSyncExternalStore(listen, changed, () => false);
