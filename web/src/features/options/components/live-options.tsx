@@ -10,6 +10,7 @@ import { sourceName } from "@/features/prices/lib/connection";
 import { Button, Group, Skeleton, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { useSentChain } from "../hooks/use-sent-chain";
 import { type LiveChain, liveChainSchema } from "../lib/types";
 import { ChainView } from "./chain-view";
 import { StrategiesView } from "./strategies-view";
@@ -18,6 +19,8 @@ import { VolatilityView } from "./volatility-view";
 
 /** Each time asks for several things, so this is slower than for a share's price. */
 const EVERY = 15_000;
+/** While prices are sent as they change, only which strikes are nearest has to be asked for. */
+const SENT = 60_000;
 
 type SharedProps = Pick<ComponentProps<typeof ChainView>, "chain" | "dates" | "expiry" | "onDate">;
 
@@ -27,7 +30,14 @@ export function LiveOptions({ source }: { source: string }) {
   const [date, setDate] = useState<string | null>(null);
   // The cost check has its own prices, so nothing is asked for while it's open
   const needed = useTab(ROUTES.OPTIONS) !== "cost";
-  const { data, error, refetch, isFetching, isPlaceholderData } = useQuery({
+  const [sent, setSent] = useState(false);
+  const {
+    data: asked,
+    error,
+    refetch,
+    isFetching,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ["options", symbol, date],
     queryFn: ({ signal }) =>
       askSite(
@@ -38,10 +48,14 @@ export function LiveOptions({ source }: { source: string }) {
     enabled: needed,
     // One failure can pass by itself. After a second, nothing old is left looking current
     retry: 1,
-    refetchInterval: ({ state }) => (state.status === "error" || !needed ? false : EVERY),
+    refetchInterval: ({ state }) =>
+      state.status === "error" || !needed ? false : sent ? SENT : EVERY,
     gcTime: 0,
     placeholderData: (before) => (before?.symbol === symbol ? before : undefined),
   });
+
+  const { chain: data, live } = useSentChain(asked, needed && !isPlaceholderData && !error);
+  if (live !== sent) setSent(live);
 
   /** What a part shows once there are prices, or why there aren't any. */
   const withPrices = (show: (shared: SharedProps, chain: LiveChain) => ReactNode) => (
@@ -96,7 +110,7 @@ export function LiveOptions({ source }: { source: string }) {
           chain: withPrices((shared, { at }) => (
             <ChainView
               {...shared}
-              note="These are the strikes nearest the share price, asked for again every 15 seconds."
+              note={`These are the strikes nearest the share price. Prices are ${live ? "sent as they change" : "asked for again every 15 seconds"}.`}
               when={`${day(at)}, ${time(at)} in New York`}
             />
           )),

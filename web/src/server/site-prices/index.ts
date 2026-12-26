@@ -4,6 +4,7 @@
  * anything missing means sample prices. Another source can take over by returning it from here.
  */
 import type { LiveChain } from "@/features/options/lib/types";
+import type { News } from "@/features/prices/lib/price-news";
 import type { Base, Stretch } from "@/features/prices/lib/candles";
 import type { ChartData, Quote, Range } from "@/features/prices/lib/chart-data";
 import type { Share, Watchlist } from "@/features/prices/lib/shares";
@@ -14,11 +15,15 @@ import { Moomoo } from "./moomoo-prices";
 import { approvalOf, COPIED, finish, start } from "./moomoo-sign-in";
 import { forget } from "./store";
 
+export type { News };
+
 export interface SitePrices {
   chart(symbol: string, range: Range): Promise<ChartData>;
   /** The latest stretch of candles that starts before a time. */
   candles(symbol: string, size: Base, before?: number): Promise<Stretch>;
   quotes(symbols: string[]): Promise<Quote[]>;
+  /** The latest of these shares and option contracts, then each change as it happens, until `signal` ends it. */
+  follow(symbols: string[], contracts: string[], signal: AbortSignal): AsyncGenerator<News>;
   /** The names of the lists kept at the source. */
   watchlists(): Promise<string[]>;
   watchlist(name: string): Promise<Watchlist>;

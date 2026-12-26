@@ -63,7 +63,7 @@ const show = (connected: boolean) =>
     </MantineProvider>,
   );
 const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
-const list = () => screen.findByRole("list", { name: /Share prices/ });
+const list = () => screen.findByRole("list", { name: /^Prices/ });
 const shown = async (symbol: string) =>
   within(await list())
     .getByText(symbol)
@@ -74,7 +74,7 @@ it("shows the funds, the person's own list and well-known companies, each once",
   keep({ symbol: "AAPL", name: "Made-up Apple" }, true);
   show(true);
   expect(await shown("KO")).toHaveTextContent("KO$105.00+5.00%");
-  expect(asked[0]).toBe("QQQ,SPY,KO,AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA");
+  expect(asked[0]).toBe("QQQ,SPY,BTC-USD,ETH-USD,KO,AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA");
   // The source has no price for this one
   expect(within(await list()).queryByText("TSLA")).not.toBeInTheDocument();
   // The copies that keep it moving aren't read out

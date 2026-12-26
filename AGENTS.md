@@ -122,6 +122,8 @@ so no rule or test result uses them. The owner signs in with permission to read 
 On the live site, an admin can connect their own source, and only that admin sees its prices. That's in
 `web/src/server/site-prices`, which also refuses anything wider than reading prices, keeps the approval encrypted
 and stores no price or watchlist. It reads watchlists and never changes one. Never show one person's prices to another, or read `price_sign_in`.
+Prices are sent as they change over one connection for the whole page, through `price-stream.ts` in `web/src/features/prices/lib`. An
+open one uses up the site's free hours, so never open a second or hold one while nobody is looking.
 
 ## News
 

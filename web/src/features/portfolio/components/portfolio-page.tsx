@@ -27,7 +27,8 @@ import {
   useFigures,
 } from "@/features/own-figures/lib/figures";
 import { gainOn, historyOf, holdingsFrom } from "@/features/own-figures/lib/own-pages";
-import { dayAndYear } from "@/features/prices/lib/chart-data";
+import { useAskedPrices } from "@/features/prices/hooks/use-asked-prices";
+import { dayAndYear, SYMBOLS } from "@/features/prices/lib/chart-data";
 import { sourceName } from "@/features/prices/lib/connection";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 import { ROUTES } from "@/lib/constants/routes";
@@ -35,7 +36,7 @@ import { cents, toneOf } from "@/lib/format";
 import { Alert, Group, SegmentedControl, Stack } from "@mantine/core";
 import { type ReactNode, useMemo } from "react";
 import { amountsOf, type Holding, type Holdings } from "../lib/holdings";
-import { atGenuine, type SharePrices } from "../lib/share-prices";
+import { atGenuine, type SharePrices, withLive } from "../lib/share-prices";
 import { FromExchanges } from "./from-exchanges";
 import { History } from "./history";
 import { HoldingsTable } from "./holdings-table";
@@ -170,7 +171,9 @@ export function DemoPortfolio({ start, ...rest }: DemoPortfolioProps) {
   );
 }
 
-function DemoHoldings({ start, moved, shares, failed, rates }: DemoPortfolioProps) {
+function DemoHoldings({ start, moved, shares: found, failed, rates }: DemoPortfolioProps) {
+  const { live } = useAskedPrices(found?.live === true, SYMBOLS.join(","));
+  const shares = found && withLive(found, live.prices);
   const figures = useFigures();
   const { ask, dialog } = useFiguresDialog(["holdings"]);
   // The samples are made for one day, which is today when they have genuine prices

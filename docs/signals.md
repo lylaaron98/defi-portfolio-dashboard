@@ -44,8 +44,8 @@ limit. Signals lists what happened in the last 30 days, with your limit but not 
 
 - **It only checks while PulseFi is open on your screen.** Nothing is checked on a locked phone or in a tab you can't
   see, and nothing arrives as a phone notification.
-- It asks for prices every 3 seconds, or every 30 when nothing has changed for 5 minutes. A price that jumps past a
-  limit and back between two of these can be missed.
+- It checks each price as it's sent, or every 3 to 30 seconds when prices can't be sent. A price that jumps past a limit
+  and back between two of these can be missed. See [how fast](live-prices.md#how-fast-the-live-site-is).
 - An alert says what a price did. It isn't advice, and nothing here can trade.
 
 ## For developers

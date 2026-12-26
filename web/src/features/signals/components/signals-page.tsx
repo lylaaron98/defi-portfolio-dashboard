@@ -43,7 +43,7 @@ function Checking({ moving }: { moving: boolean }) {
   return (
     <span className={classes.checking} data-moving={moving || undefined} role="status">
       <span aria-hidden className={classes.light} />
-      {moving ? "Checking every 3 seconds" : "Waiting for trades"}
+      {moving ? "Checking each new price" : "Waiting for trades"}
     </span>
   );
 }

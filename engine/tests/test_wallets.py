@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import socket
 from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
@@ -196,6 +197,22 @@ def test_another_page_cant_change_anything(tmp_path: Path) -> None:
 def test_a_change_that_makes_no_sense_is_refused(tmp_path: Path, asked: object) -> None:
     with running({PRIVATE_DIR: str(tmp_path)}) as server:
         assert change(server, "POST", asked)[0] == 400
+
+
+@pytest.mark.parametrize("type_", ["application/json", "text/plain"])
+def test_a_refusal_waits_for_everything_sent(tmp_path: Path, type_: str) -> None:
+    # Windows loses the answer if the connection is closed with something still unread.
+    head = f"POST /wallets HTTP/1.1\r\nHost: localhost\r\nContent-Type: {type_}\r\n"
+    with (
+        running({PRIVATE_DIR: str(tmp_path)}) as server,
+        socket.create_connection(("127.0.0.1", server.server_port), timeout=0.3) as page,
+    ):
+        page.sendall(f"{head}Content-Length: 3000\r\n\r\n".encode() + b"x" * 2999)
+        with pytest.raises(TimeoutError):
+            page.recv(1)
+        page.settimeout(10)
+        page.sendall(b"x")
+        assert page.recv(12) in (b"HTTP/1.0 400", b"HTTP/1.0 403")
 
 
 def test_a_failure_is_shown_as_one(tmp_path: Path) -> None:

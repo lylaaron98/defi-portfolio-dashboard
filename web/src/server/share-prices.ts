@@ -54,7 +54,7 @@ export async function sharePrices(): Promise<SharePrices | "failed" | null> {
       if (last === null || lastAt === null) throw new Error("No price");
       return { now: last, at: lastAt, before: before ?? null };
     });
-    return { source: connection.source, prices: named(found) };
+    return { source: connection.source, prices: named(found), live: true };
   } catch {
     return "failed";
   }

@@ -89,6 +89,7 @@ _MOMENT = re.compile(r"[1-9]\d{0,9}", re.ASCII)
 
 _POOL_DAYS = 30
 _LONGEST_CHANGE = 2000
+_MOST_READ = 100_000
 
 # Going through the latest days takes a few seconds, so it's only done again after a download, or
 # after this long.
@@ -186,6 +187,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.OK, content)
 
     def _change_wallets(self, change: Callable[[Mapping[str, str]], None]) -> None:
+        length = self.headers.get("Content-Length", "")
+        size = int(length) if length.isascii() and length.isdigit() else None
+        # Read even when it's about to be refused. Closing with some of it unread makes Windows drop
+        # the connection, and the answer can be lost with it.
+        body = self.rfile.read(min(size or 0, _MOST_READ))
         if not self._from_here():
             return
         # A browser says which page is asking. Only the app may, and it asks from its own server.
@@ -196,12 +202,11 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path != "/wallets":
             self._problem(HTTPStatus.NOT_FOUND, "There's nothing at this address.")
             return
-        length = self.headers.get("Content-Length", "")
-        if not (length.isascii() and length.isdigit() and int(length) <= _LONGEST_CHANGE):
+        if size is None or size > _LONGEST_CHANGE:
             self._problem(HTTPStatus.BAD_REQUEST, "That's too long.")
             return
         try:
-            asked = json.loads(self.rfile.read(int(length)))
+            asked = json.loads(body)
             if not (
                 isinstance(asked, dict) and all(isinstance(each, str) for each in asked.values())
             ):

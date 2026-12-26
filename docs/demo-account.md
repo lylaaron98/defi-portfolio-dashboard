@@ -20,7 +20,7 @@ Prices and news are the same in both. They're genuine wherever the app can show 
 
 QQQ and SPY in the demo are valued at genuine prices for anyone who may see those: the owner on their own computer,
 or an admin who has connected a source. That price wins over one you type. The option starts near the genuine QQQ price,
-but its own price is made up, and so are coin prices.
+but its own price is made up, and so are coin prices. On the live site, QQQ and SPY move while the page is open.
 
 ## What's kept, and where
 

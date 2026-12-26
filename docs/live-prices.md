@@ -75,7 +75,7 @@ copy an address from one page to the other.
 - **Your moomoo watchlists** are on the Watchlist tab. They're read, never changed or stored. moomoo doesn't say if
   `quote:read` covers them. If it doesn't, the page says so. Only US shares and funds show, up to 200 with
   live prices.
-- **Options** shows the 20 strikes nearest the share price for one expiry, asked for every 15 seconds. The
+- **Options** shows the 20 strikes nearest the share price for one expiry, sent as they change. The
   Greeks are the app's own estimates. moomoo only gives option prices to accounts that qualify.
 - **The Live tag pulses** while something traded in the last two minutes, and stays still otherwise.
 - **The bar at the top of every page** shows QQQ, SPY, your list and seven large companies moving past, on
@@ -83,8 +83,10 @@ copy an address from one page to the other.
   pressing it stops the bar and its requests until you press it again. It says **Latest** once nothing has traded
   for two minutes.
 - **Monitors** on the Signals page use the same prices on every page. See [signals.md](signals.md).
-- **They're asked for every 3 seconds** while the page is open and in view, and every 30 seconds once
-  nothing has changed for 5 minutes. Charts come from moomoo as well. No price is stored.
+- **They're sent as they change** while the page is open and in view. See [how fast](#how-fast-the-live-site-is).
+  Charts come from moomoo as well. No price is stored.
+- **Bitcoin and Ether** are on Markets and in the bar, in US dollars. moomoo gives them free for now, and they move at
+  weekends too. Without them on your account, nothing shows. They have no chart, monitor or option prices yet.
 - **The approval is kept encrypted** in the accounts database, in the `price_sign_in` table. The key comes
   from `SIGN_IN_SECRET`, so changing that secret means connecting again. **Disconnect** deletes it here.
   To end it at moomoo too, remove it in moomoo's own settings.
@@ -93,6 +95,24 @@ copy an address from one page to the other.
   online service does this. The bar of prices asks on every page, so press the tag at its left, close Markets and
   turn off your monitors to stop asking.
 - **On days the market closes early,** prices between the close and 16:00 stay at the closing price.
+
+### How fast the live site is
+
+moomoo sends the site each new price, and the site passes it on within a tenth of a second. Option bids and asks work
+the same way, a quarter of a second at a time. The site also asks for everything again every 3 seconds, which gives share bids and asks and
+catches anything that wasn't sent.
+
+- moomoo limits how many prices an account can be sent at once: 100 for the smallest. The site follows up to that many,
+  the open page's first. The rest come every 3 seconds.
+- Vercel's free plan ends a connection after 5 minutes, so the page opens the next one 30 seconds before that.
+- An open connection uses the site's free hours: about 180 a month, shared by every page. So it closes when the page is
+  out of sight, when nothing has changed for 5 minutes, and after 30 minutes without a touch, key or scroll.
+- Without a connection, the page asks every 3 seconds, or every 30 once nothing has changed for 5 minutes. It
+  connects again by itself once a price changes.
+
+**For whoever changes this:** `moomoo-push.ts` in `web/src/server/site-prices` follows moomoo, `/api/prices/stream` passes changes
+on, and `price-stream.ts` in `web/src/features/prices/lib` shares one connection between everything on the page. `web/vercel.json`
+lets Vercel end the connection as soon as the page has gone. Without it, each one would run its full 5 minutes.
 
 ## Add another source
 
